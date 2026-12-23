@@ -121,6 +121,11 @@ impl Watch {
         known.text = Some(text.to_owned());
     }
 
+    /// Whether the notes folder could not be reached at the last scan.
+    pub fn lost(&self) -> bool {
+        self.lost
+    }
+
     /// Whether to scan again soon, with or without a new notification.
     pub fn waiting(&self) -> bool {
         self.lost || !self.pending.is_empty() || !self.owed.is_empty()
