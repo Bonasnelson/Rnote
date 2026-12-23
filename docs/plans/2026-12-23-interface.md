@@ -3,10 +3,11 @@ Spec: `docs/requirements/PRD.md` 1-3, 5, 6, 14; `docs/ux-flows.md`; `DESIGN.md`
 
 Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine plan are on `main`. Shared files and the contract change only after agreement.
 
-- [ ] 1. Theme tokens for both themes, shipped font and icons, three-area layout with narrow-width panels.
+- [x] 1. Theme tokens for both themes, shipped font and icons, three-area layout with narrow-width panels.
   Files: `ui/src/theme/`, `ui/src/layout/`
   Test: `token_contrast` (text pairs at least 4.5:1, control outlines 3:1)
   Verify: `npm test`; `npm run build` -> pass
+  Done: `npm test` -> 8 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built. Screens seen in headless Edge (dark 1440 and 1000, light 720): panel opens, Esc closes it, focus returns, no console errors.
 - [ ] 2. Fake engine behind the contract types, with switches to force each error and event.
   Files: `ui/src/engine/`
   Test: shared scenarios for phase 1 (`scenarios_phase1`)
@@ -50,3 +51,10 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Typing with an input method (CJK) while autosave runs -> composition not broken; task 7.
 - Thousands of notes -> the list stays responsive; task 5.
 - Very long note names -> cut with a tooltip, layout holds; task 6.
+
+## Notes while building
+- Heading weight 650 (`DESIGN.md`) is not in the shipped static font, which has 600 and 700. It renders as 700; raise this at the task 3 screen check.
+- Icons are in `ui/src/theme/icons.ts`; add the component when a screen first shows one.
+- Panel shortcuts (task 6) call `flip()` in `Layout.svelte`. The "Menu" button arrives with task 5.
+- The smallest window size (720 x 480) is not set yet; it belongs to the shell in task 4.
+- Vitest reads CSS imports as empty, so the contrast test reads `tokens.css` from disk.
