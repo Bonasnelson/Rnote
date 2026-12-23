@@ -69,7 +69,7 @@
     {/if}
     {#if !library.entries.length}
       <p class="empty">This folder has no notes.</p>
-      <button class="action primary" {@attach claim} onclick={onnew}>New note</button>
+      <button class="action" {@attach claim} onclick={onnew}>New note</button>
     {:else}
       <div
         class="tree"

@@ -1,4 +1,6 @@
 import { redo, undo } from "@codemirror/commands";
+import type { Transaction } from "@codemirror/state";
+import { type EditorView, keymap } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { marks } from "./decorate";
 import { createState, noteShelf } from "./state";
@@ -160,4 +162,22 @@ it("a_read_only_note_takes_no_typing", () => {
 
 it("zoom_from_an_odd_remembered_value_steps_to_a_neighbour", () => {
   expect([zoomed(1.3, "in"), zoomed(1.3, "out")]).toEqual([1.5, 1.25]);
+});
+
+it("tab_indents_and_stays_in_the_note", () => {
+  let state = createState("- item");
+  /** True if the note used the key, false if the browser gets it and moves the focus. */
+  const tab = (shift = false) => {
+    const binding = state.facet(keymap).flat().find((b) => b.key === "Tab");
+    const run = shift ? binding?.shift : binding?.run;
+    const view = { state, dispatch: (tr: Transaction) => (state = tr.state) };
+    return run?.(view as unknown as EditorView) ?? false;
+  };
+  expect(tab()).toBe(true);
+  expect(state.sliceDoc()).toBe("  - item");
+  expect(tab(true)).toBe(true);
+  expect(state.sliceDoc()).toBe("- item");
+  // A read-only note must not trap the keyboard.
+  state = noteShelf().show("b.md", "two", undefined, 0, true)!.state;
+  expect(tab()).toBe(false);
 });

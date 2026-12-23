@@ -17,6 +17,7 @@ export const labels = {
   close: "Close",
   keep_restored: "Keep restored",
   use_saved: "Use saved file",
+  back: "Back to my version",
 };
 export type Answer = keyof typeof labels;
 /** The first action is the primary one. */
@@ -42,7 +43,7 @@ export function bar(problem: Problem | undefined): Bar | undefined {
     case "changed":
       return {
         text: "Another program changed this note. You also have unsaved edits.",
-        hint: "Keep mine replaces the file. Use theirs replaces your text; Ctrl+Z brings yours back.",
+        hint: "Keep both saves your text as a copy. Keep mine replaces the file. Use theirs replaces your text; Ctrl+Z brings yours back.",
         actions: ["keep_both", "keep_mine", "use_theirs", "view_theirs"],
       };
     case "restored":
@@ -65,4 +66,9 @@ export function bar(problem: Problem | undefined): Bar | undefined {
       return { text: `Read only. ${why}`, actions: ["dismiss"] };
     }
   }
+}
+
+/** Shown over the read-only tab of the version on disk. */
+export function theirsBar(name: string): Bar {
+  return { text: `This is the version on disk, read only. Your text is on the “${name}” tab.`, actions: ["back"] };
 }

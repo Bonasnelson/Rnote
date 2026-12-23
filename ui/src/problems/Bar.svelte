@@ -19,8 +19,10 @@
 </div>
 
 <style>
-  .bar { padding: var(--sm) var(--lg); border-bottom: 1px solid var(--border); background: var(--panel); }
+  .bar { padding: var(--sm) calc(max(0px, (100% - 748px) / 2) + 64px); border-bottom: 1px solid var(--border); background: var(--panel); }
   p { margin: 0 0 var(--sm); }
+  .problem { color: var(--text); }
+  .problem :global(svg) { color: var(--error); }
   .hint { color: var(--muted); }
   .actions { display: flex; flex-wrap: wrap; gap: var(--sm); }
 </style>

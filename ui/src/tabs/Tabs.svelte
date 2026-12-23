@@ -105,6 +105,8 @@
       </div>
     {/each}
   </div>
+{:else}
+  <div class="strip"></div>
 {/if}
 
 {#if menu !== undefined}
@@ -121,7 +123,7 @@
 {/if}
 
 <style>
-  .strip { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+  .strip { display: flex; min-height: 33px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
   .tab {
     display: flex;
     flex: 0 1 200px;
@@ -142,4 +144,5 @@
   .folder { flex-shrink: 2; color: var(--muted); }
   .close { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
   .mark, .close :global(svg), .mark :global(svg) { display: flex; flex: none; width: 16px; height: 16px; fill: currentColor; }
+  .mark { color: var(--error); }
 </style>

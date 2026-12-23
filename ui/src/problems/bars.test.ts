@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createFake } from "../engine/fake";
 import { createSaver } from "../save/saver";
-import { bar } from "./bars";
+import { bar, theirsBar } from "./bars";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -85,7 +85,7 @@ it("changed_outside_with_unsaved_edits_overwrites_nothing", async () => {
   fake.write("a.md", "theirs\n");
   await wait(0);
   expect(shows()?.text).toBe("Another program changed this note. You also have unsaved edits.");
-  expect(shows()?.hint).toMatch(/replaces the file.*Ctrl\+Z/);
+  expect(shows()?.hint).toMatch(/Keep both saves your text as a copy\..*replaces the file.*Ctrl\+Z/);
   expect(actions()).toEqual(["keep_both", "keep_mine", "use_theirs", "view_theirs"]);
   // Typing goes on, and autosave stays off until the bar is answered.
   saver.edited("a.md", "mine too\n");
@@ -186,4 +186,11 @@ it("failed_save_on_hidden_tab_is_marked", async () => {
   await saver.save("b.md");
   expect([...saver.failed()]).toEqual(["b.md"]);
   expect(saver.problem("a.md")).toBeUndefined();
+});
+
+it("their_version_says_where_your_text_is", () => {
+  expect(theirsBar("a")).toEqual({
+    text: "This is the version on disk, read only. Your text is on the “a” tab.",
+    actions: ["back"],
+  });
 });

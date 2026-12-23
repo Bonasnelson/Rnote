@@ -54,7 +54,7 @@ export async function letGo(
     const heading = `“${name}” is not saved`;
     const answer = await ask({
       heading,
-      body: why ?? (stuck.outside ? "Another program changed this note." : "The restored text has not been saved."),
+      body: `${why ?? (stuck.outside ? "Another program changed this note." : "The restored text has not been saved.")} Keep for later stores your text in RNotes and brings it back when this folder next opens.`,
       choices: [{ id: "save_copy", label: "Save a copy" }, { id: "keep", label: "Keep for later" }, cancel],
       focus: "save_copy",
     });

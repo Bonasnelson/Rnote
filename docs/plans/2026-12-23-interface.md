@@ -86,3 +86,81 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Task 9: a fixed theme also sets the native title bar (`set_theme` in `session/mod.rs`, so no new capability). Zoom is saved with the theme through `session_save_look`.
 - Task 10: below 900px a file list that shows an unreadable or lost folder stays docked (`pin` in `Layout.svelte`), so the message is in sight. `DESIGN.md` only speaks of overlays there.
 - Task 10, left for the final review: the empty page and `docs/ux-flows.md` mention Ctrl+P, but the quick switcher is not built. The dev server has no `favicon.ico`, which shows as a console error in browser checks.
+
+## Final review (in progress)
+The diff against `main` was read on 2026-12-23: no Critical issue found. Not read: test files, `editor/decorate.ts`, `editor/theme.ts`. No checks were run in this pass.
+
+Important, to fix:
+- [x] Tab leaves the note instead of indenting. `docs/ux-flows.md` "Keyboard" says Tab indents and F6 is the way out. `ui/src/editor/state.ts` binds only `defaultKeymap` and `historyKeymap`, and `defaultKeymap` has no Tab key (checked). Add `indentWithTab` from `@codemirror/commands`, failing test first in `editor.test.ts`.
+  Done: `npx vitest run ui/src/editor/editor.test.ts` -> 17 passed (new test failed first); headless Edge: Tab indents and keeps focus, Shift+Tab undoes it, F6 leaves the note.
+- [x] The empty page (`ui/src/Main.svelte`, "No note open…") tells the reader to press Ctrl+P, which does nothing. Name the file list instead until the switcher exists; leave the spec as it is.
+  Done: text change; seen in headless Edge at 1440 wide.
+- [x] Below the docked widths the note's text was drawn over the open file list panel (`layout/Layout.svelte`: `main` is positioned and comes later in the page). Found in the screenshots for the UI review.
+  Done: two `z-index` values, no test (styling); headless Edge at 720 x 480: file list and margin panels cover the text.
+
+Minor, report only:
+- `saveCopy`: a save timer firing while the copy is written can leave the moved note with the original's version, giving one false "changed" bar.
+- A note with no unsaved edits that is deleted outside gets no recovery copy.
+- A file reverted outside to the base version keeps its "changed" bar, and "Keep mine" then asks twice.
+- "Use theirs" answered after switching tabs drops undo, although the hint promises Ctrl+Z.
+- A window never closed unmaximized does not reopen maximized (`place` in `session/mod.rs`).
+- An unreadable settings file gives defaults, and the next write replaces the recent folders.
+- `saveAll` has no caller in the app; the comment on the sample note in `demo.ts` is out of date.
+
+Checks after these fixes (2026-12-23): `npm test` -> 81 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built; `cargo test -q` -> 7 passed; clippy (warns about unused dependencies in `crates/engine`) and fmt -> exit 0; headless Edge -> only the missing `favicon.ico` in the console.
+
+### UI review findings
+The owner chose the recommended ones (2026-12-23):
+- [x] A: 2, 3, 11, 12 (styling)
+  Done: styling, no test; headless Edge: the file list stays put when the first tab opens, "Menu" stays put when the save words appear, the bar's words are in text colour with a red icon and line up with the note, the background tab icon is red.
+- [x] B: 4 and 5, 8, 9 (words and states)
+  Done: `npm test` -> 83 passed (4 failed first); `npm run check` -> 0 errors; headless Edge: empty, unreadable and lost folders each say what is wrong with one working primary button (empty and unreadable also at 720 x 480), "Back to my version" returns to the unsaved text. The bar on that tab first read out the internal tab name to screen readers; fixed.
+
+Checks after the UI fixes (2026-12-23): `npm test` -> 83 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built (chunk size warning); `cargo test -q` -> 7 passed; clippy and fmt -> exit 0; headless Edge -> only the missing `favicon.ico` in the console.
+
+The list, as reviewed:
+Recommended now:
+- 2. With no tab the tab strip is not drawn, so the file list jumps 32px on the first click. Always draw the strip.
+- 3. The "Menu" button moves as the save words change. Put the buttons before the words in the status line.
+- 4. Unreadable or empty folder: the page still says to choose a note in the list. Say what is wrong in the middle of the page, with the one button that helps.
+- 5. Below 900px an empty folder hides "New note" (PRD 1). Fixed by 4.
+- 8. "Keep both" and "Keep for later" are not explained. Add a sentence for each.
+- 9. "View theirs" opens a read-only tab that says nothing. Add a bar with "Back to my version" (new wording, not in `docs/ux-flows.md`).
+- 11. The bar's words are red; `DESIGN.md` says normal text colour, red icon only. Also line the bar up with the note's text.
+- 12. The "not saved" icon on a background tab is grey. Make it the error colour.
+
+Small, optional:
+- 13. "Notes" and "Links and graph" look the same open or closed.
+- 14. The empty-page sentence sits in the corner, not where a note's first line is.
+- 15. New note has Cancel before Create; other dialogs put the primary first.
+- 18. Recent folders: paths are 11px (should be 12px); the broken folder's button outweighs the working folder.
+- 19. "Not saved" and "1 note not saved" describe the same note twice.
+- 21. Strikethrough also crosses out its `~~` marks.
+
+Needs the owner's design call (recommend leaving for now):
+- 1. "Links not counted yet." looks stuck until links exist. It is the wording in `docs/ux-flows.md`; only hiding the two headings with no note open is worth doing.
+- 6. Nothing on the main screen names the open folder. Could go in the window title.
+- 7. The first screen does not say what the app is.
+- 10. Tabs that scroll away have no cue; an overflow list would be a new feature.
+- 16. Settings has no visual hierarchy.
+- 17. Menu has no grouping and does not list F6.
+- 20. New note: large gap under the name, and "Notes folder" reads vaguely.
+
+### Second UI review (after those fixes), awaiting the owner's choice
+One finding dropped: the outline on the side panel appears only with a scripted click, not a real one.
+
+Recommended:
+- [ ] 1. With no saved position the caret starts before the front matter and title, so typing breaks them.
+- [ ] 2. The menu lacks F6, Shift+F6, Undo and Redo (`docs/ux-flows.md`: every command).
+- [ ] 3. "Saved" or "Not saved" plus "1 note not saved" reads as a conflict. Hide the count when the current note is the only one.
+- [ ] 4. "No note open" has no button, and says "file list" where the control is "Notes".
+- [ ] 5. Folder messages: two button labels, no icon on the page, no "Choose another" on the page when the folder is lost.
+- [ ] 6. A lost folder does not say the notes are safe.
+- [ ] 7. New note dialog: put Create first, quote the bad character, make the top folder's option clearer.
+
+Design decisions:
+8. Show folder errors on the page only (the spec puts them in the file list). 9. Hide the margin until links are counted. 10. Conflict bar: explanation in text colour at 13px, a line per action, reordered. 11. Start screen: name the app and say notes stay Markdown files. 12. Recent folders that look clickable. 13. Bar icons: red for failures only. 14. Backdrop behind dialogs. 15. Folder name above the file list. 16. A "More tabs" button. 17. Quieter status buttons that show their open state. 18. Menu groups, anchored to its button.
+
+Small:
+19. Active tab semibold. 20. Dialog field labels regular. 21. Settings: "Change folder" under the path. 22. Empty-state text on the note's text edge. 23. Strikethrough leaves `~~` alone.
+

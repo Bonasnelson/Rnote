@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "../../../contract/types/Entry";
 import { createFake } from "../engine/fake";
-import { createLibrary, type Library } from "./library";
+import { createLibrary, emptyPage, type Library } from "./library";
 import { nameProblem, newNotePath } from "./problems";
 import { rows, shown, step } from "./tree";
 
@@ -76,5 +76,23 @@ describe("library", () => {
     fake.write("new.md", "");
     await Promise.resolve();
     expect(now.entries).toEqual([note("new.md")]);
+  });
+});
+
+it("the_empty_page_says_what_is_wrong", () => {
+  const at = (status: Library["status"], entries: Entry[] = [], reason = "") =>
+    emptyPage({ path: "C:\\Notes", status, reason, entries });
+  expect(at("reading")).toBeUndefined();
+  expect(at("ready", [note("a.md")])).toEqual({
+    text: "No note open. Choose one in the file list, or Ctrl+N writes a new one.",
+  });
+  expect(at("ready")).toEqual({ text: "This folder has no notes. Ctrl+N writes the first one.", fix: "new" });
+  expect(at("unreadable", [], "Access is denied.")).toEqual({
+    text: "Can't read C:\\Notes. Access is denied.",
+    fix: "choose",
+  });
+  expect(at("lost", [note("a.md")], "Access is denied.")).toEqual({
+    text: "Can't reach C:\\Notes. Access is denied.",
+    fix: "retry",
   });
 });

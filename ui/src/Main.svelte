@@ -8,7 +8,7 @@
   import Editor from "./editor/Editor.svelte";
   import type { Engine } from "./engine/engine";
   import FileList from "./files/FileList.svelte";
-  import { createLibrary, type Library } from "./files/library";
+  import { createLibrary, emptyPage, type Library } from "./files/library";
   import NewNote from "./files/NewNote.svelte";
   import { reason } from "./files/problems";
   import { title } from "./files/tree";
@@ -16,7 +16,7 @@
   import Layout from "./layout/Layout.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
   import Bar from "./problems/Bar.svelte";
-  import { bar, type Answer } from "./problems/bars";
+  import { bar, theirsBar, type Answer } from "./problems/bars";
   import { createSaver } from "./save/saver";
   import Settings from "./settings/Settings.svelte";
   import type { Look, Saved, Tab } from "./start/shell";
@@ -98,8 +98,10 @@
   });
   const problem = $derived.by(() => {
     void saves;
-    return tabs.active && active?.note ? bar(saver.problem(tabs.active)) : undefined;
+    if (!tabs.active || !active?.note) return;
+    return isTheirs(tabs.active) ? theirsBar(title(realPath(tabs.active))) : bar(saver.problem(tabs.active));
   });
+  const empty = $derived(emptyPage(library));
 
   // Leaving a tab saves its note.
   let shown: string | null = null;
@@ -341,6 +343,8 @@
           break;
         case "close":
           return void shut(at);
+        case "back":
+          return void openNote(realPath(at));
       }
       await tick();
       editor?.focus();
@@ -420,14 +424,23 @@
     </div>
   {:else if active?.slow}
     <p class="empty page">Opening…</p>
-  {:else if !tabs.active}
-    <p class="empty page">No note open. Ctrl+P opens one, Ctrl+N writes a new one.</p>
+  {:else if !tabs.active && empty}
+    <div class="page">
+      <p class="empty">{empty.text}</p>
+      {#if empty.fix === "new"}
+        <button class="action primary" onclick={askNew}>New note</button>
+      {:else if empty.fix === "choose"}
+        <button class="action primary" onclick={choose}>Choose another folder</button>
+      {:else if empty.fix === "retry"}
+        <button class="action primary" onclick={() => lib.open(path)}>Try again</button>
+      {/if}
+    </div>
   {/if}
   <div class="column">
     {#if problem}
       <!-- Keyed, so another note's bar or another problem is announced anew. -->
       {#key `${tabs.active} ${problem.text}`}
-        <Bar name={title(tabs.active!)} bar={problem} onanswer={answer} />
+        <Bar name={title(realPath(tabs.active!))} bar={problem} onanswer={answer} />
       {/key}
     {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
@@ -475,8 +488,8 @@
     </section>
   {/snippet}
   {#snippet status()}
-    <Status state={saveState} failed={failed.size} />
     <button aria-haspopup="dialog" onclick={() => (menu = true)}>Menu</button>
+    <Status state={saveState} failed={failed.size} />
   {/snippet}
 </Layout>
 

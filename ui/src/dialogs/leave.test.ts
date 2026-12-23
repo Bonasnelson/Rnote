@@ -31,7 +31,10 @@ it("close_never_drops_unsaved_text", async () => {
   fake.fail("save_note", { kind: "disk_full" });
   saver.edited("a.md", "two\n");
   expect(await leave("cancel")).toBeNull();
-  expect(asked[0]).toMatchObject({ heading: "“a” is not saved", body: "The disk is full.", focus: "save_copy" });
+  expect(asked[0]).toMatchObject({ heading: "“a” is not saved", focus: "save_copy" });
+  expect(asked[0]!.body).toBe(
+    "The disk is full. Keep for later stores your text in RNotes and brings it back when this folder next opens.",
+  );
   expect(asked[0]!.choices.map((c) => c.id)).toEqual(["save_copy", "keep", "cancel"]);
   expect(saver.text("a.md")).toBe("two\n");
 

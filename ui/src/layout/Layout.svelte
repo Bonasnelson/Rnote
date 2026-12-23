@@ -106,10 +106,10 @@
     {/if}
   </div>
   <footer>
-    <div class="state">{@render status?.()}</div>
     {#if !listDocked}
       <button aria-expanded={panels.over === "list"} onclick={() => flip("list")}>Notes</button>
     {/if}
+    <div class="state">{@render status?.()}</div>
     {#if !marginDocked}
       <button aria-expanded={panels.over === "margin"} onclick={() => flip("margin")}>Links and graph</button>
     {/if}
@@ -123,9 +123,9 @@
   nav, aside { flex: none; overflow: auto; background: var(--panel); }
   .list { width: 220px; padding: var(--sm); border-right: 1px solid var(--border); }
   .margin { width: 280px; padding: var(--md); background: var(--surface); }
-  main { position: relative; flex: 1; min-width: 0; overflow: auto; }
+  main { position: relative; z-index: 0; flex: 1; min-width: 0; overflow: auto; }
   nav:focus-visible, aside:focus-visible, main:focus-visible { outline-offset: -2px; }
-  .over { position: absolute; top: 0; bottom: 0; box-shadow: var(--shadow); animation: enter 200ms ease-out; }
+  .over { position: absolute; z-index: 1; top: 0; bottom: 0; box-shadow: var(--shadow); animation: enter 200ms ease-out; }
   .list.over { left: 0; }
   .margin.over { right: 0; }
   @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
