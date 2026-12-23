@@ -19,4 +19,12 @@ export const shell: Shell = {
   forgetFolder: (path) => invoke("session_forget_folder", { path }),
   saveTabs: (path, tabs, active) => invoke("session_save_tabs", { path, tabs, active }),
   pickFolder: () => open({ directory: true }),
+  onClose(ready) {
+    const stop = listen("close_requested", async () => {
+      if (await ready()) await invoke("session_close");
+    });
+    // Only once someone listens may the app hold the window open.
+    void stop.then(() => invoke("session_hold_close"));
+    return () => void stop.then((unlisten) => unlisten());
+  },
 };

@@ -38,10 +38,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: `saves_after_idle_and_at_10s`, `one_save_in_flight`, `typing_during_save_stays_unsaved`, `ime_composition_is_not_cut`, `tab_switch_close_and_ctrl_s_save`
   Verify: `npm test` -> pass
   Done: `npm test` -> 59 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built. Headless Edge with the fake engine: idle save, tab switch, Ctrl+S, composition held back, failed save marked and its tab kept, folder switch saves first, no console errors. Not tried in the desktop app.
-- [ ] 8. Problem bars and the "not saved" and "Close" dialogs, window close and folder switch held until text is safe, announcements.
+- [x] 8. Problem bars and the "not saved" and "Close" dialogs, window close and folder switch held until text is safe, announcements.
   Files: `ui/src/problems/`, `ui/src/dialogs/`, `src-tauri/src/session/`
   Test: one test per row of "Problems with a note"; `failed_save_on_hidden_tab_is_marked`; `close_never_drops_unsaved_text`; `reload_clears_undo`
   Verify: `npm test` -> pass
+  - Done: npm test -> 77 passed; npm run check -> 0 errors, 0 warnings; npm run build -> built; cargo test -q -> ok; cargo clippy and cargo fmt --check -> exit 0; headless Edge with the fake engine -> bars, both dialogs, window close and recovery behaved, console empty. Not tried: the desktop app's window close, a screen reader.
 - [ ] 9. Settings dialog and theme choice.
   Files: `ui/src/settings/`
   Test: `theme_follows_windows_unless_fixed`
@@ -79,3 +80,4 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Task 7: `save/saver.ts` stops writing a note after `conflict` or `not_found`; task 8's bar answers lift that. It has no reload or "their version" operation yet.
 - Task 7: a conflict with `theirCopy` counts as saved. Task 8 should tell the user about that copy; `docs/ux-flows.md` has no row for it.
 - Task 7: recovery text from an earlier run is not read yet, and read-only notes can still be typed in; both belong to task 8's bars.
+- Task 8: added a bar for a conflict whose other version was kept as "(their copy)"; `docs/ux-flows.md` still has no row for it. Recovery copies are read when the folder opens. The window is held by `session_hold_close` once the interface listens, and closed by `session_close`.

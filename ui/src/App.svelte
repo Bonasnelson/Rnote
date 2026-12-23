@@ -27,6 +27,10 @@
     () => {},
   );
 
+  let main = $state<Main>();
+  // With no folder open there is no text to lose.
+  $effect(() => shell.onClose(async () => (await main?.leave()) ?? true));
+
   async function choose(ready = async () => true) {
     const path = await shell.pickFolder();
     if (path && (await ready())) showing = { path };
@@ -42,12 +46,13 @@
   // Read again each time: the list from the start is stale once folders were switched.
   const savedTabs = async (path: string) => (await shell.load()).find((f) => sameFolder(f.path, path));
   const saveTabs = (path: string, tabs: Tab[], active: string | null) =>
-    void shell.saveTabs(path, tabs, active).catch((error) => console.warn(error));
+    shell.saveTabs(path, tabs, active).catch((error) => console.warn(error));
 </script>
 
 {#if showing}
   {#key showing}
     <Main
+      bind:this={main}
       {engine}
       path={showing.path}
       onready={remember}

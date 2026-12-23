@@ -9,13 +9,14 @@ afterEach(() => vi.useRealTimers());
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 /** A saver on the fake engine with `a.md` open. Saves can be held back to act while one is under way. */
-async function setup() {
+async function setup({ deaf = false } = {}) {
   const fake = createFake({ "a.md": "one\n", "b.md": "bee\n" });
   const sent: string[] = [];
   let gate: Promise<void> | undefined;
   let typing = false;
   const engine: Engine = {
-    on: fake.on,
+    // Deaf: a save reaches the file before the news of the change does.
+    on: deaf ? () => () => {} : fake.on,
     async call(command, args) {
       if (command === "save_note") {
         sent.push((args as { text: string }).text);
@@ -26,7 +27,7 @@ async function setup() {
   };
   const saver = createSaver(engine, { changed: () => {}, composing: () => typing });
   const read = async (path: string) => (await fake.call("read_note", { path })).text;
-  for (const path of ["a.md", "b.md"]) saver.opened(path, (await fake.call("read_note", { path })).version);
+  for (const path of ["a.md", "b.md"]) saver.opened(await fake.call("read_note", { path }));
   return {
     fake,
     saver,
@@ -147,7 +148,7 @@ it("a_failed_save_says_so_keeps_the_text_and_tries_again", async () => {
 });
 
 it("a_note_changed_or_removed_outside_is_not_written_again", async () => {
-  const { saver, fake, sent, read, kept } = await setup();
+  const { saver, fake, sent, read, kept } = await setup({ deaf: true });
   fake.write("a.md", "theirs\n");
   fake.remove("b.md");
   saver.edited("a.md", "mine\n");

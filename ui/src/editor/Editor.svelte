@@ -1,14 +1,16 @@
 <script lang="ts">
+  import { isolateHistory } from "@codemirror/commands";
   import { EditorView } from "@codemirror/view";
   import { onMount, untrack } from "svelte";
   import { noteShelf } from "./state";
   import { zoomed } from "./zoom";
 
   // No path while there is nothing to show: the view keeps the last note until there is.
-  let { path, text = "", caret = 0, onedit }: {
+  let { path, text = "", caret = 0, readOnly = false, onedit }: {
     path?: string;
     text?: string;
     caret?: number;
+    readOnly?: boolean;
     onedit: (path: string, text: { toString(): string }) => void;
   } = $props();
 
@@ -34,7 +36,7 @@
     // A new `text` for the same note is not a switch; reloading arrives with outside changes.
     untrack(() => {
       const leaving = { state: view!.state, scroll: view!.scrollSnapshot() };
-      const next = shelf.show(at, text, leaving, caret);
+      const next = shelf.show(at, text, leaving, caret, readOnly);
       if (!next) return;
       view!.setState(next.state);
       if (next.scroll) view!.dispatch({ effects: next.scroll });
@@ -51,6 +53,23 @@
   export const composing = () => view?.composing ?? false;
   export const forget = (at: string) => shelf.forget(at);
   export const caretOf = (at: string) => view && shelf.caret(at, view.state);
+  /** Another program changed the note: show the new text, with no undo back to the old. */
+  export function reload(at: string, next: string, locked: boolean) {
+    if (!view) return;
+    const state = shelf.reload(at, next, view.state, locked);
+    if (!state) return;
+    const scroll = view.scrollSnapshot();
+    view.setState(state);
+    view.dispatch({ effects: scroll });
+  }
+  /** Replaces the text on screen so that one undo brings the old text back. */
+  export function replace(next: string) {
+    view?.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: next },
+      annotations: isolateHistory.of("full"),
+    });
+  }
+  export const rename = (from: string, to: string) => shelf.rename(from, to);
   export const zoomBy = (how: "in" | "out" | "reset") => void (zoom = zoomed(zoom, how));
 
   function onkeydown(event: KeyboardEvent) {

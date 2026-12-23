@@ -2,6 +2,9 @@
   import { onMount, tick, untrack } from "svelte";
   import type { EngineError } from "../../contract/types/EngineError";
   import type { Note } from "../../contract/types/Note";
+  import type { Recovered } from "../../contract/types/Recovered";
+  import Ask from "./dialogs/Ask.svelte";
+  import { letGo, type Choice, type Question } from "./dialogs/leave";
   import Editor from "./editor/Editor.svelte";
   import type { Engine } from "./engine/engine";
   import FileList from "./files/FileList.svelte";
@@ -12,9 +15,11 @@
   import { chord } from "./keys";
   import Layout from "./layout/Layout.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
+  import Bar from "./problems/Bar.svelte";
+  import { bar, type Answer } from "./problems/bars";
   import { createSaver } from "./save/saver";
   import type { Saved, Tab } from "./start/shell";
-  import { close, cycle, move, none, open, place, type Tabs } from "./tabs/tabs";
+  import { close, cycle, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
   import Status from "./status/Status.svelte";
   import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
@@ -24,7 +29,7 @@
     path: string;
     onready: (path: string) => void;
     restore: () => Promise<Partial<Saved> | undefined>;
-    onkeep: (tabs: Tab[], active: string | null) => void;
+    onkeep: (tabs: Tab[], active: string | null) => Promise<void>;
     /** Picks another folder and switches to it if `ready` says the text here is safe. */
     onchoose: (ready: () => Promise<boolean>) => void;
   } = $props();
@@ -35,7 +40,14 @@
   /** Counts the saver's changes, so what is read from it is read again. */
   let saves = $state(0);
   // svelte-ignore state_referenced_locally
-  const saver = createSaver(engine, { changed: () => saves++, composing: () => editor?.composing() ?? false });
+  const saver = createSaver(engine, {
+    changed: () => saves++,
+    composing: () => editor?.composing() ?? false,
+    reloaded(at, note) {
+      update(at, { note: { ...note, path: at } });
+      editor?.reload(at, note.text, !!note.readOnly);
+    },
+  });
   onMount(() => {
     void lib.open(path);
     return () => {
@@ -60,6 +72,8 @@
   let docs = $state.raw(new Map<string, Doc>());
   const active = $derived(tabs.active ? docs.get(tabs.active) : undefined);
   const reading = new Map<string, Promise<void>>();
+  /** Recovery copies from before, until their note's tab has read them. */
+  const copies = new Map<string, Recovered>();
   /** Tabs are saved only once the saved ones are back, so they are never overwritten. */
   let restored = false;
   let selected = $state("");
@@ -74,7 +88,11 @@
   });
   const saveState = $derived.by(() => {
     void saves;
-    return tabs.active && active?.note ? saver.state(tabs.active) : undefined;
+    return tabs.active && active?.note && !isTheirs(tabs.active) ? saver.state(tabs.active) : undefined;
+  });
+  const problem = $derived.by(() => {
+    void saves;
+    return tabs.active && active?.note ? bar(saver.problem(tabs.active)) : undefined;
   });
 
   // Leaving a tab saves its note.
@@ -95,13 +113,32 @@
   async function read(at: string) {
     update(at, { problem: undefined });
     const wait = setTimeout(() => update(at, { slow: true }), 200);
+    const file = realPath(at);
     try {
-      const note = await engine.call("read_note", { path: at });
-      saver.opened(at, note.version);
+      let note = await engine.call("read_note", { path: file });
+      // A tab closed while its note was read leaves nothing behind.
+      if (!tabs.paths.includes(at)) return;
+      if (!isTheirs(at)) {
+        saver.opened({ ...note, path: at });
+        const copy = copies.get(at);
+        if (copy) {
+          copies.delete(at);
+          saver.restore(copy, note);
+          note = { ...note, text: saver.text(at) };
+        }
+      }
       update(at, { note });
     } catch (error) {
       const gone = (error as EngineError).kind === "not_found";
-      update(at, { problem: gone ? `“${title(at)}” is no longer here.` : `Can't open “${title(at)}”. ${reason(error)}` });
+      const copy = gone ? copies.get(at) : undefined;
+      if (copy && tabs.paths.includes(at)) {
+        copies.delete(at);
+        saver.restore(copy);
+        update(at, { note: { path: at, text: copy.text, version: copy.baseVersion, readOnly: null } });
+      } else {
+        const name = title(file);
+        update(at, { problem: gone ? `“${name}” is no longer here.` : `Can't open “${name}”. ${reason(error)}` });
+      }
     } finally {
       clearTimeout(wait);
       update(at, { slow: false });
@@ -125,12 +162,44 @@
     editor?.focus();
   }
 
-  async function shut(at: string) {
-    // A note that cannot be written keeps its tab, so its text is not dropped.
-    if (!(await saver.save(at))) return;
+  let question = $state.raw<{ asked: Question; answer: (choice: Choice) => void }>();
+  /** One question at a time; anything else asking meanwhile is told no. */
+  function ask(asked: Question) {
+    if (question) return Promise.resolve<Choice>("cancel");
+    return new Promise<Choice>((answer) => (question = { asked, answer }));
+  }
+  function answered(choice: Choice) {
+    const { answer } = question!;
+    question = undefined;
+    answer(choice);
+  }
+
+  const copyText = (text: string) => navigator.clipboard.writeText(text).catch((error) => console.warn(error));
+
+  /** The note now lives in another file: its tab follows, with its undo history. */
+  function moved(from: string, to: string) {
+    const doc = docs.get(from);
+    // A locked editor is built again, since the copy can be written.
+    if (doc?.note?.readOnly) editor?.forget(from);
+    else editor?.rename(from, to);
+    docs = new Map(docs);
+    docs.delete(from);
+    if (doc?.note) docs.set(to, { note: { ...doc.note, path: to, text: saver.text(to), readOnly: null } });
+    const renamed = (p: string) => (p === from ? to : p);
+    tabs = { paths: tabs.paths.map(renamed), active: tabs.active && renamed(tabs.active) };
+    void lib.refresh();
+  }
+
+  /** The tab's path once nothing of its note can be lost, or null to keep it. */
+  const release = (at: string) => letGo(saver, at, { ask, moved, copy: copyText });
+
+  async function shut(tab: string) {
+    const at = await release(tab);
+    if (at === null || !tabs.paths.includes(at)) return;
     const wasShown = tabs.active === at;
     tabs = close(tabs, at);
-    saver.forget(at);
+    saver.drop(at);
+    copies.delete(at);
     editor?.forget(at);
     docs = new Map(docs);
     docs.delete(at);
@@ -144,13 +213,28 @@
     if (next) void openNote(next);
   };
 
+  /** Text from before that was never saved opens a tab of its own. */
+  async function recover() {
+    try {
+      for (const copy of await engine.call("list_recovery", {})) {
+        if (docs.get(copy.path)?.note) continue;
+        copies.set(copy.path, copy);
+        tabs = { paths: open(tabs, copy.path).paths, active: tabs.active ?? copy.path };
+        void load(copy.path);
+      }
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+
   async function bringBack() {
     let saved: Partial<Saved> | undefined;
     try {
       saved = await restore();
     } catch (error) {
       // Saving stays off, so what is in the settings file is left alone.
-      return console.warn(error);
+      console.warn(error);
+      return recover();
     }
     const kept = saved?.tabs ?? [];
     const paths = kept.map((tab) => tab.path);
@@ -161,24 +245,102 @@
       active: tabs.active ?? saved?.active ?? paths[0] ?? null,
     };
     restored = true;
+    await recover();
     if (tabs.active) void load(tabs.active);
   }
 
   function keep() {
     if (!restored) return;
-    onkeep(
-      tabs.paths.map((p) => ({ path: p, cursor: editor?.caretOf(p) ?? docs.get(p)?.caret ?? 0 })),
-      tabs.active,
+    return onkeep(
+      tabs.paths
+        .filter((p) => !isTheirs(p))
+        .map((p) => ({ path: p, cursor: editor?.caretOf(p) ?? docs.get(p)?.caret ?? 0 })),
+      tabs.active && realPath(tabs.active),
     );
   }
   $effect(() => {
     void tabs;
-    untrack(keep);
+    untrack(() => void keep());
   });
 
+  let leaving: Promise<boolean> | undefined;
+  /** Before the folder or the window goes: true once no note's text can be lost. */
+  export function leave() {
+    return (leaving ??= (async () => {
+      await keep();
+      // The note on screen last, so nothing typed meanwhile is left behind.
+      const last = tabs.active;
+      for (const at of [...tabs.paths.filter((p) => p !== last), ...(last ? [last] : [])]) {
+        if ((await release(at)) !== null) continue;
+        if (tabs.paths.includes(at)) void openNote(at, false);
+        return false;
+      }
+      return true;
+    })().finally(() => (leaving = undefined)));
+  }
+
   function choose() {
-    keep();
-    onchoose(() => saver.saveAll());
+    void keep();
+    onchoose(leave);
+  }
+
+  let answering = false;
+  async function answer(choice: Answer) {
+    const at = tabs.active;
+    if (!at || answering) return;
+    answering = true;
+    try {
+      switch (choice) {
+        case "retry":
+          await saver.save(at);
+          break;
+        case "save_copy":
+        case "retry_copy":
+        case "keep_both": {
+          const to = await saver.saveCopy(at);
+          if (to) moved(at, to);
+          break;
+        }
+        case "copy_all":
+          await copyText(saver.text(at));
+          break;
+        case "dismiss":
+          saver.dismiss(at);
+          break;
+        case "keep_mine":
+        case "keep_restored":
+          await saver.keepMine(at);
+          break;
+        case "use_theirs":
+        case "use_saved":
+          await saver.useTheirs(at, (text) => {
+            if (tabs.active === at) return editor?.replace(text);
+            // The person moved on while the file was read.
+            editor?.forget(at);
+            const note = docs.get(at)?.note;
+            if (note) update(at, { note: { ...note, text } });
+          });
+          break;
+        case "view_theirs": {
+          const view = theirs(at);
+          // Read again: the file may have changed since this was last looked at.
+          editor?.forget(view);
+          docs = new Map(docs);
+          docs.delete(view);
+          return void openNote(view);
+        }
+        case "save_again":
+          await saver.saveAgain(at);
+          await lib.refresh();
+          break;
+        case "close":
+          return void shut(at);
+      }
+      await tick();
+      editor?.focus();
+    } finally {
+      answering = false;
+    }
   }
 
   function askNew() {
@@ -225,7 +387,11 @@
   }
 </script>
 
-<svelte:window {onkeydown} onblur={keep} />
+<svelte:window
+  {onkeydown}
+  onblur={() => void keep()}
+  onfocus={() => void engine.call("rescan", {}).catch(() => {})}
+/>
 
 {#snippet strip()}
   <TabStrip
@@ -250,15 +416,24 @@
   {:else if !tabs.active}
     <p class="empty page">No note open. Ctrl+P opens one, Ctrl+N writes a new one.</p>
   {/if}
-  <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
-  <div class={["open", { away: !active?.note }]}>
-    <Editor
-      bind:this={editor}
-      path={active?.note ? tabs.active! : undefined}
-      text={active?.note?.text}
-      caret={active?.caret}
-      onedit={saver.edited}
-    />
+  <div class="column">
+    {#if problem}
+      <!-- Keyed, so another note's bar or another problem is announced anew. -->
+      {#key `${tabs.active} ${problem.text}`}
+        <Bar name={title(tabs.active!)} bar={problem} onanswer={answer} />
+      {/key}
+    {/if}
+    <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
+    <div class={["open", { away: !active?.note }]}>
+      <Editor
+        bind:this={editor}
+        path={active?.note ? tabs.active! : undefined}
+        text={active?.note?.text}
+        caret={active?.caret}
+        readOnly={!!active?.note?.readOnly || (!!tabs.active && isTheirs(tabs.active))}
+        onedit={saver.edited}
+      />
+    </div>
   </div>
 {/snippet}
 
@@ -291,6 +466,11 @@
   {/snippet}
 </Layout>
 
+{#if question}
+  {#key question}
+    <Ask question={question.asked} onanswer={answered} />
+  {/key}
+{/if}
 {#if menu}
   <Menu {commands} onclose={() => (menu = false)} />
 {/if}
@@ -307,6 +487,7 @@
 <style>
   .empty { margin: 0 0 var(--lg); color: var(--muted); }
   .page { position: absolute; inset: 0 0 auto; padding: var(--lg); }
-  .open { height: 100%; }
+  .column { display: flex; flex-direction: column; height: 100%; }
+  .open { flex: 1; min-height: 0; }
   .away { visibility: hidden; }
 </style>

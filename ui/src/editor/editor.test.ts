@@ -128,3 +128,32 @@ it("zooms in steps, stops at the ends and resets", () => {
   expect(zoomed(0.7, "out")).toBe(0.7);
   expect(zoomed(1.5, "reset")).toBe(1);
 });
+
+it("reload_clears_undo", () => {
+  const shelf = noteShelf();
+  const a = shelf.show("a.md", "one\n")!.state;
+  const typed = a.update({ changes: { from: 0, insert: "x" }, selection: { anchor: 1 } }).state;
+  const reloaded = shelf.reload("a.md", "theirs\n", typed)!;
+  expect(reloaded.doc.toString()).toBe("theirs\n");
+  expect(reloaded.selection.main.head).toBe(1);
+  expect(undo({ state: reloaded, dispatch: () => {} })).toBe(false);
+  // A note that is not on screen starts again from the new text too.
+  shelf.show("b.md", "bee\n", { state: reloaded });
+  expect(shelf.reload("a.md", "newer\n", reloaded)).toBeUndefined();
+  expect(shelf.show("a.md", "newer\n")!.state.doc.toString()).toBe("newer\n");
+});
+
+it("a_note_moved_to_a_copy_keeps_its_undo", () => {
+  const shelf = noteShelf();
+  const a = shelf.show("a.md", "one\n")!.state;
+  shelf.show("b.md", "bee\n", { state: a });
+  shelf.rename("a.md", "a (my copy).md");
+  expect(shelf.show("a (my copy).md", "ignored")!.state).toBe(a);
+  shelf.rename("a (my copy).md", "c.md");
+  expect(shelf.current).toBe("c.md");
+});
+
+it("a_read_only_note_takes_no_typing", () => {
+  const shelf = noteShelf();
+  expect(shelf.show("a.md", "one\n", undefined, 0, true)!.state.readOnly).toBe(true);
+});

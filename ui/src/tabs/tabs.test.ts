@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { close, cycle, labels, move, none, open, place } from "./tabs";
+import { close, cycle, labels, move, none, open, place, theirs } from "./tabs";
 
 const three = ["a.md", "b.md", "c.md"].reduce(open, none);
 
@@ -33,4 +33,8 @@ it("same_names_show_folder", () => {
     { path: "Projects/ideas.md", name: "ideas", folder: "Projects" },
     { path: "Projects/Plan.md", name: "Plan", folder: "" },
   ]);
+});
+
+it("their_version_has_its_own_tab_name", () => {
+  expect(labels(["a.md", theirs("a.md")]).map((tab) => tab.name)).toEqual(["a", "a (theirs)"]);
 });

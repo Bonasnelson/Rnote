@@ -3,11 +3,27 @@
 
 mod store;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use store::{Place, Session, Store, Tab, Theme};
 use tauri::{
-    App, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, Window,
-    WindowEvent, Wry, ipc::Invoke,
+    App, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow,
+    Window, WindowEvent, Wry, ipc::Invoke,
 };
+
+/// Set once the interface listens: from then on it decides when the window closes,
+/// so that unsaved text can be saved or asked about first.
+#[derive(Default)]
+struct HoldClose(AtomicBool);
+
+#[tauri::command]
+fn session_hold_close(hold: State<'_, HoldClose>) {
+    hold.0.store(true, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn session_close(window: WebviewWindow) -> Result<(), String> {
+    window.destroy().map_err(|error| error.to_string())
+}
 
 #[tauri::command(async)]
 fn session_load(store: State<'_, Store>) -> Session {
@@ -45,7 +61,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         session_open_folder,
         session_forget_folder,
         session_save_tabs,
-        session_save_look
+        session_save_look,
+        session_hold_close,
+        session_close
     ]
 }
 
@@ -57,6 +75,7 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
         restore(&window, store.data().window)?;
     }
     app.manage(store);
+    app.manage(HoldClose::default());
     Ok(())
 }
 
@@ -116,8 +135,15 @@ fn place(window: &Window, last: Option<Place>) -> tauri::Result<Option<Place>> {
 }
 
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    if !matches!(event, WindowEvent::CloseRequested { .. }) {
+    let WindowEvent::CloseRequested { api, .. } = event else {
         return;
+    };
+    let held = window.try_state::<HoldClose>();
+    if held.is_some_and(|hold| hold.0.load(Ordering::Relaxed)) {
+        api.prevent_close();
+        if let Err(error) = window.emit("close_requested", ()) {
+            eprintln!("could not ask to close: {error}");
+        }
     }
     let Some(store) = window.try_state::<Store>() else {
         return;

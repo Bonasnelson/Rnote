@@ -43,5 +43,5 @@ const fake = createFake({
 });
 export const engine = fake;
 export const shell = fakeShell(fake.folder);
-// Browser checks reach the fake's switches from the console.
-Object.assign(window, { fake });
+// Browser checks reach the fakes' switches from the console.
+Object.assign(window, { fake, shell });

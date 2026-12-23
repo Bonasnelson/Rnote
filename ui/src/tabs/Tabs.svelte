@@ -2,7 +2,7 @@
   import { tick } from "svelte";
   import Menu from "../menu/Menu.svelte";
   import { icons } from "../theme/icons";
-  import { labels, type Tabs } from "./tabs";
+  import { labels, realPath, type Tabs } from "./tabs";
 
   let { tabs, root, marked, onopen, onclose, onmove, onplace }: {
     tabs: Tabs;
@@ -82,7 +82,7 @@
           role="tab"
           aria-selected={item.path === tabs.active}
           tabindex={item.path === tabs.active ? 0 : -1}
-          title={`${root}\\${item.path.replaceAll("/", "\\")}`}
+          title={`${root}\\${realPath(item.path).replaceAll("/", "\\")}`}
           onpointerdown={(event) => event.button === 0 && (dragged = item.path)}
           onclick={() => onopen(item.path)}
           oncontextmenu={(event) => {

@@ -41,12 +41,18 @@ export function place(tabs: Tabs, path: string, over: string): Tabs {
   return { ...tabs, paths };
 }
 
+// "View theirs" shows a note as it is on disk, beside its own tab. No file name can hold a "|".
+export const theirs = (path: string) => `${path}|theirs`;
+export const isTheirs = (path: string) => path.endsWith("|theirs");
+export const realPath = (path: string) => path.split("|")[0]!;
+
 /** Tab names; two notes of one name also say which folder each is in. */
 export function labels(paths: readonly string[]) {
-  const names = paths.map((path) => title(path).toLowerCase());
+  const name = (path: string) => title(realPath(path)) + (isTheirs(path) ? " (theirs)" : "");
+  const names = paths.map((path) => name(path).toLowerCase());
   return paths.map((path, i) => {
     const same = names.indexOf(names[i]!) !== names.lastIndexOf(names[i]!);
     const parent = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
-    return { path, name: title(path), folder: same ? parent || "Notes folder" : "" };
+    return { path, name: name(path), folder: same ? parent || "Notes folder" : "" };
   });
 }
