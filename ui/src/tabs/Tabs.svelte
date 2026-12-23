@@ -1,0 +1,146 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import Menu from "../menu/Menu.svelte";
+  import { icons } from "../theme/icons";
+  import { labels, type Tabs } from "./tabs";
+
+  let { tabs, root, marked, onopen, onclose, onmove, onplace }: {
+    tabs: Tabs;
+    /** The notes folder, for the full path in the tooltip. */
+    root: string;
+    /** Notes that are not saved. */
+    marked: ReadonlySet<string>;
+    onopen: (path: string, focus?: boolean) => void;
+    onclose: (path: string) => void;
+    onmove: (path: string, by: 1 | -1) => void;
+    onplace: (path: string, over: string) => void;
+  } = $props();
+
+  let strip = $state<HTMLElement>();
+  let menu = $state<string>();
+  let dragged: string | undefined;
+  const items = $derived(labels(tabs.paths));
+
+  const current = () => strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+
+  let width = $state(0);
+  $effect(() => {
+    void [tabs, width];
+    current()?.parentElement!.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  async function move(path: string, by: 1 | -1) {
+    onmove(path, by);
+    // Moving an element takes its focus away.
+    await tick();
+    current()?.focus();
+  }
+
+  function drag(event: PointerEvent, over: string) {
+    if (!dragged || dragged === over || !(event.buttons & 1)) return;
+    onplace(dragged, over);
+    // As in a browser, the tab being dragged is the one shown.
+    onopen(dragged);
+  }
+
+  async function onkeydown(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.shiftKey) return;
+    const count = tabs.paths.length;
+    const at = tabs.paths.indexOf(tabs.active!);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: count - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    onopen(tabs.paths[(to + count) % count]!, false);
+    await tick();
+    current()?.focus();
+  }
+</script>
+
+<svelte:window onpointerup={() => (dragged = undefined)} />
+
+{#if items.length}
+  <!-- svelte-ignore a11y_interactive_supports_focus (the tabs take focus) -->
+  <div
+    class="strip"
+    role="tablist"
+    aria-label="Open notes"
+    bind:this={strip}
+    bind:clientWidth={width}
+    {onkeydown}
+    onwheel={(event) => (strip!.scrollLeft += event.deltaY)}
+  >
+    {#each items as item (item.path)}
+      <!-- svelte-ignore a11y_no_static_element_interactions (middle click and dragging add to the buttons) -->
+      <div
+        class={["tab", { active: item.path === tabs.active }]}
+        onmousedown={(event) => event.button === 1 && event.preventDefault()}
+        onauxclick={(event) => event.button === 1 && onclose(item.path)}
+        onpointerenter={(event) => drag(event, item.path)}
+      >
+        <button
+          class="name"
+          role="tab"
+          aria-selected={item.path === tabs.active}
+          tabindex={item.path === tabs.active ? 0 : -1}
+          title={`${root}\\${item.path.replaceAll("/", "\\")}`}
+          onpointerdown={(event) => event.button === 0 && (dragged = item.path)}
+          onclick={() => onopen(item.path)}
+          oncontextmenu={(event) => {
+            event.preventDefault();
+            menu = item.path;
+          }}
+        >
+          {#if marked.has(item.path)}<span class="mark">{@html icons.warning}</span>{/if}
+          <span class="text">{item.name}</span>
+          {#if item.folder}<span class="folder">{item.folder}</span>{/if}
+          {#if marked.has(item.path)}<span class="said">, not saved</span>{/if}
+        </button>
+        <button
+          class="close"
+          tabindex="-1"
+          aria-label="Close {item.name}"
+          title="Close (Ctrl+W)"
+          onclick={() => onclose(item.path)}>{@html icons.dismiss}</button
+        >
+      </div>
+    {/each}
+  </div>
+{/if}
+
+{#if menu !== undefined}
+  {const path = $derived(menu)}
+  <Menu
+    heading={items.find((item) => item.path === path)?.name}
+    commands={[
+      { label: "Close", keys: "Ctrl+W", run: () => onclose(path) },
+      { label: "Move left", run: () => move(path, -1) },
+      { label: "Move right", run: () => move(path, 1) },
+    ]}
+    onclose={() => (menu = undefined)}
+  />
+{/if}
+
+<style>
+  .strip { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+  .tab {
+    display: flex;
+    flex: 0 1 200px;
+    align-items: center;
+    min-width: 128px;
+    height: 32px;
+    padding-right: var(--xs);
+    border-right: 1px solid var(--border);
+    color: var(--muted);
+    user-select: none;
+  }
+  .tab.active { background: var(--surface); color: var(--text); }
+  .tab > button { border: 0; background: transparent; color: inherit; }
+  .tab > .close:hover { background: var(--wash); }
+  .name { display: flex; flex: 1; align-items: center; gap: var(--xs); min-width: 0; height: 100%; }
+  .name:focus-visible { outline-offset: -2px; }
+  .text, .folder { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .folder { flex-shrink: 2; color: var(--muted); }
+  .close { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
+  .mark, .close :global(svg), .mark :global(svg) { display: flex; flex: none; width: 16px; height: 16px; fill: currentColor; }
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>

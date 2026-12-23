@@ -92,16 +92,33 @@ describe("wide_mark_is_not_hung", () => {
 
 it("keeps undo history per note", () => {
   const shelf = noteShelf();
-  let a = shelf.show("a.md", "one");
+  let a = shelf.show("a.md", "one")!.state;
   a = a.update({ changes: { from: 3, insert: " more" }, userEvent: "input.type" }).state;
-  let b = shelf.show("b.md", "two", a);
+  let b = shelf.show("b.md", "two", { state: a })!.state;
   expect(undo({ state: b, dispatch: () => {} })).toBe(false);
-  a = shelf.show("a.md", "ignored: already open", b);
+  a = shelf.show("a.md", "ignored: already open", { state: b })!.state;
   expect(a.sliceDoc()).toBe("one more");
   undo({ state: a, dispatch: (tr) => (a = tr.state) });
   expect(a.sliceDoc()).toBe("one");
   redo({ state: a, dispatch: (tr) => (a = tr.state) });
   expect(a.sliceDoc()).toBe("one more");
+});
+
+it("a_closed_note_is_forgotten_and_a_restored_one_gets_its_caret", () => {
+  const shelf = noteShelf();
+  const a = shelf.show("a.md", "one", undefined, 2)!;
+  expect(a.state.selection.main.head).toBe(2);
+  // Already on screen: nothing to do.
+  expect(shelf.show("a.md", "one", a)).toBeUndefined();
+  expect(shelf.caret("a.md", a.state)).toBe(2);
+  const b = shelf.show("b.md", "two", a, 99)!;
+  expect(b.state.selection.main.head).toBe(3);
+  expect(shelf.caret("a.md", b.state)).toBe(2);
+  expect(shelf.caret("never.md", b.state)).toBeUndefined();
+  shelf.forget("b.md");
+  // The closed note is still in the view; it must not come back.
+  expect(shelf.show("b.md", "new text", b)!.state.sliceDoc()).toBe("new text");
+  expect(shelf.caret("a.md", b.state)).toBe(2);
 });
 
 it("zooms in steps, stops at the ends and resets", () => {

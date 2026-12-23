@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import type { EngineError } from "../../contract/types/EngineError";
   import type { Note } from "../../contract/types/Note";
   import Editor from "./editor/Editor.svelte";
   import type { Engine } from "./engine/engine";
@@ -11,12 +12,17 @@
   import { chord } from "./keys";
   import Layout from "./layout/Layout.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
+  import type { Saved, Tab } from "./start/shell";
+  import { close, cycle, move, none, open, place, type Tabs } from "./tabs/tabs";
+  import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
 
-  let { engine, path, onready, onchoose }: {
+  let { engine, path, onready, restore, onkeep, onchoose }: {
     engine: Engine;
     path: string;
     onready: (path: string) => void;
+    restore: () => Promise<Partial<Saved> | undefined>;
+    onkeep: (tabs: Tab[], active: string | null) => void;
     onchoose: () => void;
   } = $props();
 
@@ -33,43 +39,117 @@
     if (recorded || library.status !== "ready") return;
     recorded = true;
     onready(path);
+    untrack(() => void bringBack());
   });
 
   let layout: Layout;
   let editor = $state<Editor>();
-  let note = $state.raw<Note>();
-  let slow = $state(false);
-  let failed = $state("");
+  type Doc = { note?: Note; problem?: string; slow?: boolean; caret?: number };
+  let tabs = $state.raw<Tabs>(none);
+  /** What is known about each open tab. */
+  let docs = $state.raw(new Map<string, Doc>());
+  const active = $derived(tabs.active ? docs.get(tabs.active) : undefined);
+  const reading = new Map<string, Promise<void>>();
+  /** Tabs are saved only once the saved ones are back, so they are never overwritten. */
+  let restored = false;
   let selected = $state("");
   let expanded = $state.raw(new Set<string>());
   let menu = $state(false);
   /** The folder a new note is offered in, while the box is open. */
   let asking = $state<string>();
-  let asked = 0;
 
-  async function openNote(at: string) {
-    const mine = ++asked;
-    failed = "";
-    layout.dismiss();
-    const wait = setTimeout(() => (slow = mine === asked), 200);
+  function update(at: string, doc: Doc) {
+    // A tab closed while its note was read stays closed.
+    if (tabs.paths.includes(at)) docs = new Map(docs).set(at, { ...docs.get(at), ...doc });
+  }
+
+  async function read(at: string) {
+    update(at, { problem: undefined });
+    const wait = setTimeout(() => update(at, { slow: true }), 200);
     try {
-      const read = await engine.call("read_note", { path: at });
-      if (mine !== asked) return;
-      note = read;
-      slow = false;
-      await tick();
-      editor?.focus();
+      update(at, { note: await engine.call("read_note", { path: at }) });
     } catch (error) {
-      if (mine === asked) failed = `Can't open “${title(at)}”. ${reason(error)}`;
+      const gone = (error as EngineError).kind === "not_found";
+      update(at, { problem: gone ? `“${title(at)}” is no longer here.` : `Can't open “${title(at)}”. ${reason(error)}` });
     } finally {
       clearTimeout(wait);
-      if (mine === asked) slow = false;
+      update(at, { slow: false });
+      reading.delete(at);
     }
+  }
+
+  /** Reads the note of a tab, once. A failed read is tried again the next time. */
+  function load(at: string) {
+    if (docs.get(at)?.note) return;
+    if (!reading.has(at)) reading.set(at, read(at));
+    return reading.get(at);
+  }
+
+  async function openNote(at: string, focus = true) {
+    layout.dismiss();
+    tabs = open(tabs, at);
+    await load(at);
+    if (!focus || tabs.active !== at || !docs.get(at)?.note) return;
+    await tick();
+    editor?.focus();
+  }
+
+  function shut(at: string) {
+    const shown = tabs.active === at;
+    tabs = close(tabs, at);
+    editor?.forget(at);
+    docs = new Map(docs);
+    docs.delete(at);
+    if (!shown) return;
+    if (tabs.active) void openNote(tabs.active);
+    else void tick().then(() => layout.focusZone("note"));
+  }
+
+  const step = (by: 1 | -1) => {
+    const next = cycle(tabs, by).active;
+    if (next) void openNote(next);
+  };
+
+  async function bringBack() {
+    let saved: Partial<Saved> | undefined;
+    try {
+      saved = await restore();
+    } catch (error) {
+      // Saving stays off, so what is in the settings file is left alone.
+      return console.warn(error);
+    }
+    const kept = saved?.tabs ?? [];
+    const paths = kept.map((tab) => tab.path);
+    docs = new Map([...kept.map((tab) => [tab.path, { caret: tab.cursor }] as const), ...docs]);
+    // Notes opened while this was loading stay open and in front.
+    tabs = {
+      paths: [...paths, ...tabs.paths.filter((p) => !paths.includes(p))],
+      active: tabs.active ?? saved?.active ?? paths[0] ?? null,
+    };
+    restored = true;
+    if (tabs.active) void load(tabs.active);
+  }
+
+  function keep() {
+    if (!restored) return;
+    onkeep(
+      tabs.paths.map((p) => ({ path: p, cursor: editor?.caretOf(p) ?? docs.get(p)?.caret ?? 0 })),
+      tabs.active,
+    );
+  }
+  $effect(() => {
+    void tabs;
+    untrack(keep);
+  });
+
+  function choose() {
+    keep();
+    onchoose();
   }
 
   function askNew() {
     if (library.status !== "ready") return;
-    const at = selected || note?.path || "";
+    const at = selected || tabs.active || "";
     const isFolder = library.entries.some((e) => e.path === at && e.kind === "folder");
     asking = isFolder ? at : at.slice(0, Math.max(at.lastIndexOf("/"), 0));
   }
@@ -88,7 +168,10 @@
 
   const commands: Command[] = [
     { label: "New note", keys: "Ctrl+N", run: askNew },
-    { label: "Choose folder", keys: "Ctrl+Shift+O", run: () => onchoose() },
+    { label: "Choose folder", keys: "Ctrl+Shift+O", run: choose },
+    { label: "Next tab", keys: "Ctrl+Tab", run: () => step(1) },
+    { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
+    { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
     { label: "File list", keys: "Ctrl+Shift+E", run: () => layout.show("list") },
     { label: "Links and graph", keys: "Ctrl+Shift+M", run: () => layout.show("margin") },
     { label: "Zoom in", keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
@@ -107,33 +190,52 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onblur={keep} />
 
-{#snippet page()}
-  {#if slow}
-    <p class="empty page">Opening…</p>
-  {:else if failed}
-    <p class="problem page" role="alert">{@html icons.warning}{failed}</p>
-  {:else if !note}
-    <p class="empty page">No note open. Ctrl+P opens one, Ctrl+N writes a new one.</p>
-  {/if}
-  {#if note}
-    <div class="open" hidden={slow || !!failed}>
-      <Editor bind:this={editor} path={note.path} text={note.text} />
-    </div>
-  {/if}
+{#snippet strip()}
+  <TabStrip
+    {tabs}
+    root={path}
+    marked={new Set<string>()}
+    onopen={openNote}
+    onclose={shut}
+    onmove={(at, by) => (tabs = move(tabs, at, by))}
+    onplace={(at, over) => (tabs = place(tabs, at, over))}
+  />
 {/snippet}
 
-<Layout bind:this={layout} note={page}>
+{#snippet page()}
+  {#if active?.problem}
+    <div class="page">
+      <p class="problem" role="alert">{@html icons.warning}{active.problem}</p>
+      <button class="action" onclick={() => shut(tabs.active!)}>Close</button>
+    </div>
+  {:else if active?.slow}
+    <p class="empty page">Opening…</p>
+  {:else if !tabs.active}
+    <p class="empty page">No note open. Ctrl+P opens one, Ctrl+N writes a new one.</p>
+  {/if}
+  <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
+  <div class={["open", { away: !active?.note }]}>
+    <Editor
+      bind:this={editor}
+      path={active?.note ? tabs.active! : undefined}
+      text={active?.note?.text}
+      caret={active?.caret}
+    />
+  </div>
+{/snippet}
+
+<Layout bind:this={layout} tabs={strip} note={page}>
   {#snippet list()}
     <FileList
       {library}
-      current={note?.path}
+      current={tabs.active ?? undefined}
       bind:selected
       bind:expanded
       onopen={openNote}
       onnew={askNew}
-      {onchoose}
+      onchoose={choose}
       onretry={() => lib.open(path)}
     />
   {/snippet}
@@ -167,7 +269,7 @@
 
 <style>
   .empty { margin: 0 0 var(--lg); color: var(--muted); }
-  .page { padding: var(--lg); }
+  .page { position: absolute; inset: 0 0 auto; padding: var(--lg); }
   .open { height: 100%; }
-  .open[hidden] { display: none; }
+  .away { visibility: hidden; }
 </style>

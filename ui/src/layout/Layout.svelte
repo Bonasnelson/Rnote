@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
+  import { chord, nextZone, zones, type Zone } from "../keys";
   import { docked, initial, resize, toggle, type Panel } from "./panels";
 
   let { tabs, list, note, margin, status }: {
@@ -15,6 +16,33 @@
   let listEl = $state<HTMLElement>();
   let marginEl = $state<HTMLElement>();
   let noteEl = $state<HTMLElement>();
+  let app: HTMLElement;
+
+  // What takes focus inside an area; without it the area itself does.
+  const inside: Record<Zone, string> = {
+    tabs: '[aria-selected="true"]',
+    list: '[role="tree"]',
+    problem: "button",
+    note: ".cm-content",
+    margin: "button",
+  };
+  const zone = (name: Zone) => app.querySelector<HTMLElement>(`[data-zone="${name}"]`);
+
+  export function focusZone(name: Zone) {
+    const el = zone(name);
+    const target = el?.querySelector<HTMLElement>(inside[name]);
+    target?.focus();
+    // A hidden note cannot take focus.
+    if (!target || document.activeElement !== target) el?.focus();
+  }
+
+  /** F6 and Shift+F6. */
+  function cycle(by: 1 | -1) {
+    const present = zones.filter((name) => (name === "tabs" ? zone(name)?.querySelector(inside.tabs) : zone(name)));
+    const from = document.activeElement?.closest<HTMLElement>("[data-zone]")?.dataset.zone;
+    const next = nextZone(present, from, by);
+    if (next) focusZone(next);
+  }
 
   const listDocked = $derived(docked(panels, "list", width));
   const marginDocked = $derived(docked(panels, "margin", width));
@@ -45,9 +73,14 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== "Escape" || !panels.over || event.defaultPrevented) return;
-    // A dialog is above the panel, so Esc is for the dialog.
-    if ((event.target as Element).closest?.("dialog")) return;
+    // A dialog is above the panel, so its keys are for the dialog.
+    if (event.defaultPrevented || (event.target as Element).closest?.("dialog")) return;
+    const pressed = chord(event);
+    if (pressed === "F6" || pressed === "Shift+F6") {
+      event.preventDefault();
+      return cycle(event.shiftKey ? -1 : 1);
+    }
+    if (event.key !== "Escape" || !panels.over) return;
     panels = { ...panels, over: null };
     noteEl?.focus();
   }
@@ -55,17 +88,17 @@
 
 <svelte:window {onresize} {onkeydown} />
 
-<div class="app">
-  <div class="tabs">{@render tabs?.()}</div>
+<div class="app" bind:this={app}>
+  <div class="tabs" data-zone="tabs">{@render tabs?.()}</div>
   <div class="body">
     {#if listDocked || panels.over === "list"}
-      <nav class={["list", { over: !listDocked }]} aria-label="Notes" tabindex="-1" bind:this={listEl}>
+      <nav class={["list", { over: !listDocked }]} data-zone="list" aria-label="Notes" tabindex="-1" bind:this={listEl}>
         {@render list()}
       </nav>
     {/if}
-    <main tabindex="-1" bind:this={noteEl}>{@render note()}</main>
+    <main data-zone="note" tabindex="-1" bind:this={noteEl}>{@render note()}</main>
     {#if marginDocked || panels.over === "margin"}
-      <aside class={["margin", { over: !marginDocked }]} aria-label="Links and graph" tabindex="-1" bind:this={marginEl}>
+      <aside class={["margin", { over: !marginDocked }]} data-zone="margin" aria-label="Links and graph" tabindex="-1" bind:this={marginEl}>
         {@render margin()}
       </aside>
     {/if}
@@ -88,7 +121,7 @@
   nav, aside { flex: none; overflow: auto; background: var(--panel); }
   .list { width: 220px; padding: var(--sm); border-right: 1px solid var(--border); }
   .margin { width: 280px; padding: var(--md); background: var(--surface); }
-  main { flex: 1; min-width: 0; overflow: auto; }
+  main { position: relative; flex: 1; min-width: 0; overflow: auto; }
   nav:focus-visible, aside:focus-visible, main:focus-visible { outline-offset: -2px; }
   .over { position: absolute; top: 0; bottom: 0; box-shadow: var(--shadow); animation: enter 200ms ease-out; }
   .list.over { left: 0; }

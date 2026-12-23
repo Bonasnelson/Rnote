@@ -1,11 +1,15 @@
 <script module lang="ts">
-  export type Command = { label: string; keys: string; run: () => void };
+  export type Command = { label: string; keys?: string; run: () => void };
 </script>
 
 <script lang="ts">
   import Floating from "../theme/Floating.svelte";
 
-  let { commands, onclose }: { commands: Command[]; onclose: () => void } = $props();
+  let { commands, heading = "Menu", onclose }: {
+    commands: Command[];
+    heading?: string;
+    onclose: () => void;
+  } = $props();
 
   function onkeydown(event: KeyboardEvent) {
     const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -17,7 +21,7 @@
   }
 </script>
 
-<Floating heading="Menu" {onclose}>
+<Floating {heading} {onclose}>
   {#snippet children(close)}
     <!-- svelte-ignore a11y_no_static_element_interactions (arrows only move between its buttons) -->
     <div class="commands" {onkeydown}>
@@ -29,7 +33,7 @@
           }}
         >
           <span>{command.label}</span>
-          <kbd>{command.keys}</kbd>
+          <kbd>{command.keys ?? ""}</kbd>
         </button>
       {/each}
     </div>

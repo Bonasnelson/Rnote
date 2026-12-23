@@ -2,7 +2,7 @@
   import type { PendingRecovery } from "../../contract/types/PendingRecovery";
   import type { Engine } from "./engine/engine";
   import Main from "./Main.svelte";
-  import { startFolder, type Recent, type Shell } from "./start/shell";
+  import { sameFolder, startFolder, type Recent, type Shell, type Tab } from "./start/shell";
   import Start from "./start/Start.svelte";
 
   let { engine, shell }: { engine: Engine; shell: Shell } = $props();
@@ -39,11 +39,22 @@
 
   // Forgetting a folder on the next start is the only loss if this cannot be written.
   const remember = (path: string) => void shell.openFolder(path).catch((error) => console.warn(error));
+  // Read again each time: the list from the start is stale once folders were switched.
+  const savedTabs = async (path: string) => (await shell.load()).find((f) => sameFolder(f.path, path));
+  const saveTabs = (path: string, tabs: Tab[], active: string | null) =>
+    void shell.saveTabs(path, tabs, active).catch((error) => console.warn(error));
 </script>
 
 {#if showing}
   {#key showing}
-    <Main {engine} path={showing.path} onready={remember} onchoose={choose} />
+    <Main
+      {engine}
+      path={showing.path}
+      onready={remember}
+      restore={() => savedTabs(showing!.path)}
+      onkeep={(tabs, active) => saveTabs(showing!.path, tabs, active)}
+      onchoose={choose}
+    />
   {/key}
 {:else if folders}
   <Start {folders} {pending} onchoose={choose} onopen={(path) => (showing = { path })} onforget={forget} />

@@ -11,3 +11,12 @@ it("last_folder_reopens_if_it_is_there", async () => {
   expect(startFolder(await shell.load())).toBe("C:\\Old");
   expect(startFolder([{ path: "C:\\Gone", available: false }])).toBeNull();
 });
+
+it("open_tabs_are_kept_for_each_folder", async () => {
+  const shell = fakeShell("C:\\Notes");
+  await shell.openFolder("C:\\Notes");
+  await shell.saveTabs("c:\\notes", [{ path: "a.md", cursor: 4 }], "a.md");
+  await shell.openFolder("C:\\Other");
+  await shell.openFolder("C:\\Notes");
+  expect((await shell.load())[0]).toMatchObject({ tabs: [{ path: "a.md", cursor: 4 }], active: "a.md" });
+});

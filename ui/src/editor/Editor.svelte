@@ -4,7 +4,8 @@
   import { noteShelf } from "./state";
   import { zoomed } from "./zoom";
 
-  let { path, text }: { path: string; text: string } = $props();
+  // No path while there is nothing to show: the view keeps the last note until there is.
+  let { path, text = "", caret = 0 }: { path?: string; text?: string; caret?: number } = $props();
 
   const shelf = noteShelf();
   let host: HTMLElement;
@@ -20,8 +21,15 @@
 
   $effect(() => {
     const at = path;
+    if (!view || at === undefined) return;
     // A new `text` for the same note is not a switch; reloading arrives with outside changes.
-    if (view) view.setState(untrack(() => shelf.show(at, text, view!.state)));
+    untrack(() => {
+      const leaving = { state: view!.state, scroll: view!.scrollSnapshot() };
+      const next = shelf.show(at, text, leaving, caret);
+      if (!next) return;
+      view!.setState(next.state);
+      if (next.scroll) view!.dispatch({ effects: next.scroll });
+    });
   });
 
   $effect(() => {
@@ -30,6 +38,8 @@
   });
 
   export const focus = () => view?.focus();
+  export const forget = (at: string) => shelf.forget(at);
+  export const caretOf = (at: string) => view && shelf.caret(at, view.state);
   export const zoomBy = (how: "in" | "out" | "reset") => void (zoom = zoomed(zoom, how));
 
   function onkeydown(event: KeyboardEvent) {

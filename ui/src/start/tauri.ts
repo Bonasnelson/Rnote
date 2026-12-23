@@ -17,5 +17,6 @@ export const shell: Shell = {
   load: () => invoke<{ folders: Recent[] }>("session_load").then((session) => session.folders),
   openFolder: (path) => invoke("session_open_folder", { path }),
   forgetFolder: (path) => invoke("session_forget_folder", { path }),
+  saveTabs: (path, tabs, active) => invoke("session_save_tabs", { path, tabs, active }),
   pickFolder: () => open({ directory: true }),
 };

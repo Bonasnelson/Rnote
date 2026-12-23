@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { close, cycle, labels, move, none, open } from "./tabs";
+import { close, cycle, labels, move, none, open, place } from "./tabs";
 
 const three = ["a.md", "b.md", "c.md"].reduce(open, none);
 
@@ -18,6 +18,13 @@ it("closing_moves_to_the_neighbour_and_tabs_reorder", () => {
   expect(cycle(none, 1)).toBe(none);
   expect(move(three, "a.md", 1).paths).toEqual(["b.md", "a.md", "c.md"]);
   expect(move(three, "a.md", -1)).toBe(three);
+});
+
+it("a_dragged_tab_takes_the_place_it_is_over", () => {
+  expect(place(three, "a.md", "c.md").paths).toEqual(["b.md", "c.md", "a.md"]);
+  expect(place(three, "c.md", "a.md").paths).toEqual(["c.md", "a.md", "b.md"]);
+  expect(place(three, "a.md", "a.md")).toBe(three);
+  expect(place(three, "gone.md", "a.md")).toBe(three);
 });
 
 it("same_names_show_folder", () => {

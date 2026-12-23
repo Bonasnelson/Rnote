@@ -28,16 +28,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: `bad_name_says_why`, `list_sorts_folders_first`, `large_list_renders_visible_rows_only`, `unreachable_folder_keeps_the_list`
   Verify: `npm test` -> pass
   Done: npm test -> 42 passed; npm run check -> 0 errors, 0 warnings; npm run build ok; headless Edge: start, choose, tree keys, new note, name error, menu, lost, unreadable, empty, 5,000 notes (36 rows drawn), 720px at 200% dark, no console errors
-- [ ] 6. Tabs under the title bar: switch, close, reorder, tab menu, same names, unsaved mark, keyboard map and F6 order.
+- [x] 6. Tabs under the title bar: switch, close, reorder, tab menu, same names, unsaved mark, keyboard map and F6 order.
   Files: `ui/src/tabs/`, `ui/src/keys.ts`
   Test: `open_twice_switches`, `same_names_show_folder`, `f6_order_includes_bar`
   Verify: `npm test` -> pass
-  Progress: logic and the three tests done (`ui/src/tabs/tabs.ts`, `nextZone` in `ui/src/keys.ts`). Left, not started:
-  - `tabs/Tabs.svelte`: tablist with arrows, close button and middle click, tab menu on `contextmenu` (reuse `menu/Menu.svelte` with a heading prop; only Close, Move left, Move right work today), warning mark from a `marked` set (task 7 fills it), 128px minimum then scroll, current tab kept in view.
-  - `Main.svelte`: tabs replace the single open note. Keep each open note's read result while its tab is open (task 7 needs its version); create the tab before reading, so a failed read shows in the tab. A restored note that is gone shows "“X” is no longer here." with Close.
-  - `Editor.svelte` and `editor/state.ts`: forget a closed note's state, restore the caret for restored tabs, keep scroll with `view.scrollSnapshot()`.
-  - Saved tabs: add `saveTabs` to `start/shell.ts` and `start/tauri.ts` (`session_save_tabs`), restore them when the folder is ready, save on each change and on window blur.
-  - `Layout.svelte`: `data-zone` on tabs, list, note and margin; `cycle(by)` for F6 and Shift+F6; Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W in the command list.
+  Done: `npm test` -> 49 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built. Headless Edge: switch, arrows, Ctrl+Tab, close by key, button and middle click, menu move, drag, F6 order, caret and scroll kept, restore with a gone note, 720px at 200% dark, no console errors. Not tried in the desktop app.
 - [ ] 7. Saving: autosave after 1 s idle and at most 10 s, one save in flight, save on tab switch and close, Ctrl+S, recovery text every 300 ms with edit numbers, status line.
   Files: `ui/src/save/`, `ui/src/status/`
   Test: `saves_after_idle_and_at_10s`, `one_save_in_flight`, `typing_during_save_stays_unsaved`, `ime_composition_is_not_cut`, `tab_switch_close_and_ctrl_s_save`
@@ -74,3 +69,7 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Task 5: the menu lists only commands that work today; each later task adds its own to the list in `ui/src/Main.svelte`. Shortcut names come from `chord` in `ui/src/keys.ts`.
 - Task 5: zoom is still not saved through `session_save_look`; wire it with the settings in task 9.
 - Task 5: in a browser, `window.fake` reaches the fake engine's switches for checks. In the desktop app the engine still answers "Not available yet" until it is connected.
+- Task 6: tabs are reordered by dragging with pointer events; HTML5 drag needs `dragDropEnabled: false` in the shared Tauri config.
+- Task 6: tabs and carets are saved on each tab change and window blur. Task 8 must also save them when it holds the window close.
+- Task 6: closing a tab drops its unsaved edits until task 7 saves them. `Tabs.svelte` gets an empty `marked` set; task 7 fills it.
+- Browser checks use headless Edge over the DevTools protocol (Node's built-in WebSocket), from a throwaway script outside the repository.

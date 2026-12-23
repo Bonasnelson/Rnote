@@ -31,6 +31,16 @@ export function move(tabs: Tabs, path: string, by: 1 | -1): Tabs {
   return { ...tabs, paths };
 }
 
+/** Dragging: `path` takes the place of the tab it is over. */
+export function place(tabs: Tabs, path: string, over: string): Tabs {
+  const at = tabs.paths.indexOf(path);
+  const to = tabs.paths.indexOf(over);
+  if (at < 0 || to < 0 || at === to) return tabs;
+  const paths = tabs.paths.filter((p) => p !== path);
+  paths.splice(to, 0, path);
+  return { ...tabs, paths };
+}
+
 /** Tab names; two notes of one name also say which folder each is in. */
 export function labels(paths: readonly string[]) {
   const names = paths.map((path) => title(path).toLowerCase());
