@@ -96,10 +96,10 @@ I want to see how the current note connects.
 ## 15. Delete a note
 I want to remove a note without losing it for good. Added to the MVP by the owner, 2026-12-23.
 - Delete from the file list or the current tab, by keyboard or mouse. It goes to the Windows Recycle Bin.
-- The app asks first, naming the note and how many notes link to it **(proposed)**.
+- The app asks first, naming the note and how many notes link to it.
 - The tab closes. Links to the note stay as written and show as missing links.
 - Unsaved text is saved before the note is moved, so the recycled file is complete.
-- If the Recycle Bin is not available (for example on a network drive), nothing is deleted and the app says why **(proposed)**.
+- If the Recycle Bin is not available (for example on a network drive), nothing is deleted and the app says why.
 
 ## Open questions for the owner
 1. The items marked **(proposed)** above. Moving notes between folders is not in the MVP.
