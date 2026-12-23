@@ -1,0 +1,120 @@
+# RNotes: technical architecture
+
+Status: proposed for Gate 3, 2026-12-23. Nothing here has been built or measured yet. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
+
+## Stack
+**Proposed: Tauri 2 with CodeMirror 6.** A Rust engine does all file, index and search work. The interface is TypeScript and CSS in the WebView2 runtime that Windows 11 includes.
+
+| | Tauri 2 + CodeMirror 6 | All Rust (egui) | Native Win32 (Direct2D, DirectWrite) |
+|---|---|---|---|
+| Editor | Mature editor component | Basic text widget with custom layout | Written from scratch |
+| Hanging marks, mixed fonts | CSS and decorations; caret behaviour must be tried | Mixed spans possible; hanging marks are custom work | Full control, all custom |
+| Screen reader, IME | Claimed by CodeMirror, provided by the browser engine | Reported working through AccessKit | Built by hand |
+| Startup and memory | Weakest of the three (a browser engine) | Light | Lightest |
+| Effort and upkeep | Low to medium; two languages | Medium to high | Very high |
+| Written in Rust | Engine only | All | All |
+
+- **Why Tauri:** the editor is the product, and the approved design (hanging marks, serif text with larger headings, dashed links, a graph beside the text) is ordinary work in CSS.
+- **Main trade-off:** the interface is not Rust, and a webview costs startup time and memory.
+- **What would change the answer:** the experiment below misses its limits, or an all-Rust interface matters more to the owner than editor quality. Then egui is the next choice.
+- **Rejected:** Iced (accessibility missing or unfinished), GPUI (no built-in text input), Floem (reported IME and accessibility problems), Xilem (partial accessibility, CJK input problem), WinUI 3 from Rust (experimental). These come from secondary surveys and were not tried.
+
+### Versions and licences (registries, 2026-12-23)
+| Part | Use | Version | Licence |
+|---|---|---|---|
+| Rust | installed toolchain | 1.100.1 | |
+| tauri, tauri-build | app shell (not the 3.0 alpha) | 2.13.1, 2.8.1 | MIT or Apache-2.0 |
+| CodeMirror view, lang-markdown | editor | 6.44.4, 6.5.3 | MIT |
+| Svelte, Vite | interface (Part B may object) | 5.63.0, 8.4.5 | MIT |
+| rusqlite (`bundled`, includes FTS5) | index and search | 0.44.0 | MIT |
+| pulldown-cmark (`ENABLE_WIKILINKS`) | link parsing | 0.13.6 | MIT |
+| notify | outside changes | 9.0.1 | CC0-1.0 |
+| trash, pinned `=5.4.2` | Recycle Bin | 5.4.2 | MIT |
+| ts-rs | TypeScript types from the Rust contract | 12.0.1 | MIT |
+
+Tauri advisories GHSA-w28w-mhc8-qvjv and GHSA-7gmj-67g7-phm9 are fixed from 2.11.6, so 2.13.1 is not affected. `tauri-specta` is not used because it is still a release candidate.
+
+**Recycle Bin library:** `trash` 5.4.2 is its final release and the repository is archived. It is still used because its Windows code recycles only and fails where an item cannot be recycled, instead of deleting it permanently. It sits behind one function, so it can be replaced.
+
+## Components
+```
+crates/engine/          files, parsing, index, search, links, graph data (no Tauri)   Part A
+src-tauri/src/commands  thin adapter: contract calls to engine                        Part A
+src-tauri/src/session   settings, open tabs, window, recent folders                   Part B
+ui/                     interface, editor, fake engine for tests and browser QA       Part B
+contract/               generated TypeScript types                                    shared
+```
+One process plus the WebView2 processes. No server and no network access in the MVP.
+
+## Data
+| Data | Where | Rule |
+|---|---|---|
+| Notes | the chosen folder, `.md` | The truth. Only the app's explicit operations change them. |
+| Index | `%LOCALAPPDATA%\RNotes\index\` | SQLite: notes, links, full text. Rebuilt if missing, damaged or from an older version. |
+| Recovery copies | `%LOCALAPPDATA%\RNotes\recovery\` | Removed only after a successful save or the user's choice. |
+| Settings, session | `%APPDATA%\RNotes\` | Losing them loses no text. |
+
+A note is identified by its path relative to the folder. Names compare without case, as Windows does.
+
+### Rules that protect text
+1. **Safe write:** write a temporary file in the same folder, flush it to disk, then replace the note in one step (`ReplaceFileW`, which keeps file attributes and permissions). Retry briefly if another program holds the file.
+2. **No silent overwrite:** a save states which version it was based on (content hash). If the file differs, the save is refused as a conflict.
+3. **Recovery:** the interface hands the engine the unsaved text about every 300 ms while typing. Target: at most 1 second of typing lost in a power cut.
+4. **Do not change what was not edited:** an unedited note is never rewritten. A UTF-8 byte order mark, UTF-16 with a byte order mark and the line ending style are preserved. Other encodings open read-only with the reason. A note with mixed line endings is saved with its most common one, and only after an edit.
+5. **Rename:** save open notes, record the plan in a log, rename, then update each linking note with rules 1 and 2. Failures are named. An interrupted rename is reported on the next start.
+6. **Delete:** Recycle Bin only. If an item cannot be recycled, nothing is deleted.
+7. **Outside changes:** the file watcher can miss events, so changed files are also found by size and time when the folder opens and the window regains focus.
+
+### Link rules (our rules; Obsidian's exact behaviour was not verified)
+`[[name]]`, `[[name|alias]]`, `[[name#heading]]` and `[[folder/name]]`. A path matches exactly. A bare name matches without case; if several notes match, the one in the linking note's folder wins, then the shortest path, then alphabetical order. Links inside code are ignored. The editor and the engine are tested against the same sample notes.
+
+## Contract (sketch; fixed in the shared base)
+| Group | Operations |
+|---|---|
+| Folder | open folder, list notes and subfolders |
+| Note | read, save (with base version), keep unsaved text, list and discard recovered text, save a copy, create |
+| Change | rename preview and rename, delete preview and delete |
+| Links | resolve link targets (also for unsaved text), backlinks with line, outgoing links, graph to depth 1 or 2 |
+| Find | note names for completion and quick switcher, full-text search |
+| Events | note changed, note deleted, list changed, indexing progress |
+
+Errors are named values: not found, conflict, already exists, invalid name (with the character), read-only, disk full, Recycle Bin unavailable, outside the folder, other (with the system message).
+
+## Security
+- Note text is untrusted. The MVP shows source only and never renders note content as HTML.
+- Strict content security policy, no remote content, fonts shipped with the app.
+- The interface gets the app's own commands only: no file system or shell permission. The engine rejects any path that resolves outside the opened folder, including through links and junctions.
+- Ctrl+click opens only `http`, `https` and `mailto` outside links, in the default browser.
+- Logs hold no note text.
+- WebView2's built-in shortcuts (print, find, zoom, reload) must be switched off or handled, or they collide with the app's keys.
+
+## Technical requirements and targets (proposed, unmeasured)
+Sample: 5,000 notes, about 25 MB, on the development PC.
+
+| Measure | Target |
+|---|---|
+| Cold start to typing | under 1.5 s |
+| First index | under 10 s, window usable meanwhile |
+| Search | under 100 ms |
+| Open a 1 MB note | under 200 ms, typing without visible lag |
+| Memory, all processes | under 250 MB |
+| Installer | under 15 MB |
+| Crash during save, repeated 1,000 times | every file is the old or the new text, never a mix |
+
+Tests: engine unit and integration tests, the crash test, a generated large folder, contract tests shared with the fake engine, and interface tests by Part B.
+
+## Experiment before the build (needs the owner's yes)
+- **Question:** can Tauri with CodeMirror meet the design and the targets?
+- **Smallest test:** a throwaway app outside the repository: hanging marks, mixed fonts, a 1 MB and a 5 MB note.
+- **Yes means:** caret and selection stay correct with hanging marks at 100% and 200% scaling, the start, memory and size targets are met, and the webview shortcuts can be blocked.
+- **Time limit:** 2 hours. **Downloads:** crates and npm packages; nothing to pay.
+
+## Operations
+Local builds with the MSVC tools (installed). No hosting, telemetry or running cost. The installer is unsigned, so Windows SmartScreen will warn. Updates are manual. The user's backup is their own copy of the notes folder.
+
+## Sources (read 2026-12-23)
+- CodeMirror: <https://codemirror.net/>
+- Tauri: <https://v2.tauri.app/start/prerequisites/>, <https://v2.tauri.app/security/capabilities/>, <https://github.com/tauri-apps/tauri/security/advisories>
+- trash: <https://github.com/Byron/trash-rs>, <https://github.com/Byron/trash-rs/pull/168>
+- Rust interface surveys: <https://blog.wybxc.cc/blog/rust-gui-survey-2026/>, <https://github.com/GoldStrikeArch/rust-gui-desktop-ecosystem-state>
+- Hanging indent in CodeMirror: <https://discuss.codemirror.net/t/making-codemirror-6-respect-indent-for-wrapped-lines/2881>

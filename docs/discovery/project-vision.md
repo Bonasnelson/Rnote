@@ -1,5 +1,5 @@
 # RNotes: project vision
-Status: Gates 1 and 2 approved (2026-12-23). Next: research, stack and architecture, then Gate 3.
+Status: Gates 1 and 2 approved (2026-12-23). Next: Gate 3, stack and architecture.
 
 Name: RNotes (chosen 2026-12-23). Note: an unrelated Rust handwriting app is called Rnote (github.com/flxzt/rnote).
 
@@ -26,7 +26,7 @@ Main journeys:
 
 | Stage | Features |
 |---|---|
-| MVP | Notes folder, tabs, Markdown editing, find and replace, autosave and crash recovery, warning on outside changes, `[[links]]` with completion, backlinks, full-text search, local graph, light and dark themes, link update on rename, quick switcher, create a note from a missing link |
+| MVP | Notes folder, tabs, Markdown editing, find and replace, autosave and crash recovery, warning on outside changes, `[[links]]` with completion, backlinks, full-text search, local graph, light and dark themes, link update on rename, quick switcher, create a note from a missing link, delete a note to the Recycle Bin |
 | V1 | Tags, rendered preview, full graph, single files outside a folder, image paste, spellcheck, HTML export |
 | V2 | Opt-in AI, version history, canvas, table views |
 | Future | PDF annotation, web clipper, printing |
@@ -35,6 +35,27 @@ Main journeys:
 - The MVP editor shows Markdown source with highlighting, not a live preview.
 - The first real user is the project owner. Links follow the Obsidian forms `[[name]]`, `[[name|alias]]` and `[[name#heading]]`.
 
+## Worth building?
+Obsidian and similar tools already serve the daily need, so for personal use alone there would be no reason to build this. The value is a finished, measured, open-source app as a portfolio piece. Running cost is zero; the cost is build and upkeep time.
+
+## Assumptions not yet checked
+| Assumption | If wrong | How to check | Result |
+|---|---|---|---|
+| Hanging marks work in CodeMirror with a correct caret | Design or stack changes | Experiment | open |
+| A webview app meets the startup and memory targets | "Small and fast" cannot be claimed | Experiment | open |
+| TypeScript for the interface is acceptable in a Rust portfolio project | Stack changes to egui | Ask the owner at Gate 3 | open |
+| Our link rules match an existing Obsidian folder well enough | Links show as missing | Open a copy of a real folder, phase 2 | open |
+| A reader understands the app from a 60-second demo | The main goal is missed | Show one person, phase 4 | open |
+
+## Risks
+| Risk | Likelihood | Impact | Prevent | If it happens |
+|---|---|---|---|---|
+| Text is lost or overwritten | medium | high | Safe writes, version checks, recovery, crash tests | Stop features, fix first |
+| The project is never finished | medium | high | MVP only; each phase leaves something usable | Cut the graph depth and rename updates last |
+| Seen as an Obsidian copy | high | medium | Show safety tests and measured speed | Say it plainly in the README |
+| The two parts do not fit at the join | medium | medium | Contract first, shared contract tests | Join phase by phase |
+| Sync tools or antivirus block or change files | medium | medium | Retries, conflict handling | Report the file and keep the text |
+
 ## Open questions
-- Independent reviews: 4 (Plan, UI, UX on paper, UI again).
-- Stack (Gate 3). Whether the brief's AgentDB is needed: probably not, links fit in the SQLite index.
+- Stack approval (Gate 3): `docs/architecture/technical-architecture.md`.
+- The AgentDB idea in the feature brief is not needed: links and search fit in the SQLite index.
