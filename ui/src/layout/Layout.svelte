@@ -3,12 +3,14 @@
   import { chord, nextZone, zones, type Zone } from "../keys";
   import { docked, initial, resize, toggle, type Panel } from "./panels";
 
-  let { tabs, list, note, margin, status }: {
+  let { tabs, list, note, margin, status, pin = false }: {
     tabs?: Snippet;
     list: Snippet;
     note: Snippet;
     margin: Snippet;
     status?: Snippet;
+    /** The list holds a message that must stay in sight, however narrow the window. */
+    pin?: boolean;
   } = $props();
 
   let width = $state(window.innerWidth);
@@ -44,7 +46,7 @@
     if (next) focusZone(next);
   }
 
-  const listDocked = $derived(docked(panels, "list", width));
+  const listDocked = $derived(pin || docked(panels, "list", width));
   const marginDocked = $derived(docked(panels, "margin", width));
 
   export async function flip(panel: Panel) {
@@ -52,7 +54,7 @@
     await tick();
     const el = panel === "list" ? listEl : marginEl;
     if (el) (el.querySelector<HTMLElement>('[role="tree"]') ?? el).focus();
-    else noteEl?.focus();
+    else focusZone("note");
   }
 
   /** Open and focus a panel; if focus is already in it, close it. */
@@ -82,7 +84,7 @@
     }
     if (event.key !== "Escape" || !panels.over) return;
     panels = { ...panels, over: null };
-    noteEl?.focus();
+    focusZone("note");
   }
 </script>
 

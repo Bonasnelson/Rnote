@@ -65,6 +65,8 @@
     recorded = true;
     onready(path);
     untrack(() => void bringBack());
+    // With the file list closed nothing has taken the focus the start screen held.
+    void tick().then(() => document.activeElement === document.body && layout.focusZone("note"));
   });
 
   let layout: Layout;
@@ -444,7 +446,12 @@
   </div>
 {/snippet}
 
-<Layout bind:this={layout} tabs={strip} note={page}>
+<Layout
+  bind:this={layout}
+  tabs={strip}
+  note={page}
+  pin={library.status === "unreadable" || library.status === "lost"}
+>
   {#snippet list()}
     <FileList
       {library}

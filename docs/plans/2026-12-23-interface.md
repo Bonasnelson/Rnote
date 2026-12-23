@@ -48,10 +48,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: `theme_follows_windows_unless_fixed`
   Verify: `npm test` -> pass
   Done: `npm test` -> 80 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built; `cargo test -q` -> 7 passed; clippy and fmt clean. Headless Edge with the fake engine: Ctrl+, opens, arrows change the theme at once, Esc returns focus, zoom is remembered, one console error (missing favicon.ico). Not tried in the desktop app (title bar theme, settings file).
-- [ ] 10. Check the screens with the fake engine in a browser: 1440, 1024 and 720 wide, both themes, 200%, keyboard only. Fix the three worst problems and polish once.
+- [x] 10. Check the screens with the fake engine in a browser: 1440, 1024 and 720 wide, both themes, 200%, keyboard only. Fix the three worst problems and polish once.
   Files: `ui/`
   Test: none: visual check
   Verify: `npm run check`; `npm test`; `npm run build` -> pass, screenshots shown
+  Done: `npm test` -> 80 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built. Headless Edge, extensions off: 720, 1024, 1440 and 200%, both themes, keyboard: no audit findings, no console errors. Fixed: folder errors hidden below 900px; long note names scrolled the dialog sideways; focus not returned to the note; list scroll `TypeError`. Not tried: desktop app, screen reader, outside design review.
 
 ## Review focus
 - A save fails on a tab that is not visible -> marked and counted; task 8.
@@ -83,3 +84,5 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Task 7: recovery text from an earlier run is not read yet, and read-only notes can still be typed in; both belong to task 8's bars.
 - Task 8: added a bar for a conflict whose other version was kept as "(their copy)"; `docs/ux-flows.md` still has no row for it. Recovery copies are read when the folder opens. The window is held by `session_hold_close` once the interface listens, and closed by `session_close`.
 - Task 9: a fixed theme also sets the native title bar (`set_theme` in `session/mod.rs`, so no new capability). Zoom is saved with the theme through `session_save_look`.
+- Task 10: below 900px a file list that shows an unreadable or lost folder stays docked (`pin` in `Layout.svelte`), so the message is in sight. `DESIGN.md` only speaks of overlays there.
+- Task 10, left for the final review: the empty page and `docs/ux-flows.md` mention Ctrl+P, but the quick switcher is not built. The dev server has no `favicon.ico`, which shows as a console error in browser checks.

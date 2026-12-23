@@ -28,6 +28,6 @@
 </Floating>
 
 <style>
-  p { margin: 0 0 var(--lg); overflow-wrap: anywhere; }
+  p { margin: 0 0 var(--lg); }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sm); }
 </style>

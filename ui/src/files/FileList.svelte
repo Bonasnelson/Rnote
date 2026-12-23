@@ -80,7 +80,7 @@
         aria-activedescendant={at >= range.start && at < range.end ? `row-${at}` : undefined}
         bind:this={scroller}
         bind:clientHeight={height}
-        onscroll={() => (top = scroller!.scrollTop)}
+        onscroll={(event) => (top = event.currentTarget.scrollTop)}
         onfocus={() => at < 0 && (selected = current ?? all[0]?.path ?? "")}
         {onkeydown}
       >

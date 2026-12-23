@@ -25,6 +25,7 @@
     border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
+    overflow-wrap: anywhere;
     box-shadow: var(--shadow);
     animation: enter 200ms ease-out;
   }
