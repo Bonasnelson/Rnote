@@ -32,6 +32,12 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Files: `ui/src/tabs/`, `ui/src/keys.ts`
   Test: `open_twice_switches`, `same_names_show_folder`, `f6_order_includes_bar`
   Verify: `npm test` -> pass
+  Progress: logic and the three tests done (`ui/src/tabs/tabs.ts`, `nextZone` in `ui/src/keys.ts`). Left, not started:
+  - `tabs/Tabs.svelte`: tablist with arrows, close button and middle click, tab menu on `contextmenu` (reuse `menu/Menu.svelte` with a heading prop; only Close, Move left, Move right work today), warning mark from a `marked` set (task 7 fills it), 128px minimum then scroll, current tab kept in view.
+  - `Main.svelte`: tabs replace the single open note. Keep each open note's read result while its tab is open (task 7 needs its version); create the tab before reading, so a failed read shows in the tab. A restored note that is gone shows "“X” is no longer here." with Close.
+  - `Editor.svelte` and `editor/state.ts`: forget a closed note's state, restore the caret for restored tabs, keep scroll with `view.scrollSnapshot()`.
+  - Saved tabs: add `saveTabs` to `start/shell.ts` and `start/tauri.ts` (`session_save_tabs`), restore them when the folder is ready, save on each change and on window blur.
+  - `Layout.svelte`: `data-zone` on tabs, list, note and margin; `cycle(by)` for F6 and Shift+F6; Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W in the command list.
 - [ ] 7. Saving: autosave after 1 s idle and at most 10 s, one save in flight, save on tab switch and close, Ctrl+S, recovery text every 300 ms with edit numbers, status line.
   Files: `ui/src/save/`, `ui/src/status/`
   Test: `saves_after_idle_and_at_10s`, `one_save_in_flight`, `typing_during_save_stays_unsaved`, `ime_composition_is_not_cut`, `tab_switch_close_and_ctrl_s_save`
