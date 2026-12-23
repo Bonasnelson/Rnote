@@ -1,0 +1,77 @@
+{
+  "name": "removed-note-is-not-recreated-by-save",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "one\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        },
+        "capture": {
+          "v1": "version"
+        }
+      }
+    },
+    {
+      "remove": {
+        "path": "a.md"
+      }
+    },
+    {
+      "event": {
+        "name": "note_removed",
+        "payload": {
+          "path": "a.md"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_note",
+          "args": {
+            "path": "a.md",
+            "text": "mine\n",
+            "baseVersion": "$v1",
+            "edit": 1
+          }
+        },
+        "error": {
+          "kind": "not_found"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "create_note",
+          "args": {
+            "path": "a.md",
+            "text": "mine\n"
+          }
+        },
+        "ok": {
+          "path": "a.md"
+        }
+      }
+    }
+  ]
+}

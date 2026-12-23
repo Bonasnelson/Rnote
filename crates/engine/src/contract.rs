@@ -1,0 +1,435 @@
+//! What the interface and the engine say to each other, for every phase.
+//! `contract/types/` is generated from this file; `UPDATE_CONTRACT=1 cargo test` rewrites it.
+//!
+//! Paths are relative to the notes folder, use `/` and include `.md`.
+//! Columns (`start`, `end`) count UTF-16 code units; lines start at 1.
+//! Text always uses `\n` line ends. Edit numbers rise within one run of the app.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum NameError {
+    Character { character: String },
+    Reserved,
+    TrailingDotOrSpace,
+    Empty,
+    TooLong,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum EngineError {
+    NotFound,
+    /// `version` is what is on disk now. `their_copy` is set when another program
+    /// wrote during the save and its text was kept beside the note.
+    Conflict {
+        version: String,
+        their_copy: Option<String>,
+    },
+    AlreadyExists,
+    InvalidName {
+        reason: NameError,
+    },
+    ReadOnly,
+    DiskFull,
+    RecycleBinUnavailable,
+    OutsideFolder,
+    FolderUnavailable {
+        message: String,
+    },
+    NotAvailableYet,
+    Other {
+        message: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderInfo {
+    /// Full path, for display and recent folders.
+    pub path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum EntryKind {
+    Folder,
+    Note,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Entry {
+    pub path: String,
+    pub kind: EntryKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ReadOnlyReason {
+    Encoding,
+    Attribute,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub path: String,
+    pub text: String,
+    pub version: String,
+    pub read_only: Option<ReadOnlyReason>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Saved {
+    pub version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct NoteVersion {
+    pub path: String,
+    pub version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct NoteRef {
+    pub path: String,
+}
+
+/// Recovery text kept for a folder that cannot be opened.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingRecovery {
+    pub folder_path: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Recovered {
+    pub path: String,
+    pub text: String,
+    pub base_version: String,
+}
+
+/// An answer that needs the index. `Counting` is not the same as "none".
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Counted<T> {
+    Counting,
+    Failed { reason: String },
+    Ready { value: T },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Failure {
+    pub path: String,
+    pub reason: EngineError,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Renamed {
+    pub path: String,
+    pub updated: Vec<NoteVersion>,
+    pub failed: Vec<Failure>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkStatus {
+    Found,
+    Missing,
+    /// A file that is not a note: never missing, never created.
+    Attachment,
+}
+
+/// `target` is the link as written, without its alias. A missing note's `path`
+/// is where following the link would create it.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Resolved {
+    pub target: String,
+    pub status: LinkStatus,
+    pub path: String,
+    pub heading: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct MatchLine {
+    pub line: u32,
+    pub text: String,
+    pub start: u32,
+    pub end: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Backlink {
+    pub path: String,
+    pub at: MatchLine,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct GraphNode {
+    pub path: String,
+    pub name: String,
+    pub step: u8,
+    pub missing: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct GraphEdge {
+    pub from: String,
+    pub to: String,
+}
+
+/// Every neighbour; the interface applies the drawing limits.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Graph {
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdge>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct NoteName {
+    pub path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct SearchHit {
+    pub path: String,
+    pub lines: Vec<MatchLine>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct SearchResults {
+    pub notes: Vec<SearchHit>,
+    pub more: bool,
+    pub incomplete: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum IndexState {
+    Counting { done: u32, total: u32 },
+    Ready,
+    Failed { reason: String },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Message {
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Progress {
+    pub done: u32,
+    pub total: u32,
+}
+
+/// Every command and its arguments.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "command",
+    content = "args",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum Call {
+    OpenFolder {
+        path: String,
+    },
+    ListEntries {},
+    Rescan {},
+    PendingRecovery {},
+    ReadNote {
+        path: String,
+    },
+    SaveNote {
+        path: String,
+        text: String,
+        base_version: String,
+        edit: u32,
+    },
+    CreateNote {
+        path: String,
+        text: Option<String>,
+    },
+    SaveCopy {
+        path: String,
+        text: String,
+    },
+    KeepUnsaved {
+        path: String,
+        text: String,
+        base_version: String,
+        edit: u32,
+    },
+    ListRecovery {},
+    DiscardRecovery {
+        path: String,
+    },
+    RenamePreview {
+        path: String,
+        new_path: String,
+    },
+    RenameNote {
+        path: String,
+        new_path: String,
+    },
+    DeletePreview {
+        path: String,
+    },
+    DeleteNote {
+        path: String,
+    },
+    TakeRenameReport {},
+    ResolveLinks {
+        from: String,
+        targets: Vec<String>,
+    },
+    Backlinks {
+        path: String,
+    },
+    OutgoingLinks {
+        path: String,
+    },
+    Graph {
+        path: String,
+        depth: u8,
+    },
+    NoteNames {},
+    Search {
+        query: String,
+        limit: u32,
+    },
+    IndexState {},
+    RebuildIndex {},
+}
+
+/// What each command answers. Every command can instead fail with `EngineError`.
+#[derive(TS)]
+pub struct Results {
+    pub open_folder: FolderInfo,
+    pub list_entries: Vec<Entry>,
+    pub rescan: (),
+    pub pending_recovery: Vec<PendingRecovery>,
+    pub read_note: Note,
+    pub save_note: Saved,
+    pub create_note: NoteVersion,
+    pub save_copy: NoteVersion,
+    pub keep_unsaved: (),
+    pub list_recovery: Vec<Recovered>,
+    pub discard_recovery: (),
+    /// The other notes whose links will be rewritten.
+    pub rename_preview: Counted<Vec<String>>,
+    pub rename_note: Renamed,
+    /// The notes that link to the one to be deleted.
+    pub delete_preview: Counted<Vec<String>>,
+    pub delete_note: (),
+    pub take_rename_report: Option<Renamed>,
+    pub resolve_links: Counted<Vec<Resolved>>,
+    pub backlinks: Counted<Vec<Backlink>>,
+    pub outgoing_links: Counted<Vec<Resolved>>,
+    pub graph: Counted<Graph>,
+    pub note_names: Vec<NoteName>,
+    pub search: SearchResults,
+    pub index_state: IndexState,
+    pub rebuild_index: (),
+}
+
+/// What the engine reports on its own, after the index is updated.
+/// The app's own saves, renames and deletes raise no changed or removed event.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "event", content = "payload", rename_all = "snake_case")]
+pub enum Event {
+    NoteChanged(NoteVersion),
+    NoteRemoved(NoteRef),
+    ListChanged,
+    FolderUnavailable(Message),
+    IndexProgress(IndexState),
+    RenameProgress(Progress),
+}
+
+impl Event {
+    /// The event's name and payload, as the interface listens for them.
+    pub fn parts(&self) -> (String, Value) {
+        let mut value = serde_json::to_value(self).unwrap_or_default();
+        let name = value["event"].as_str().unwrap_or_default().to_owned();
+        (name, value["payload"].take())
+    }
+}
+
+/// Event names and payloads for the interface.
+#[derive(TS)]
+pub struct Events {
+    pub note_changed: NoteVersion,
+    pub note_removed: NoteRef,
+    pub list_changed: (),
+    pub folder_unavailable: Message,
+    pub index_progress: IndexState,
+    pub rename_progress: Progress,
+}
+
+/// A test run by both the engine and the fake engine: a starting folder and steps.
+/// `"$FOLDER"` stands for that folder; `"$name"` for a captured result.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    pub name: String,
+    pub phase: u8,
+    pub folder: StartFolder,
+    pub steps: Vec<Step>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct StartFolder {
+    /// Path to text.
+    pub files: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Step {
+    /// `request` is a `Call`. `ok` and `error` list the fields that must match;
+    /// `capture` names result fields for later steps. No `error` means success.
+    Call {
+        #[ts(as = "Call")]
+        request: Value,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ok: Option<Value>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        error: Option<Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        capture: Option<BTreeMap<String, String>>,
+    },
+    /// Another program changes the folder.
+    Write {
+        path: String,
+        text: String,
+    },
+    Remove {
+        path: String,
+    },
+    /// An event that must arrive; `payload` lists the fields that must match.
+    Event {
+        name: String,
+        #[ts(type = "unknown")]
+        payload: Value,
+    },
+}

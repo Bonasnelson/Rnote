@@ -1,0 +1,45 @@
+{
+  "name": "outside-change-is-reported",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "one\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        }
+      }
+    },
+    {
+      "write": {
+        "path": "a.md",
+        "text": "theirs\n"
+      }
+    },
+    {
+      "event": {
+        "name": "note_changed",
+        "payload": {
+          "path": "a.md"
+        }
+      }
+    }
+  ]
+}

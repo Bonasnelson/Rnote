@@ -1,0 +1,47 @@
+{
+  "name": "list-skips-hidden",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "b.md": "",
+      "sub/c.md": "",
+      ".obsidian/x.md": "",
+      ".hidden.md": "",
+      "image.png": ""
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "list_entries",
+          "args": {}
+        },
+        "ok": [
+          {
+            "path": "b.md",
+            "kind": "note"
+          },
+          {
+            "path": "sub",
+            "kind": "folder"
+          },
+          {
+            "path": "sub/c.md",
+            "kind": "note"
+          }
+        ]
+      }
+    }
+  ]
+}

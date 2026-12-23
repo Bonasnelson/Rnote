@@ -1,0 +1,62 @@
+{
+  "name": "save-copy-picks-a-free-name",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "one\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_copy",
+          "args": {
+            "path": "a.md",
+            "text": "mine\n"
+          }
+        },
+        "ok": {
+          "path": "a (my copy).md"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_copy",
+          "args": {
+            "path": "a.md",
+            "text": "mine\n"
+          }
+        },
+        "ok": {
+          "path": "a (my copy 2).md"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        },
+        "ok": {
+          "text": "one\n"
+        }
+      }
+    }
+  ]
+}
