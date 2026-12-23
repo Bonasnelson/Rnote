@@ -3,6 +3,8 @@
 pub mod contract;
 pub mod folder;
 pub mod names;
+pub mod note;
+pub mod write;
 
 #[cfg(test)]
 mod test_dir;

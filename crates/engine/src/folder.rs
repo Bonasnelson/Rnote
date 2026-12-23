@@ -13,6 +13,7 @@ pub(crate) fn io_error(error: io::Error) -> EngineError {
     match error.kind() {
         io::ErrorKind::NotFound => EngineError::NotFound,
         io::ErrorKind::StorageFull => EngineError::DiskFull,
+        io::ErrorKind::AlreadyExists => EngineError::AlreadyExists,
         _ => EngineError::Other {
             message: error.to_string(),
         },
@@ -25,7 +26,7 @@ fn unavailable(error: io::Error) -> EngineError {
     }
 }
 
-fn is_hidden(metadata: &Metadata) -> bool {
+pub(crate) fn is_hidden(metadata: &Metadata) -> bool {
     const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
     metadata.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0
 }
@@ -47,6 +48,10 @@ impl Folder {
         // Also fails for a file and for a folder that may not be read.
         fs::read_dir(&root).map_err(unavailable)?;
         Ok(Self { root })
+    }
+
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
     }
 
     pub fn info(&self) -> FolderInfo {
