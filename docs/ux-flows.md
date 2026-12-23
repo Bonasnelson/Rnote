@@ -16,7 +16,7 @@ Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. Approved
 
 Margin order: local graph, "Links here" (backlinks with the quoted line), "Links from this note".
 
-**Opening a note:** every note opens in its own tab, and an open one is switched to. No back button is needed. Tabs shrink to 128px, then the strip scrolls and keeps the current tab in view **(proposed)**.
+**Opening a note:** every note opens in its own tab, and an open one is switched to. No back button is needed. Tabs shrink to 128px, then the strip scrolls and keeps the current tab in view.
 
 **Search:** results take the file list's place and stay while you open them. Esc brings the file list back.
 
@@ -59,7 +59,7 @@ Shown as a bar above the text, not a dialog. It stays until answered, and typing
 - Autosave is off for a note while its outside change is unanswered, so nothing is overwritten.
 
 ## Status line
-"Saved", "Saving…", "Not saved", "Indexing…". A screen reader announces "Not saved" at once and does not repeat "Saved". Below 1200px it also holds the "Links and graph" button, which opens the margin **(proposed name)**.
+"Saved", "Saving…", "Not saved", "Indexing…". A screen reader announces "Not saved" at once and does not repeat "Saved". Below 1200px it also holds the "Links and graph" button, which opens the margin.
 
 ## Dialogs
 Focus starts on Cancel. Esc cancels.
@@ -98,9 +98,9 @@ No Ctrl+Alt shortcuts: on many keyboards AltGr sends the same keys. Tab indents 
 
 ## Local graph
 - **Data:** the current note and its direct neighbours, in either direction. "Show 2 steps" adds their neighbours.
-- **Layout:** current note in the centre, neighbours in two columns, filled down the left then the right in name order **(proposed, replaces a ring: labels collided in the mockup)**. Positions are computed once, with no physics and no motion.
+- **Layout:** current note in the centre, neighbours in two columns, filled down the left then the right in name order. Positions are computed once, with no physics and no motion.
 - **Marks:** current note a larger accent dot (12px), neighbours muted dots (8px), a missing note a dashed ring. Size, position and dashes carry the difference, so colour is not needed. Lines are 1px `edge`, without arrows; the two lists give direction.
-- **Labels:** above each neighbour, cut at about 18 characters, full name on hover or focus. The centre dot is named on hover or focus only, since the page title names it **(proposed)**. With 2 steps, outer nodes are labelled on hover or focus only.
+- **Labels:** above each neighbour, cut at about 18 characters, full name on hover or focus. The centre dot is named on hover or focus only, since the page title names it. With 2 steps, outer nodes are labelled on hover or focus only.
 - **Crowded:** at most 10 direct and 30 nodes in total are drawn, then "12 more in the lists below".
 - **Empty or unknown:** as in the States table. A graph with one lonely dot is not drawn.
 - **Keyboard and screen reader:** the graph is one Tab stop; arrows move between nodes, Enter opens. The lists hold the same notes.

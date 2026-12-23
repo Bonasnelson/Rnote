@@ -59,7 +59,7 @@ Flat. Areas differ by tone. One shadow only, for things that float: completion, 
 
 ## Components
 No component library until the stack is chosen. Icons: Fluent UI System Icons, regular weight, always with a name for screen readers. Hit targets at least 24px.
-Graph: current note is a larger accent dot, neighbours are muted dots, a missing note is a dashed ring labelled "(missing)". Every node has a text label; the backlink and link lists carry the same information.
+Graph: current note is a larger accent dot, neighbours are muted dots, a missing note is a dashed ring labelled "(missing)". Every neighbour has a text label; the current note is named by the page title, and on hover or focus. The backlink and link lists carry the same information.
 No toolbar. Each screen has at most one primary button.
 
 ## Do's and Don'ts
