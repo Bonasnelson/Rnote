@@ -13,7 +13,7 @@ No product code until the user says "go".
 - [x] Step 6: journeys, screens, states, keyboard, wording -> `docs/ux-flows.md`. Approved 2026-12-23.
 - [x] Step 7: graph as data (size, colour-blind-safe palette, labels, crowded and empty) -> section in `docs/ux-flows.md`.
 - [x] Step 8: mockups of the main screens in both themes, checked against the questions below; screenshots to the user. Done 2026-12-23: 16 screenshots; top 3 issues (clipped hanging marks, graph label collision, unreadable tabs) fixed. The four changes were approved on 2026-12-23.
-- [ ] Step 9: what each screen needs from the engine (input to the contract).
+- [x] Step 9: what each screen needs from the engine -> `docs/engine-needs.md`, with what the contract sketch misses and five design gaps for the owner.
 
 ## Rules checklist
 Direction
