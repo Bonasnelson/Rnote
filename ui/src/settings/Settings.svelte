@@ -46,7 +46,8 @@
 
 <style>
   fieldset { margin: 0 0 var(--md); padding: 0; border: 0; }
-  legend, h3 { margin: 0 0 var(--xs); padding: 0; font-size: 13px; font-weight: 600; }
+  legend, h3 { margin: 0 0 var(--sm); padding: 0; font-size: 13px; font-weight: 600; }
+  h3 { padding-top: var(--md); border-top: 1px solid var(--border); }
   label { display: flex; align-items: center; gap: var(--sm); min-height: 28px; }
   input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
   p { margin: 0 0 var(--lg); color: var(--muted); overflow-wrap: anywhere; }

@@ -181,3 +181,9 @@ it("tab_indents_and_stays_in_the_note", () => {
   state = noteShelf().show("b.md", "two", undefined, 0, true)!.state;
   expect(tab()).toBe(false);
 });
+
+it("strikethrough_leaves_its_marks_readable", () => {
+  const got = found("~~gone **far**~~ and ~~**bold**~~\n");
+  expect(got.filter((piece) => piece.startsWith("cm-strike:"))).toEqual(["cm-strike:gone **far**", "cm-strike:**bold**"]);
+  expect(got.filter((piece) => piece === "cm-mark:~~")).toHaveLength(4);
+});

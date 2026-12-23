@@ -25,6 +25,11 @@ fn session_close(window: WebviewWindow) -> Result<(), String> {
     window.destroy().map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn session_set_title(window: WebviewWindow, title: String) -> Result<(), String> {
+    window.set_title(&title).map_err(|error| error.to_string())
+}
+
 #[tauri::command(async)]
 fn session_load(store: State<'_, Store>) -> Session {
     store.view()
@@ -76,6 +81,7 @@ fn native(theme: Theme) -> Option<tauri::Theme> {
 pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         session_load,
+        session_set_title,
         session_open_folder,
         session_forget_folder,
         session_save_tabs,

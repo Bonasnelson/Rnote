@@ -17,6 +17,7 @@ export const shell: Shell = {
   load: () => invoke<Session>("session_load"),
   saveLook: (look) => invoke("session_save_look", look),
   openFolder: (path) => invoke("session_open_folder", { path }),
+  setTitle: (title) => invoke("session_set_title", { title }),
   forgetFolder: (path) => invoke("session_forget_folder", { path }),
   saveTabs: (path, tabs, active) => invoke("session_save_tabs", { path, tabs, active }),
   pickFolder: () => open({ directory: true }),

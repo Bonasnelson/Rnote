@@ -15,6 +15,7 @@ export type Shell = {
   load(): Promise<Session>;
   saveLook(look: Look): Promise<void>;
   openFolder(path: string): Promise<void>;
+  setTitle(title: string): Promise<void>;
   forgetFolder(path: string): Promise<void>;
   saveTabs(path: string, tabs: Tab[], active: string | null): Promise<void>;
   /** The folder the person picked, or null if they cancelled. */
@@ -22,6 +23,9 @@ export type Shell = {
   /** Asks `ready` before the window closes; false keeps it open. Returns how to stop. */
   onClose(ready: () => Promise<boolean>): () => void;
 };
+
+/** The folder's own name. */
+export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 /** Windows ignores letter case in paths. */
 export const sameFolder = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -33,6 +37,7 @@ export function fakeShell(picked: string) {
   let folders: Recent[] = [];
   let look: Look = { theme: "windows", zoom: 1 };
   let closing: (() => Promise<boolean>) | undefined;
+  let shown = "";
   const without = (path: string) => folders.filter((folder) => !sameFolder(folder.path, path));
   return {
     onClose(ready) {
@@ -41,6 +46,8 @@ export function fakeShell(picked: string) {
     },
     /** The person closes the window: true if it would close. */
     close: async () => (closing ? closing() : true),
+    setTitle: async (title) => void (shown = title),
+    title: () => shown,
     load: async () => ({ ...look, folders: [...folders] }),
     saveLook: async (next) => void (look = next),
     openFolder: async (path) => {
@@ -51,5 +58,5 @@ export function fakeShell(picked: string) {
       void (folders = folders.map((f) => (sameFolder(f.path, path) ? { ...f, tabs, active } : f))),
     forgetFolder: async (path) => void (folders = without(path)),
     pickFolder: async () => picked,
-  } satisfies Shell & { close(): Promise<boolean> };
+  } satisfies Shell & { close(): Promise<boolean>; title(): string };
 }

@@ -376,15 +376,16 @@
     { label: "New note", keys: "Ctrl+N", run: askNew },
     { label: "Save now", keys: "Ctrl+S", run: () => tabs.active && void saver.save(tabs.active) },
     { label: "Choose folder", keys: "Ctrl+Shift+O", run: choose },
-    { label: "Next tab", keys: "Ctrl+Tab", run: () => step(1) },
+    { label: "Next tab", gap: true, keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
-    { label: "File list", keys: "Ctrl+Shift+E", run: () => layout.show("list") },
+    { label: "File list", gap: true, keys: "Ctrl+Shift+E", run: () => layout.show("list") },
     { label: "Links and graph", keys: "Ctrl+Shift+M", run: () => layout.show("margin") },
-    { label: "Zoom in", keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
+    { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
+    { label: "Zoom in", gap: true, keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
     { label: "Zoom out", keys: "Ctrl+minus", run: () => editor?.zoomBy("out") },
     { label: "Normal size", keys: "Ctrl+0", run: () => editor?.zoomBy("reset") },
-    { label: "Settings", keys: "Ctrl+,", run: () => (settings = true) },
+    { label: "Settings", gap: true, keys: "Ctrl+,", run: () => (settings = true) },
   ];
 
   function onkeydown(event: KeyboardEvent) {
@@ -478,14 +479,16 @@
     />
   {/snippet}
   {#snippet margin()}
-    <section>
-      <h2>Links here</h2>
-      <p class="empty">Links not counted yet.</p>
-    </section>
-    <section>
-      <h2>Links from this note</h2>
-      <p class="empty">Links not counted yet.</p>
-    </section>
+    {#if tabs.active}
+      <section>
+        <h2>Links here</h2>
+        <p class="empty">Links not counted yet.</p>
+      </section>
+      <section>
+        <h2>Links from this note</h2>
+        <p class="empty">Links not counted yet.</p>
+      </section>
+    {/if}
   {/snippet}
   {#snippet status()}
     <button aria-haspopup="dialog" onclick={() => (menu = true)}>Menu</button>
@@ -522,7 +525,8 @@
 
 <style>
   .empty { margin: 0 0 var(--lg); color: var(--muted); }
-  .page { position: absolute; inset: 0 0 auto; padding: var(--lg); }
+  /* Where the first line of a note is. */
+  .page { position: absolute; inset: 0 0 auto; padding: var(--xl) calc(max(0px, (100% - 748px) / 2) + 64px); }
   .column { display: flex; flex-direction: column; height: 100%; }
   .open { flex: 1; min-height: 0; }
   .away { visibility: hidden; }

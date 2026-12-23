@@ -164,3 +164,15 @@ Design decisions:
 Small:
 19. Active tab semibold. 20. Dialog field labels regular. 21. Settings: "Change folder" under the path. 22. Empty-state text on the note's text edge. 23. Strikethrough leaves `~~` alone.
 
+
+## Approved by the owner on 2026-12-23, to build before the join
+Numbers are from the first UI review, not the list above. Check each against the current code first. The second review's other items are not approved.
+
+- [x] C: small fixes.
+  13: "Notes" and "Links and graph" look the same open or closed. 14: the empty-page sentence sits in the corner, not where a note's first line is. 15: New note puts Cancel before Create; other dialogs put the primary first. 18: recent folder paths are 11px (should be 12px), and the broken folder's button outweighs the working folder. 19: "Not saved" and "1 note not saved" describe the same note twice. 21: strikethrough also crosses out its `~~` marks.
+  Verify: `npm test`; `npm run check`; `npm run build`; headless Edge
+  Done: npm test -> 85 passed; npm run check -> 0 errors, 0 warnings; npm run build -> built; headless Edge with the fake engine -> each item seen, no console errors but the missing favicon
+- [x] D: design choices, smallest version of each.
+  1: hide the two link headings when no note is open. 6: folder name in the window title. 7: one sentence on the first screen saying what RNotes is. 10: fade the edge of the tab strip when tabs are scrolled out of view; no overflow list. 16: Settings gets section headings and clearer spacing. 17: group the menu entries and list F6. 20: close the gap under the name in "New note" and reword "Notes folder".
+  Verify: as for C, plus `cargo test -q`, clippy and fmt
+  Done: as for C; cargo test -q -> 7 passed, 0 failed; clippy exit 0; cargo fmt --check exit 0. The window title was seen with the fake shell only, not in the desktop app

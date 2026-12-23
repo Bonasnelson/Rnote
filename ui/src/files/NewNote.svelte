@@ -55,15 +55,15 @@
       <label>
         Folder
         <select bind:value={target}>
-          <option value="">Notes folder</option>
+          <option value="">Top level</option>
           {#each folders as path (path)}
             <option value={path}>{path}</option>
           {/each}
         </select>
       </label>
       <div class="buttons">
-        <button type="button" class="action" onclick={close}>Cancel</button>
         <button class="action primary">Create</button>
+        <button type="button" class="action" onclick={close}>Cancel</button>
       </div>
     </form>
   {/snippet}
@@ -71,6 +71,6 @@
 
 <style>
   label { display: flex; flex-direction: column; gap: var(--xs); }
-  .problem { margin: var(--xs) 0 var(--sm); min-height: 19px; }
+  .problem { margin: var(--xs) 0; }
   .buttons { display: flex; justify-content: flex-end; gap: var(--sm); margin-top: var(--lg); }
 </style>

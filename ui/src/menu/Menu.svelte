@@ -1,5 +1,6 @@
 <script module lang="ts">
-  export type Command = { label: string; keys?: string; run: () => void };
+  /** `gap` starts a new group. */
+  export type Command = { label: string; keys?: string; gap?: boolean; run: () => void };
 </script>
 
 <script lang="ts">
@@ -26,6 +27,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions (arrows only move between its buttons) -->
     <div class="commands" {onkeydown}>
       {#each commands as command (command.label)}
+        {#if command.gap}<hr />{/if}
         <button
           onclick={() => {
             close();
@@ -44,5 +46,6 @@
   .commands { display: flex; flex-direction: column; }
   button { display: flex; justify-content: space-between; align-items: center; height: 28px; border-color: transparent; text-align: left; }
   button:focus-visible { outline-offset: -2px; }
+  hr { width: 100%; margin: var(--xs) 0; border: 0; border-top: 1px solid var(--border); }
   kbd { font: inherit; color: var(--muted); }
 </style>

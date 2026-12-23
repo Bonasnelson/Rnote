@@ -3,7 +3,7 @@
   import type { Engine } from "./engine/engine";
   import Main from "./Main.svelte";
   import { applyTheme } from "./settings/theme";
-  import { sameFolder, startFolder, type Look, type Recent, type Shell, type Tab } from "./start/shell";
+  import { nameOf, sameFolder, startFolder, type Look, type Recent, type Shell, type Tab } from "./start/shell";
   import Start from "./start/Start.svelte";
 
   let { engine, shell }: { engine: Engine; shell: Shell } = $props();
@@ -36,6 +36,11 @@
     (found) => (pending = found),
     () => {},
   );
+
+  // The title bar and taskbar say which folder is open.
+  $effect(() => {
+    if (showing) void shell.setTitle(`${nameOf(showing.path)} - RNotes`).catch((error) => console.warn(error));
+  });
 
   let main = $state<Main>();
   // With no folder open there is no text to lose.

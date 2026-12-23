@@ -24,9 +24,18 @@
   const current = () => strip?.querySelector<HTMLElement>('[aria-selected="true"]');
 
   let width = $state(0);
+  let before = $state(false);
+  let after = $state(false);
+  /** Which edges have tabs out of view. */
+  function edges() {
+    if (!strip) return;
+    before = strip.scrollLeft > 0;
+    after = strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1;
+  }
   $effect(() => {
     void [tabs, width];
     current()?.parentElement!.scrollIntoView({ block: "nearest", inline: "nearest" });
+    edges();
   });
 
   async function move(path: string, by: 1 | -1) {
@@ -61,12 +70,13 @@
 {#if items.length}
   <!-- svelte-ignore a11y_interactive_supports_focus (the tabs take focus) -->
   <div
-    class="strip"
+    class={["strip", { before, after }]}
     role="tablist"
     aria-label="Open notes"
     bind:this={strip}
     bind:clientWidth={width}
     {onkeydown}
+    onscroll={edges}
     onwheel={(event) => (strip!.scrollLeft += event.deltaY)}
   >
     {#each items as item (item.path)}
@@ -124,6 +134,15 @@
 
 <style>
   .strip { display: flex; min-height: 33px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+  /* The faded edge says there are more tabs; the padding keeps the current one clear of it. */
+  .strip {
+    --before: 0px;
+    --after: 0px;
+    scroll-padding-inline: var(--xl);
+    mask-image: linear-gradient(to right, transparent, black var(--before), black calc(100% - var(--after)), transparent);
+  }
+  .before { --before: var(--xl); }
+  .after { --after: var(--xl); }
   .tab {
     display: flex;
     flex: 0 1 200px;

@@ -39,7 +39,7 @@
   }
 
   /** F6 and Shift+F6. */
-  function cycle(by: 1 | -1) {
+  export function cycle(by: 1 | -1) {
     const present = zones.filter((name) => (name === "tabs" ? zone(name)?.querySelector(inside.tabs) : zone(name)));
     const from = document.activeElement?.closest<HTMLElement>("[data-zone]")?.dataset.zone;
     const next = nextZone(present, from, by);
@@ -139,5 +139,6 @@
     font-size: 12px;
     color: var(--muted);
   }
+  footer button[aria-expanded="true"] { background: var(--wash); }
   .state { flex: 1; display: flex; align-items: center; gap: var(--md); }
 </style>

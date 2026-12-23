@@ -22,7 +22,7 @@ function frontMatterEnd(doc: Text): number {
 const inline: Record<string, string> = {
   EmphasisMark: "cm-mark", StrikethroughMark: "cm-mark", CodeMark: "cm-mark", CodeInfo: "cm-mark",
   TaskMarker: "cm-mark", TableDelimiter: "cm-mark", HorizontalRule: "cm-mark",
-  StrongEmphasis: "cm-strong", Emphasis: "cm-em", Strikethrough: "cm-strike", InlineCode: "cm-code",
+  StrongEmphasis: "cm-strong", Emphasis: "cm-em", InlineCode: "cm-code",
 };
 
 export function marks(state: EditorState, ranges: readonly Span[] = [{ from: 0, to: state.doc.length }]): DecorationSet {
@@ -84,6 +84,10 @@ export function marks(state: EditorState, ranges: readonly Span[] = [{ from: 0, 
           for (const part of [...link.getChildren("URL"), ...link.getChildren("LinkTitle"), ...link.getChildren("LinkLabel")])
             mark(part.from, part.to, "cm-mark");
           return false;
+        } else if (name === "Strikethrough") {
+          // Only the words: a line through the whole span cannot be taken off its ~~ marks.
+          const ends = node.node.getChildren("StrikethroughMark");
+          if (ends.length === 2) mark(ends[0]!.to, ends[1]!.from, "cm-strike");
         } else if (name === "URL") mark(from, to, "cm-link");
         else if (inline[name]) mark(from, to, inline[name]);
         return true;
