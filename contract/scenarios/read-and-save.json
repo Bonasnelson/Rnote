@@ -1,0 +1,64 @@
+{
+  "name": "read-and-save",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "one\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        },
+        "ok": {
+          "text": "one\n",
+          "readOnly": null
+        },
+        "capture": {
+          "v1": "version"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_note",
+          "args": {
+            "path": "a.md",
+            "text": "two\n",
+            "baseVersion": "$v1",
+            "edit": 1
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        },
+        "ok": {
+          "text": "two\n"
+        }
+      }
+    }
+  ]
+}

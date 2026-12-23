@@ -34,3 +34,7 @@ Thumbs.db
 *.log
 .tmp/
 tmp/
+
+# Rust and Tauri
+target/
+src-tauri/gen/

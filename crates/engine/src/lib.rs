@@ -1,0 +1,13 @@
+//! Files, parsing, index, search, links and graph data. No Tauri here.
+
+pub mod contract;
+pub mod engine;
+pub mod folder;
+pub mod names;
+pub mod note;
+pub mod recovery;
+pub mod watch;
+pub mod write;
+
+#[cfg(test)]
+mod test_dir;

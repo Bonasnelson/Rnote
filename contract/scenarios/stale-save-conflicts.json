@@ -1,0 +1,69 @@
+{
+  "name": "stale-save-conflicts",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "one\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        },
+        "capture": {
+          "v1": "version"
+        }
+      }
+    },
+    {
+      "write": {
+        "path": "a.md",
+        "text": "theirs\n"
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_note",
+          "args": {
+            "path": "a.md",
+            "text": "mine\n",
+            "baseVersion": "$v1",
+            "edit": 1
+          }
+        },
+        "error": {
+          "kind": "conflict"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        },
+        "ok": {
+          "text": "theirs\n"
+        }
+      }
+    }
+  ]
+}

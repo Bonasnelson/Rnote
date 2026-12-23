@@ -16,7 +16,7 @@ typography:
   note-body: { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 400, lineHeight: 1.6 }
   note-h1:   { fontFamily: "Source Serif 4", fontSize: 31px, fontWeight: 650, lineHeight: 1.25 }
   note-h2:   { fontFamily: "Source Serif 4", fontSize: 21px, fontWeight: 650, lineHeight: 1.3 }
-  note-h3:   { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 650, lineHeight: 1.6 }
+  note-h3:   { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 650, lineHeight: 1.6 }  # also h4 to h6
   code:      { fontFamily: "Cascadia Mono, Consolas", fontSize: 15px, lineHeight: 1.6 }
   ui:        { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 13px, lineHeight: 1.45 }
   ui-small:  { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 12px, lineHeight: 1.4 }
@@ -25,7 +25,16 @@ rounded: { sm: 4px, md: 8px }
 components:
   button-primary: { backgroundColor: "{colors.accent}", textColor: "{colors.onAccent}", rounded: "{rounded.sm}", height: 32px }
   button: { backgroundColor: "{colors.surface}", textColor: "{colors.text}", border: "{colors.edge}", rounded: "{rounded.sm}", height: 32px }
-  row-selected: { backgroundColor: "{colors.wash}", textColor: "{colors.text}", rounded: "{rounded.sm}" }
+  row: { height: 28px, rounded: "{rounded.sm}" }
+  row-hover: { backgroundColor: "{colors.surface} on panel, {colors.panel} on surface" }
+  row-current: { backgroundColor: "{colors.wash}", fontWeight: 650 }
+  row-selected: { backgroundColor: "{colors.wash}", textColor: "{colors.text}", outline: "2px inset {colors.accent}" }
+  input: { backgroundColor: "{colors.surface}", border: "{colors.edge}", rounded: "{rounded.sm}", height: 32px }
+  tab: { height: 32px, active: "{colors.surface}", inactive: "{colors.panel} with {colors.muted}", closeTarget: 24px }
+  problem-bar: { backgroundColor: "{colors.panel}", textColor: "{colors.text}", borderBottom: "{colors.border}" }
+  floating: { widthCompletion: 320px, widthSwitcher: 480px, widthDialog: 400px, shadow: "0 4px 16px black 20% light, 50% dark" }
+  find-match: { outline: "1px {colors.edge}", current: "{colors.wash} and 2px {colors.accent}" }
+  selection: { backgroundColor: "{colors.wash}" }
 ---
 ## Overview
 Margin: a note is a page, and what connects to it is written beside it. Calm, precise, quick. For daily keyboard writers on a Windows desktop; roomy text, compact panels.
@@ -39,13 +48,14 @@ Errors and warnings always have words and an icon, not colour alone.
 
 ## Typography
 Source Serif 4 (open licence, shipped with the app) for notes: comfortable for long writing, unlike the usual editor face. Segoe UI Variable for the interface, so menus feel like Windows. Monospace appears only in code spans and code blocks.
-Marks (`#`, `-`, `>`, numbers) hang in the gutter in `muted`. Inline marks (`**`, `[[`) stay in the line in `muted`. Links are accent and underlined; a missing link has a dashed underline.
+Marks (`#`, `-`, `>`, numbers) hang in the gutter in `muted`. Inline marks (`**`, `[[`) stay in the line in `muted`. Links are accent and underlined; a missing link has a dashed underline, a link not yet counted a dotted one.
+H4 to H6 look like H3; their marks tell them apart. Code blocks use the code font on `panel`; tables and front matter use the code font, front matter in `muted`. Task boxes (`[ ]`) stay in the line in `muted` after the hanging `-`. Marks wider than the gutter are not hung: they stay in the line at the text edge.
 
 ## Layout
-Three areas: file list (220px), writing column (up to 620px, about 70 characters, gutter at least 64px), margin (280px: local graph, then backlinks). Tabs sit in the title bar. A 28px status line says whether the note is saved, in words.
+Three areas: file list (220px), writing column (up to 620px, about 70 characters, gutter at least 64px), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words.
 - 1200px and wider: all three.
-- 900 to 1199px: the margin closes; a status line button and a shortcut open it over the page.
-- Below 900px: the file list closes the same way. Smallest window 720 x 480.
+- 900 to 1199px: the margin closes; the "Links and graph" status line button and a shortcut open it over the page.
+- Below 900px: the file list closes the same way, with a "Notes" button. Smallest window 720 x 480, or the screen's work area if smaller.
 Either panel can be closed at any width. The column never gets narrower than 480px before a panel closes.
 
 ## Elevation & Depth
@@ -58,8 +68,8 @@ Flat. Areas differ by tone. One shadow only, for things that float: completion, 
 120ms for hover and focus, 200ms for panels and popups, ease-out, transform and opacity only, interruptible. Typing, the caret and tab switches never animate. Reduced motion removes all movement.
 
 ## Components
-No component library until the stack is chosen. Icons: Fluent UI System Icons, regular weight, always with a name for screen readers. Hit targets at least 24px.
-Graph: current note is a larger accent dot, neighbours are muted dots, a missing note is a dashed ring labelled "(missing)". Every neighbour has a text label; the current note is named by the page title, and on hover or focus. The backlink and link lists carry the same information.
+No component library. Disabled controls use `muted` text and a `border` outline. A tab or note needing attention shows a warning icon. The problem bar spans the column, with icon, words and buttons, no side stripe. The status line's "Menu" button opens the command list. Icons: Fluent UI System Icons, regular weight, always with a name for screen readers. Hit targets at least 24px.
+Graph: current note is a larger accent dot, neighbours are muted dots, a missing note is a dashed ring labelled "(missing)". Every neighbour has a text label; the current note is labelled too. The backlink and link lists carry the same information.
 No toolbar. Each screen has at most one primary button.
 
 ## Do's and Don'ts

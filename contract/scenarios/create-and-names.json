@@ -1,0 +1,97 @@
+{
+  "name": "create-and-names",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "one\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "create_note",
+          "args": {
+            "path": "new/b.md",
+            "text": null
+          }
+        },
+        "ok": {
+          "path": "new/b.md"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "create_note",
+          "args": {
+            "path": "A.md",
+            "text": null
+          }
+        },
+        "error": {
+          "kind": "already_exists"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "create_note",
+          "args": {
+            "path": "what?.md",
+            "text": null
+          }
+        },
+        "error": {
+          "kind": "invalid_name",
+          "reason": {
+            "kind": "character",
+            "character": "?"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "create_note",
+          "args": {
+            "path": "CON.md",
+            "text": null
+          }
+        },
+        "error": {
+          "kind": "invalid_name",
+          "reason": {
+            "kind": "reserved"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "../outside.md"
+          }
+        },
+        "error": {
+          "kind": "outside_folder"
+        }
+      }
+    }
+  ]
+}

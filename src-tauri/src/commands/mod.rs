@@ -1,0 +1,258 @@
+//! Thin adapter from contract calls to the engine.
+//! Commands are async so they run off the window's main thread.
+
+use rnotes_engine::{contract::*, engine::Engine};
+use std::{
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        mpsc::{self, Receiver, RecvTimeoutError},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+use tauri::{AppHandle, Emitter, Manager, Wry, ipc::Invoke};
+
+/// One lock for all commands and scans, so writes never overlap.
+type Shared = Arc<Mutex<Engine>>;
+
+pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        open_folder,
+        list_entries,
+        rescan,
+        pending_recovery,
+        read_note,
+        save_note,
+        create_note,
+        save_copy,
+        keep_unsaved,
+        list_recovery,
+        discard_recovery,
+        rename_preview,
+        rename_note,
+        delete_preview,
+        delete_note,
+        take_rename_report,
+        resolve_links,
+        backlinks,
+        outgoing_links,
+        graph,
+        note_names,
+        search,
+        index_state,
+        rebuild_index,
+    ]
+}
+
+/// Sends an engine event to the interface.
+fn emit(app: &AppHandle, event: &Event) {
+    let (name, payload) = event.parts();
+    if let Err(error) = app.emit(&name, payload) {
+        eprintln!("event {name} was not sent: {error}");
+    }
+}
+
+fn lock(engine: &Shared) -> MutexGuard<'_, Engine> {
+    engine.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The engine, made on first use together with the thread that reports what
+/// other programs do.
+fn engine(app: &AppHandle) -> Result<Shared, EngineError> {
+    if let Some(found) = app.try_state::<Shared>() {
+        return Ok(found.inner().clone());
+    }
+    let data = app
+        .path()
+        .local_data_dir()
+        .map_err(|error| EngineError::Other {
+            message: error.to_string(),
+        })?;
+    let (send, receive) = mpsc::channel();
+    let made = Arc::new(Mutex::new(Engine::new(data.join("RNotes"), move || {
+        let _ = send.send(());
+    })));
+    // False if another command got there first; this one is then dropped.
+    if app.manage(made.clone()) {
+        let app = app.clone();
+        thread::spawn(move || report(&app, &made, &receive));
+    }
+    Ok(app.state::<Shared>().inner().clone())
+}
+
+fn report(app: &AppHandle, engine: &Shared, changed: &Receiver<()>) {
+    loop {
+        // While a change is settling, look again without a notification.
+        let signal = if lock(engine).waiting() {
+            changed.recv_timeout(Duration::from_millis(250))
+        } else {
+            changed.recv().map_err(RecvTimeoutError::from)
+        };
+        if signal == Err(RecvTimeoutError::Disconnected) {
+            return;
+        }
+        // Notifications come in bursts; one scan answers all of them.
+        thread::sleep(Duration::from_millis(100));
+        while changed.try_recv().is_ok() {}
+        let events = lock(engine).scan(Instant::now());
+        for event in &events {
+            emit(app, event);
+        }
+    }
+}
+
+#[tauri::command]
+async fn open_folder(app: AppHandle, path: String) -> Result<FolderInfo, EngineError> {
+    lock(&engine(&app)?).open_folder(&path)
+}
+
+#[tauri::command]
+async fn list_entries(app: AppHandle) -> Result<Vec<Entry>, EngineError> {
+    lock(&engine(&app)?).list_entries()
+}
+
+#[tauri::command]
+async fn rescan(app: AppHandle) -> Result<(), EngineError> {
+    lock(&engine(&app)?).rescan()
+}
+
+#[tauri::command]
+async fn pending_recovery(app: AppHandle) -> Result<Vec<PendingRecovery>, EngineError> {
+    lock(&engine(&app)?).pending_recovery()
+}
+
+#[tauri::command]
+async fn read_note(app: AppHandle, path: String) -> Result<Note, EngineError> {
+    lock(&engine(&app)?).read_note(&path)
+}
+
+#[tauri::command]
+async fn save_note(
+    app: AppHandle,
+    path: String,
+    text: String,
+    base_version: String,
+    edit: u32,
+) -> Result<Saved, EngineError> {
+    lock(&engine(&app)?).save_note(&path, &text, &base_version, edit)
+}
+
+#[tauri::command]
+async fn create_note(
+    app: AppHandle,
+    path: String,
+    text: Option<String>,
+) -> Result<NoteVersion, EngineError> {
+    lock(&engine(&app)?).create_note(&path, &text.unwrap_or_default())
+}
+
+#[tauri::command]
+async fn save_copy(app: AppHandle, path: String, text: String) -> Result<NoteVersion, EngineError> {
+    lock(&engine(&app)?).save_copy(&path, &text)
+}
+
+#[tauri::command]
+async fn keep_unsaved(
+    app: AppHandle,
+    path: String,
+    text: String,
+    base_version: String,
+    edit: u32,
+) -> Result<(), EngineError> {
+    lock(&engine(&app)?).keep_unsaved(&path, &text, &base_version, edit)
+}
+
+#[tauri::command]
+async fn list_recovery(app: AppHandle) -> Result<Vec<Recovered>, EngineError> {
+    lock(&engine(&app)?).list_recovery()
+}
+
+#[tauri::command]
+async fn discard_recovery(app: AppHandle, path: String) -> Result<(), EngineError> {
+    lock(&engine(&app)?).discard_recovery(&path)
+}
+
+#[tauri::command]
+async fn rename_preview(
+    path: String,
+    new_path: String,
+) -> Result<Counted<Vec<String>>, EngineError> {
+    let _ = path;
+    let _ = new_path;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn rename_note(path: String, new_path: String) -> Result<Renamed, EngineError> {
+    let _ = path;
+    let _ = new_path;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn delete_preview(path: String) -> Result<Counted<Vec<String>>, EngineError> {
+    let _ = path;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn delete_note(path: String) -> Result<(), EngineError> {
+    let _ = path;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn take_rename_report() -> Result<Option<Renamed>, EngineError> {
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn resolve_links(
+    from: String,
+    targets: Vec<String>,
+) -> Result<Counted<Vec<Resolved>>, EngineError> {
+    let _ = from;
+    let _ = targets;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn backlinks(path: String) -> Result<Counted<Vec<Backlink>>, EngineError> {
+    let _ = path;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn outgoing_links(path: String) -> Result<Counted<Vec<Resolved>>, EngineError> {
+    let _ = path;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn graph(path: String, depth: u8) -> Result<Counted<Graph>, EngineError> {
+    let _ = path;
+    let _ = depth;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn note_names(app: AppHandle) -> Result<Vec<NoteName>, EngineError> {
+    lock(&engine(&app)?).note_names()
+}
+
+#[tauri::command]
+async fn search(query: String, limit: u32) -> Result<SearchResults, EngineError> {
+    let _ = query;
+    let _ = limit;
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn index_state() -> Result<IndexState, EngineError> {
+    Err(EngineError::NotAvailableYet)
+}
+
+#[tauri::command]
+async fn rebuild_index() -> Result<(), EngineError> {
+    Err(EngineError::NotAvailableYet)
+}

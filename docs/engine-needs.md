@@ -19,7 +19,7 @@ Input to the contract. Screens and states come from `docs/ux-flows.md`, behaviou
 | Status line | indexing state | partly, see 7 |
 | Find bar, settings | nothing | |
 
-## Missing or not yet defined in the sketch
+## Missing from the first sketch (all now in the contract, `docs/architecture/technical-architecture.md`)
 1. **Read result.** Text, version, and a read-only flag with its reason (unsupported encoding, read-only file). The sketch has "read-only" only as an error. Line endings: the editor works with `\n`, so the engine must restore the file's own style on save.
 2. **Versions.** Save, create and save a copy return the new version. A conflict carries the version now on disk, so "Keep mine" replaces exactly what the user was warned about.
 3. **Save again after an outside delete.** A way to write text to a path that must not exist, for example create with text. If the file has come back, it fails with "already exists".
@@ -40,13 +40,13 @@ Input to the contract. Screens and states come from `docs/ux-flows.md`, behaviou
 
 Interface only: find and replace, undo, highlighting, zoom, jumping to a heading, filtering note names, reordering tabs.
 
-## Gaps in the design found while listing
-Not in `docs/ux-flows.md` yet. Each has a proposal; the owner decides.
+## Design gaps found while listing
+Decided by the owner on 2026-12-23; now in `docs/ux-flows.md`.
 
-| Gap | Proposal |
+| Gap | Decision |
 |---|---|
 | No state for a read-only note | A bar: "Read only. <reason>." |
-| No place to report an interrupted rename | A dialog naming the notes not updated, with Close |
-| Ctrl+N does not say which folder | The current note's folder, otherwise the top folder |
-| With 2 steps, "12 more in the lists below" is untrue: the lists hold direct links only | "12 more not drawn" |
-| "Save a copy" also fails when the folder cannot be written | Keep the recovery copy and say so; writing outside the folder stays forbidden |
+| No place to report a rename stopped by a crash | It is finished at the next start; a dialog names the notes not updated |
+| Ctrl+N does not say which folder | The current note's folder, otherwise the top folder, shown in the box |
+| With 2 steps, "12 more in the lists below" is untrue | "12 more not drawn" |
+| "Save a copy" also fails when the folder cannot be written | Keep the recovery copy, say so, offer "Copy all text"; writing outside the folder stays forbidden |

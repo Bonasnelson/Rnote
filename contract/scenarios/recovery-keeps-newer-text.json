@@ -1,0 +1,120 @@
+{
+  "name": "recovery-keeps-newer-text",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "one\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "read_note",
+          "args": {
+            "path": "a.md"
+          }
+        },
+        "capture": {
+          "v1": "version"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "keep_unsaved",
+          "args": {
+            "path": "a.md",
+            "text": "typed\n",
+            "baseVersion": "$v1",
+            "edit": 2
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "keep_unsaved",
+          "args": {
+            "path": "a.md",
+            "text": "older\n",
+            "baseVersion": "$v1",
+            "edit": 1
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "list_recovery",
+          "args": {}
+        },
+        "ok": [
+          {
+            "path": "a.md",
+            "text": "typed\n"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_note",
+          "args": {
+            "path": "a.md",
+            "text": "saved\n",
+            "baseVersion": "$v1",
+            "edit": 1
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "list_recovery",
+          "args": {}
+        },
+        "ok": [
+          {
+            "path": "a.md",
+            "text": "typed\n"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "discard_recovery",
+          "args": {
+            "path": "a.md"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "list_recovery",
+          "args": {}
+        },
+        "ok": []
+      }
+    }
+  ]
+}

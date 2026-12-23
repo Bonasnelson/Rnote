@@ -1,5 +1,5 @@
 # RNotes: project vision
-Status: Gates 1 and 2 approved (2026-12-23). Next: Gate 3, stack and architecture.
+Status: scope, stack, specification and design approved (2026-12-23). Next: task plans in `docs/plans/`.
 
 Name: RNotes (chosen 2026-12-23). Note: an unrelated Rust handwriting app is called Rnote (github.com/flxzt/rnote).
 
@@ -10,7 +10,7 @@ Name: RNotes (chosen 2026-12-23). Note: an unrelated Rust handwriting app is cal
 - A folder of Markdown files is the truth. The SQLite index can always be rebuilt from it.
 - AI comes after the MVP, opt-in and off by default.
 - Independent of the Knowledge Graph Everything project.
-- Built in two parts, engine and interface, joined at the end.
+- Built in two parts, engine and interface, joined after each phase (changed from "at the end" on 2026-12-23, after the plan review).
 
 ## Approved at Gate 1, 2026-12-23
 - Problem: notes in plain files are easy to own but hard to connect; tools that connect them are often heavy.
@@ -42,7 +42,7 @@ Obsidian and similar tools already serve the daily need, so for personal use alo
 | Assumption | If wrong | How to check | Result |
 |---|---|---|---|
 | Hanging marks work in CodeMirror with a correct caret | Design or stack changes | Experiment | works (2026-12-23) |
-| A webview app meets the startup and memory targets | "Small and fast" cannot be claimed | Experiment | met for a bare editor |
+| A webview app meets the startup and memory targets | "Small and fast" cannot be claimed | Experiment | warm start and memory met for a bare editor; cold start not measured |
 | TypeScript for the interface is acceptable in a Rust portfolio project | Stack changes to egui | Ask the owner | accepted (2026-12-23) |
 | Our link rules match an existing Obsidian folder well enough | Links show as missing | Open a copy of a real folder, phase 2 | open |
 | A reader understands the app from a 60-second demo | The main goal is missed | Show one person, phase 4 | open |
@@ -53,7 +53,7 @@ Obsidian and similar tools already serve the daily need, so for personal use alo
 | Text is lost or overwritten | medium | high | Safe writes, version checks, recovery, crash tests | Stop features, fix first |
 | The project is never finished | medium | high | MVP only; each phase leaves something usable | Cut the graph depth and rename updates last |
 | Seen as an Obsidian copy | high | medium | Show safety tests and measured speed | Say it plainly in the README |
-| The two parts do not fit at the join | medium | medium | Contract first, shared contract tests | Join phase by phase |
+| The two parts do not fit at the join | medium | medium | Contract first, shared contract scenarios | Join phase by phase |
 | Sync tools or antivirus block or change files | medium | medium | Retries, conflict handling | Report the file and keep the text |
 
 ## Open questions
