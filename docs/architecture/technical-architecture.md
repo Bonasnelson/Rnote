@@ -1,6 +1,6 @@
 # RNotes: technical architecture
 
-Status: approved by the owner, 2026-12-23. Only the editor experiment below has been measured. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
+Status: approved by the owner, 2026-12-23. Measured results are next to the targets; index, search and graph are not built, so their targets are unmeasured. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
 
 ## Stack
 **Proposed: Tauri 2 with CodeMirror 6.** A Rust engine does all file, index and search work. The interface is TypeScript and CSS in the WebView2 runtime that Windows 11 includes.
@@ -129,18 +129,18 @@ Not part of the engine contract (Part B's shell): recent folders, tabs, cursor, 
 - Logs hold no note text.
 - WebView2's built-in shortcuts (print, find, zoom, reload) must be switched off or handled, or they collide with the app's keys.
 
-## Technical requirements and targets (proposed, unmeasured)
-Sample: 5,000 notes, about 25 MB, on the development PC.
+## Technical requirements and targets (proposed)
+Sample: 5,000 notes, about 25 MB, on the development PC. Results are for the app at the end of phase 1; details under "Phase 1 measurements".
 
-| Measure | Target |
-|---|---|
-| Cold start to typing | under 1.5 s |
-| First index | under 10 s, window usable meanwhile |
-| Search | under 100 ms |
-| Open a 1 MB note | under 200 ms, typing without visible lag |
-| Memory, all processes | under 250 MB |
-| Installer | under 15 MB |
-| Crash during save, repeated 1,000 times | every file is the old or the new text, never a mix |
+| Measure | Target | Result, 2026-12-23 |
+|---|---|---|
+| Cold start to typing | under 1.5 s | **Not measured after a reboot.** Warm: 0.89 to 1.13 s until the restored note is on screen (5 runs) |
+| First index | under 10 s, window usable meanwhile | Not measured: there is no index yet |
+| Search | under 100 ms | Not measured: there is no search yet |
+| Open a 1 MB note | under 200 ms, typing without visible lag | Met: opens in 34 to 39 ms; a keystroke reaches the screen in 4 ms (median), 9 ms (95th percentile) |
+| Memory, all processes | under 250 MB | **Missed with a 5 MB note:** 242 to 257 MB just after typing in it. Met otherwise: 130 to 160 MB idle, 202 to 206 MB after typing in a 1 MB note |
+| Installer | under 15 MB | Met: 2.9 MB |
+| Crash during save, repeated 1,000 times | every file is the old or the new text, never a mix | Met: 1,000 killed saves and 1,000 killed recovery writes, no mix (`crates/engine/tests/crash.rs`); a power cut is not tried |
 
 Also measured in phase 0: a cold start after a reboot, and recovery writes while typing in 1 MB and 5 MB notes. Supported: Windows 11; Windows 10 is not tested.
 
@@ -174,7 +174,20 @@ On the development PC, with the empty app.
 | Flushed write and `ReplaceFileW`, 1 MB (50 runs, SSD with the user profile) | median 14 ms, 95th percentile 15 ms |
 | The same, 5 MB | median 18 ms, 95th percentile 21 ms |
 
-The write times fit a recovery copy about every 300 ms. They are not yet measured while typing in the editor, or with antivirus or a sync tool holding the file.
+The write times fit a recovery copy about every 300 ms. Typing with those writes is measured below; antivirus or a sync tool holding the file is not.
+
+## Phase 1 measurements, 2026-12-23
+Release build on the development PC (Windows 11), on a generated folder of 5,000 notes (25 MB) plus one note of 1 MB and one of 5 MB. Keys were sent through the webview's debugging port, 150 at 10 a second, not from a real keyboard. Memory is the private working set of the app and its webview processes (7 in all). "Lost" is the age of the oldest typed character found neither in the file nor in a recovery copy after the process was force killed while typing. The scripts are kept outside the repository.
+
+Typing, 3 runs for each note:
+
+| Note | Keystroke to next frame: median, 95th percentile, worst | Tasks over 50 ms | Lost on a kill | Memory idle, then after typing |
+|---|---|---|---|---|
+| 2 KB | 3 to 4, 5 to 6, 20 ms | none | 1 character, 284 to 297 ms | 130 to 133, 135 to 137 MB |
+| 1 MB | 3 to 4, 8 to 9, 19 ms | none | at most 1 character, up to 274 ms | 138 to 142, 202 to 206 MB |
+| 5 MB | 3 to 4, 9 to 19, 54 ms | 2 in one run, up to 65 ms | 1 to 2 characters, up to 425 ms | 156 to 160, 242 to 257 MB |
+
+The target of at most 1 second of typing lost (rule 4) is met in these 9 kills. Opening from the file list, 3 runs: 1 MB in 34 to 39 ms, 5 MB in 92 to 107 ms.
 
 ## Operations
 Local builds with the MSVC tools (installed). No hosting, telemetry or running cost. The installer is unsigned, so Windows SmartScreen will warn. Updates are manual. The user's backup is their own copy of the notes folder.
