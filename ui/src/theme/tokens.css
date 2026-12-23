@@ -1,0 +1,33 @@
+/* Values from DESIGN.md. light-dark() follows Windows unless data-theme fixes one. */
+:root {
+  color-scheme: light dark;
+
+  --surface: light-dark(oklch(0.985 0.003 230), oklch(0.22 0.012 235));
+  --panel: light-dark(oklch(0.955 0.006 230), oklch(0.19 0.012 235));
+  --text: light-dark(oklch(0.24 0.02 240), oklch(0.90 0.008 230));
+  --muted: light-dark(oklch(0.50 0.018 240), oklch(0.70 0.015 232));
+  --border: light-dark(oklch(0.89 0.008 235), oklch(0.32 0.014 235));
+  --edge: light-dark(oklch(0.62 0.018 238), oklch(0.57 0.016 234));
+  --accent: light-dark(oklch(0.48 0.085 195), oklch(0.78 0.09 190));
+  --wash: light-dark(oklch(0.93 0.025 195), oklch(0.31 0.035 195));
+  --on-accent: light-dark(oklch(0.99 0.003 230), oklch(0.19 0.012 235));
+  --error: light-dark(oklch(0.50 0.17 27), oklch(0.75 0.13 25));
+  --warning: light-dark(oklch(0.50 0.10 70), oklch(0.80 0.11 80));
+
+  --shadow: 0 4px 16px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5));
+
+  --font-note: "Source Serif 4", Georgia, serif;
+  --font-code: "Cascadia Mono", Consolas, monospace;
+  --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+
+  --xs: 4px;
+  --sm: 8px;
+  --md: 16px;
+  --lg: 24px;
+  --xl: 32px;
+  --xxl: 48px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
