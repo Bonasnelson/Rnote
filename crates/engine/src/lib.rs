@@ -4,6 +4,7 @@ pub mod contract;
 pub mod folder;
 pub mod names;
 pub mod note;
+pub mod recovery;
 pub mod write;
 
 #[cfg(test)]

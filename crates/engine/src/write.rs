@@ -17,7 +17,8 @@ use std::{
 };
 use windows::{
     Win32::Storage::FileSystem::{
-        MOVEFILE_WRITE_THROUGH, MoveFileExW, REPLACE_FILE_FLAGS, ReplaceFileW,
+        MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+        REPLACE_FILE_FLAGS, ReplaceFileW,
     },
     core::HSTRING,
 };
@@ -45,14 +46,18 @@ pub(crate) fn retry<T>(mut action: impl FnMut() -> io::Result<T>) -> io::Result<
     action()
 }
 
-/// Moves a file, failing instead of overwriting.
-fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
+fn move_file(from: &Path, to: &Path, flags: MOVE_FILE_FLAGS) -> io::Result<()> {
     let (from, to) = (
         HSTRING::from(from.as_os_str()),
         HSTRING::from(to.as_os_str()),
     );
     // SAFETY: both strings are NUL-terminated and outlive the call.
-    unsafe { MoveFileExW(&from, &to, MOVEFILE_WRITE_THROUGH) }.map_err(win32)
+    unsafe { MoveFileExW(&from, &to, flags) }.map_err(win32)
+}
+
+/// Moves a file, failing instead of overwriting.
+fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
+    move_file(from, to, MOVEFILE_WRITE_THROUGH)
 }
 
 fn stem(note: &Path) -> String {
@@ -122,6 +127,17 @@ pub(crate) fn create(note: &Path, bytes: &[u8]) -> io::Result<()> {
     settle(note)?;
     let temp = leftover(note, TEMP);
     let result = write_flushed(&temp, bytes).and_then(|()| retry(|| rename_new(&temp, note)));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
+/// Writes a file of the app's own, over what it held: the old bytes or the new.
+pub(crate) fn overwrite(file: &Path, bytes: &[u8]) -> io::Result<()> {
+    let temp = leftover(file, TEMP);
+    let flags = MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH;
+    let result = write_flushed(&temp, bytes).and_then(|()| retry(|| move_file(&temp, file, flags)));
     if result.is_err() {
         let _ = fs::remove_file(&temp);
     }
