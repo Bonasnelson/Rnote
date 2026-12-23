@@ -1,6 +1,6 @@
 # RNotes: user flows and screen states
 
-Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. **(proposed)** still needs the owner's yes.
+Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. Approved by the owner on 2026-12-23.
 
 ## Screens
 | Screen | Holds | Opens from |
@@ -16,9 +16,9 @@ Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. **(propo
 
 Margin order: local graph, "Links here" (backlinks with the quoted line), "Links from this note".
 
-**Opening a note (proposed):** every note opens in its own tab, and an open one is switched to. No back button is needed. This replaces "Ctrl+Enter opens in a new tab" in PRD section 12.
+**Opening a note:** every note opens in its own tab, and an open one is switched to. No back button is needed.
 
-**Search (proposed):** results take the file list's place and stay while you open them. Esc brings the file list back.
+**Search:** results take the file list's place and stay while you open them. Esc brings the file list back.
 
 ## Journeys
 1. **First run:** Start, choose folder, main window. An empty folder offers "New note".
@@ -54,7 +54,7 @@ Shown as a bar above the text, not a dialog. It stays until answered, and typing
 | Deleted outside | "This note was deleted outside RNotes. Your text is still here." | Save again, Close |
 | After a crash | "Restored text that was not saved before the app closed." | Dismiss |
 
-- "Keep mine" says it replaces the file; "Use theirs" says it discards your edits. "Keep both" saves your text as "X (my copy)" **(proposed)**.
+- "Keep mine" says it replaces the file; "Use theirs" says it discards your edits. "Keep both" saves your text as "X (my copy)".
 - Closing the window while a note is unsaved keeps a recovery copy, and says so before closing.
 - Autosave is off for a note while its outside change is unanswered, so nothing is overwritten.
 
@@ -100,8 +100,8 @@ No Ctrl+Alt shortcuts: on many keyboards AltGr sends the same keys. Tab indents 
 - **Data:** the current note and its direct neighbours, in either direction. "Show 2 steps" adds their neighbours.
 - **Layout:** current note in the centre, neighbours on a ring in name order. Positions are computed once, with no physics and no motion.
 - **Marks:** current note a larger accent dot (12px), neighbours muted dots (8px), a missing note a dashed ring. Size, position and dashes carry the difference, so colour is not needed. Lines are 1px `edge`, without arrows; the two lists give direction.
-- **Labels:** under each direct node, cut at about 18 characters, full name on hover or focus. With 2 steps, outer nodes are labelled on hover or focus only **(proposed)**.
-- **Crowded:** at most 10 direct and 30 nodes in total are drawn **(proposed)**, then "12 more in the lists below".
+- **Labels:** under each direct node, cut at about 18 characters, full name on hover or focus. With 2 steps, outer nodes are labelled on hover or focus only.
+- **Crowded:** at most 10 direct and 30 nodes in total are drawn, then "12 more in the lists below".
 - **Empty or unknown:** as in the States table. A graph with one lonely dot is not drawn.
 - **Keyboard and screen reader:** the graph is one Tab stop; arrows move between nodes, Enter opens. The lists hold the same notes.
 - **Hit targets:** at least 24px around each dot.

@@ -1,12 +1,12 @@
 # RNotes: user requirements (MVP)
 
-The user side of the requirements. Technical requirements (encodings, safe writes, size and speed targets) are written separately with the architecture. Scope comes from `docs/discovery/project-vision.md`. **(proposed)** marks a behaviour that still needs the owner's yes.
+The user side of the requirements. Technical requirements (encodings, safe writes, size and speed targets) are written separately with the architecture. Scope comes from `docs/discovery/project-vision.md`.
 
 User: someone who writes linked notes daily and works from the keyboard.
 
 ## 1. Notes folder
 I want to point the app at a folder of Markdown files so my notes stay mine.
-- Opening a folder lists its `.md` files and subfolders. Other files are not listed **(proposed)**.
+- Opening a folder lists its `.md` files and subfolders. Other files are not listed.
 - A new note is a file in the folder; its title is the file name.
 - An empty folder says so and offers "New note".
 - A folder that cannot be read says why and offers to choose another.
@@ -42,7 +42,7 @@ I want never to think about saving and never to lose text.
 ## 6. Outside changes
 I want to know when another program changes a note.
 - A changed note with no unsaved edits reloads and says so.
-- With unsaved edits, nothing is overwritten: I choose "keep mine", "use theirs" or "keep both" **(proposed)**.
+- With unsaved edits, nothing is overwritten: I choose "keep mine", "use theirs" or "keep both".
 - A note deleted outside keeps its text in the tab and offers to save it again.
 
 ## 7. Links and completion
@@ -54,7 +54,7 @@ I want to link notes while writing.
 
 ## 8. Create from a missing link
 I want to link first and write later.
-- Following a missing link creates the note, in the current note's folder **(proposed)**, and opens it.
+- Following a missing link creates the note, in the current note's folder, and opens it.
 - A name that cannot be a file name says which character is the problem.
 
 ## 9. Backlinks
@@ -66,7 +66,7 @@ I want to see what points here.
 ## 10. Link update on rename
 I want renaming to keep links working.
 - Renaming a note updates the links to it, keeping aliases and headings.
-- Before changing other files, the app says how many notes will change **(proposed)**.
+- Before changing other files, the app says how many notes will change.
 - A note that cannot be updated is named; nothing fails silently.
 - A name that already exists is refused and nothing changes.
 
@@ -79,7 +79,7 @@ I want to find any note by its words.
 ## 12. Quick switcher
 I want to jump to a note by name.
 - Ctrl+P opens a list, recent notes first; typing filters by any word.
-- Enter opens; Ctrl+Enter opens in a new tab **(proposed)**.
+- Enter opens. Every note opens in its own tab, and an open one is switched to.
 
 ## 13. Local graph
 I want to see how the current note connects.
@@ -101,5 +101,5 @@ I want to remove a note without losing it for good. Added to the MVP by the owne
 - Unsaved text is saved before the note is moved, so the recycled file is complete.
 - If the Recycle Bin is not available (for example on a network drive), nothing is deleted and the app says why.
 
-## Open questions for the owner
-1. The items marked **(proposed)** above. Moving notes between folders is not in the MVP.
+## Decisions by the owner
+All behaviours above were approved on 2026-12-23. Moving notes between folders is not in the MVP.

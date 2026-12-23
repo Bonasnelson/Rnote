@@ -10,7 +10,7 @@ No product code until the user says "go".
 - [x] Step 3: 3 to 5 shipped products, one recorded flow -> `docs/design-research.md` (under 60 lines). Say which pages could not be opened; ask for screenshots. No recorded flow was reachable.
 - [x] Step 4: two directions, each with a sample editor screen (throwaway, outside the repository). **Stop: user chooses.** Shown 2026-12-23: A "Margin" (serif page, markup hanging left, graph and backlinks in the right margin; recommended) and B "Workbench" (monospace, side panel); light and dark at 1440x900. User chose A on 2026-12-23.
 - [x] Step 5: `DESIGN.md`, under 100 lines. **Stop: user approves.** Approved 2026-12-23, including the monospace family for code.
-- [x] Step 6: journeys, screens, states, keyboard, wording -> `docs/ux-flows.md`. Written 2026-12-23 (proposed items for the owner).
+- [x] Step 6: journeys, screens, states, keyboard, wording -> `docs/ux-flows.md`. Approved 2026-12-23.
 - [x] Step 7: graph as data (size, colour-blind-safe palette, labels, crowded and empty) -> section in `docs/ux-flows.md`.
 - [ ] Step 8: mockups of the main screens in both themes, checked against the questions below; screenshots to the user.
 - [ ] Step 9: what each screen needs from the engine (input to the contract).
