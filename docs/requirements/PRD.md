@@ -93,6 +93,13 @@ I want to see how the current note connects.
 - Follows the Windows setting and changes without a restart; can be fixed to light or dark in settings.
 - Text contrast is at least 4.5:1 in both.
 
+## 15. Delete a note
+I want to remove a note without losing it for good. Added to the MVP by the owner, 2026-12-23.
+- Delete from the file list or the current tab, by keyboard or mouse. It goes to the Windows Recycle Bin.
+- The app asks first, naming the note and how many notes link to it **(proposed)**.
+- The tab closes. Links to the note stay as written and show as missing links.
+- Unsaved text is saved before the note is moved, so the recycled file is complete.
+- If the Recycle Bin is not available (for example on a network drive), nothing is deleted and the app says why **(proposed)**.
+
 ## Open questions for the owner
-1. Deleting and moving notes are not in the MVP list. Should delete (to the Recycle Bin) be added?
-2. The items marked **(proposed)** above.
+1. The items marked **(proposed)** above. Moving notes between folders is not in the MVP.

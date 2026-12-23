@@ -1,0 +1,70 @@
+---
+name: RNotes
+colors:
+  surface:  { light: "oklch(0.985 0.003 230)", dark: "oklch(0.22 0.012 235)" }
+  panel:    { light: "oklch(0.955 0.006 230)", dark: "oklch(0.19 0.012 235)" }
+  text:     { light: "oklch(0.24 0.02 240)",   dark: "oklch(0.90 0.008 230)" }
+  muted:    { light: "oklch(0.50 0.018 240)",  dark: "oklch(0.70 0.015 232)" }
+  border:   { light: "oklch(0.89 0.008 235)",  dark: "oklch(0.32 0.014 235)" }
+  edge:     { light: "oklch(0.62 0.018 238)",  dark: "oklch(0.57 0.016 234)" }
+  accent:   { light: "oklch(0.48 0.085 195)",  dark: "oklch(0.78 0.09 190)" }
+  wash:     { light: "oklch(0.93 0.025 195)",  dark: "oklch(0.31 0.035 195)" }
+  onAccent: { light: "oklch(0.99 0.003 230)",  dark: "oklch(0.19 0.012 235)" }
+  error:    { light: "oklch(0.50 0.17 27)",    dark: "oklch(0.75 0.13 25)" }
+  warning:  { light: "oklch(0.50 0.10 70)",    dark: "oklch(0.80 0.11 80)" }
+typography:
+  note-body: { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 400, lineHeight: 1.6 }
+  note-h1:   { fontFamily: "Source Serif 4", fontSize: 31px, fontWeight: 650, lineHeight: 1.25 }
+  note-h2:   { fontFamily: "Source Serif 4", fontSize: 21px, fontWeight: 650, lineHeight: 1.3 }
+  note-h3:   { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 650, lineHeight: 1.6 }
+  code:      { fontFamily: "Cascadia Mono, Consolas", fontSize: 15px, lineHeight: 1.6 }
+  ui:        { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 13px, lineHeight: 1.45 }
+  ui-small:  { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 12px, lineHeight: 1.4 }
+spacing: { xs: 4px, sm: 8px, md: 16px, lg: 24px, xl: 32px, 2xl: 48px }
+rounded: { sm: 4px, md: 8px }
+components:
+  button-primary: { backgroundColor: "{colors.accent}", textColor: "{colors.onAccent}", rounded: "{rounded.sm}", height: 32px }
+  button: { backgroundColor: "{colors.surface}", textColor: "{colors.text}", border: "{colors.edge}", rounded: "{rounded.sm}", height: 32px }
+  row-selected: { backgroundColor: "{colors.wash}", textColor: "{colors.text}", rounded: "{rounded.sm}" }
+---
+## Overview
+Margin: a note is a page, and what connects to it is written beside it. Calm, precise, quick. For daily keyboard writers on a Windows desktop; roomy text, compact panels.
+References: iA Writer (narrow column, quiet window), Obsidian (links, graph beside the note, folder shown in completion), Bear (backlinks quote their line).
+The one memorable thing: Markdown marks hang left of the text edge, so words align while the source stays visible.
+
+## Colors
+Cool neutral paper and ink, one teal accent for links, the caret, focus and the current note. Follows the Windows theme.
+Measured contrast, both themes: text, muted, accent, error and warning are at least 4.87:1 on surface and wash (muted and accent also 5.25:1 on panel). `edge` is at least 3.19:1 and is used for graph lines and control outlines. `border` is only a divider and never carries meaning.
+Errors and warnings always have words and an icon, not colour alone.
+
+## Typography
+Source Serif 4 (open licence, shipped with the app) for notes: comfortable for long writing, unlike the usual editor face. Segoe UI Variable for the interface, so menus feel like Windows. Monospace appears only in code spans and code blocks.
+Marks (`#`, `-`, `>`, numbers) hang in the gutter in `muted`. Inline marks (`**`, `[[`) stay in the line in `muted`. Links are accent and underlined; a missing link has a dashed underline.
+
+## Layout
+Three areas: file list (220px), writing column (up to 620px, about 70 characters, gutter at least 64px), margin (280px: local graph, then backlinks). Tabs sit in the title bar. A 28px status line says whether the note is saved, in words.
+- 1200px and wider: all three.
+- 900 to 1199px: the margin closes; a status line button and a shortcut open it over the page.
+- Below 900px: the file list closes the same way. Smallest window 720 x 480.
+Either panel can be closed at any width. The column never gets narrower than 480px before a panel closes.
+
+## Elevation & Depth
+Flat. Areas differ by tone. One shadow only, for things that float: completion, quick switcher, dialogs, overlaid panels.
+
+## Shapes
+4px radius for controls and rows, 8px for floating surfaces. 1px dividers. Focus is a 2px accent outline, 2px outside.
+
+## Motion & Micro-interaction
+120ms for hover and focus, 200ms for panels and popups, ease-out, transform and opacity only, interruptible. Typing, the caret and tab switches never animate. Reduced motion removes all movement.
+
+## Components
+No component library until the stack is chosen. Icons: Fluent UI System Icons, regular weight, always with a name for screen readers. Hit targets at least 24px.
+Graph: current note is a larger accent dot, neighbours are muted dots, a missing note is a dashed ring labelled "(missing)". Every node has a text label; the backlink and link lists carry the same information.
+No toolbar. Each screen has at most one primary button.
+
+## Do's and Don'ts
+- Do keep the margin as annotations on the page: no cards, no boxes around entries.
+- Do say what happened and what to do ("Not saved. The disk is full. Save a copy").
+- Don't add gradients, glows, glass, emoji icons, coloured side stripes, badges or uppercase labels.
+- Don't show a graph without labels, or motion in the graph once it has settled.
+- Don't fade or hide the text you are not editing.
