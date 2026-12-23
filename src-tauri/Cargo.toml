@@ -1,0 +1,21 @@
+[package]
+name = "rnotes"
+version.workspace = true
+edition.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+rnotes-engine = { path = "../crates/engine" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-opener = "2.7.3"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39.1"
+# The version webview2-com is built on; needed to reach its settings interface.
+windows-core = "0.62"

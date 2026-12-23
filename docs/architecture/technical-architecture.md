@@ -40,10 +40,11 @@ Status: approved by the owner, 2026-12-23. Only the editor experiment below has 
 | tauri-plugin-opener, npm `@tauri-apps/plugin-opener` | open outside links | 2.7.3 | MIT or Apache-2.0 |
 | `@tauri-apps/api`, `@tauri-apps/cli` | calls and build | 2.13.0, 2.13.1 | MIT or Apache-2.0 |
 | `@codemirror/state`, `commands`, `search`, `autocomplete`, `language`; `@lezer/highlight` | editor, find, completion, highlighting | 6.7.6, 6.11.2, 6.7.3, 6.20.4, 6.13.1, 1.2.5 | MIT |
-| typescript, vitest, `@sveltejs/vite-plugin-svelte` | interface build and tests | 7.1.2, 5.1.2, 7.4.0 | Apache-2.0, MIT, MIT |
+| typescript, vitest, `@sveltejs/vite-plugin-svelte`, svelte-check | interface build, tests and type check | 6.0.3, 5.1.2, 7.4.0, 4.8.2 | Apache-2.0, MIT, MIT, MIT |
+| windows-core | reach the WebView2 settings interface; the version webview2-com is built on | 0.62 | MIT or Apache-2.0 |
 | `@fontsource/source-serif-4`, `@fluentui/svg-icons` | shipped font and icons | 5.3.2, 1.1.348 | OFL-1.1, MIT |
 
-Tauri advisories GHSA-w28w-mhc8-qvjv and GHSA-7gmj-67g7-phm9 are fixed from 2.11.6, so 2.13.1 is not affected. `tauri-specta` is not used because it is still a release candidate. The Tauri plugins also have 3.0 alphas; use the 2.x versions listed. The new entries come from the registries and are not yet built together; TypeScript 7 with Svelte's tooling is checked in phase 0, falling back to the last version that works.
+Tauri advisories GHSA-w28w-mhc8-qvjv and GHSA-7gmj-67g7-phm9 are fixed from 2.11.6, so 2.13.1 is not affected. `tauri-specta` is not used because it is still a release candidate. The Tauri plugins also have 3.0 alphas; use the 2.x versions listed. The whole set was built together on 2026-12-23. TypeScript 7.1.2 was not used: svelte-check supports it only experimentally and needs an extra content mapper package, so the project stays on TypeScript 6.
 
 **Recycle Bin library:** `trash` 5.4.2 is its final release and the repository is archived. It is still used because its Windows code recycles only and fails where an item cannot be recycled, instead of deleting it permanently. It sits behind one function, so it can be replaced.
 
@@ -161,6 +162,19 @@ A throwaway app outside the repository: Tauri 2.13.1, CodeMirror 6.44.4, hanging
 **Not covered:** IME input, a screen reader, shortcuts pressed on a real keyboard, a start after a reboot, the installer (not built), the Windows scaling setting itself (200% was forced on the webview) and everything on the engine side. The real app will be larger than this bare editor.
 
 **For the build:** the editor's default theme overrides line padding and font unless the app's selectors are more specific.
+
+## Phase 0 measurements, 2026-12-23
+On the development PC, with the empty app.
+
+| Question | Result |
+|---|---|
+| Installer | 1.85 MB |
+| Warm start to first paint (5 runs) | 0.60 to 0.65 s |
+| Cold start after a reboot | not measured yet: needs the owner to reboot |
+| Flushed write and `ReplaceFileW`, 1 MB (50 runs, SSD with the user profile) | median 14 ms, 95th percentile 15 ms |
+| The same, 5 MB | median 18 ms, 95th percentile 21 ms |
+
+The write times fit a recovery copy about every 300 ms. They are not yet measured while typing in the editor, or with antivirus or a sync tool holding the file.
 
 ## Operations
 Local builds with the MSVC tools (installed). No hosting, telemetry or running cost. The installer is unsigned, so Windows SmartScreen will warn. Updates are manual. The user's backup is their own copy of the notes folder.
