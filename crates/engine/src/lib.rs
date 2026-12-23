@@ -5,6 +5,7 @@ pub mod folder;
 pub mod names;
 pub mod note;
 pub mod recovery;
+pub mod watch;
 pub mod write;
 
 #[cfg(test)]

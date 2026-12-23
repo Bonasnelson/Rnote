@@ -104,6 +104,12 @@ impl Recovery {
         if self.seen.get(&key).is_some_and(|seen| edit <= seen.edit) {
             return Ok(());
         }
+        self.write(note, text, base_version)?;
+        self.seen.insert(key, Seen { edit, kept: true });
+        Ok(())
+    }
+
+    fn write(&self, note: &str, text: &str, base_version: &str) -> Result<(), EngineError> {
         let copy = Stored {
             folder: self.folder.clone(),
             path: note.to_owned(),
@@ -112,8 +118,29 @@ impl Recovery {
         };
         let bytes = serde_json::to_vec(&copy).map_err(|error| failed(error.into()))?;
         fs::create_dir_all(&self.directory).map_err(failed)?;
-        write::overwrite(&self.file(note), &bytes).map_err(failed)?;
-        self.seen.insert(key, Seen { edit, kept: true });
+        write::overwrite(&self.file(note), &bytes).map_err(failed)
+    }
+
+    /// Keeps the last text of a note another program removed. A copy that is
+    /// already there holds unsaved text, so it stays.
+    pub fn keep_removed(
+        &mut self,
+        note: &str,
+        text: &str,
+        base_version: &str,
+    ) -> Result<(), EngineError> {
+        if self.file(note).try_exists().map_err(failed)? {
+            return Ok(());
+        }
+        self.write(note, text, base_version)
+    }
+
+    /// Call when `text` is in the note again without an edit number: it was saved
+    /// again after a removal, or it came back. A copy of the same text is dropped.
+    pub fn written(&mut self, note: &str, text: &str) -> Result<(), EngineError> {
+        if read(&self.file(note)).is_some_and(|copy| copy.text == text) {
+            self.discard(note)?;
+        }
         Ok(())
     }
 

@@ -1,6 +1,6 @@
 //! The notes folder: what is in it and which paths stay inside it.
 
-use crate::contract::{EngineError, Entry, EntryKind, FolderInfo};
+use crate::contract::{EngineError, Entry, EntryKind, FolderInfo, NoteName};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, Metadata},
@@ -20,7 +20,7 @@ pub(crate) fn io_error(error: io::Error) -> EngineError {
     }
 }
 
-fn unavailable(error: io::Error) -> EngineError {
+pub(crate) fn unavailable(error: io::Error) -> EngineError {
     EngineError::FolderUnavailable {
         message: error.to_string(),
     }
@@ -81,9 +81,29 @@ impl Folder {
     /// junctions and symbolic links are left out.
     pub fn list(&self) -> Result<Vec<Entry>, EngineError> {
         let mut entries = Vec::new();
-        walk(&self.root, "", &mut entries).map_err(unavailable)?;
+        walk(&self.root, "", &mut |path, kind, _| {
+            entries.push(Entry { path, kind });
+        })
+        .map_err(unavailable)?;
         entries.sort_by_cached_key(|entry| entry.path.to_lowercase());
         Ok(entries)
+    }
+
+    /// Every note with the name it is linked by, in the order of `list`.
+    pub fn note_names(&self) -> Result<Vec<NoteName>, EngineError> {
+        let notes = self.list()?.into_iter();
+        Ok(notes
+            .filter(|entry| entry.kind == EntryKind::Note)
+            .map(|entry| {
+                let file = entry.path.rsplit('/').next().unwrap_or_default();
+                // `list` only takes names ending in ".md", in any case.
+                let name = file[..file.len() - 3].to_owned();
+                NoteName {
+                    name,
+                    path: entry.path,
+                }
+            })
+            .collect())
     }
 
     /// The full path of a note, refused unless it stays inside the folder.
@@ -132,30 +152,29 @@ impl Folder {
     }
 }
 
-fn walk(directory: &Path, prefix: &str, entries: &mut Vec<Entry>) -> io::Result<()> {
+/// Hands `found` each note and folder below `directory`, with what is known of it.
+pub(crate) fn walk(
+    directory: &Path,
+    prefix: &str,
+    found: &mut dyn FnMut(String, EntryKind, &Metadata),
+) -> io::Result<()> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         // A name that is not valid Unicode could not be sent back to us.
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        let kind = entry.file_type()?;
-        if name.starts_with('.') || kind.is_symlink() || is_hidden(&entry.metadata()?) {
+        let (kind, metadata) = (entry.file_type()?, entry.metadata()?);
+        if name.starts_with('.') || kind.is_symlink() || is_hidden(&metadata) {
             continue;
         }
         let path = format!("{prefix}{name}");
         if kind.is_dir() {
             // shortcut: an unreadable subfolder is listed as empty; report it if users hit this.
-            let _ = walk(&entry.path(), &format!("{path}/"), entries);
-            entries.push(Entry {
-                path,
-                kind: EntryKind::Folder,
-            });
+            let _ = walk(&entry.path(), &format!("{path}/"), found);
+            found(path, EntryKind::Folder, &metadata);
         } else if is_note(&name) {
-            entries.push(Entry {
-                path,
-                kind: EntryKind::Note,
-            });
+            found(path, EntryKind::Note, &metadata);
         }
     }
     Ok(())
@@ -223,6 +242,21 @@ mod tests {
                 note("b.md"),
                 ("sub".to_owned(), EntryKind::Folder),
                 note("sub/c.md")
+            ]
+        );
+        let names: Vec<(String, String)> = folder
+            .note_names()
+            .unwrap()
+            .into_iter()
+            .map(|n| (n.name, n.path))
+            .collect();
+        let named = |name: &str, path: &str| (name.to_owned(), path.to_owned());
+        assert_eq!(
+            names,
+            [
+                named("A", "A.MD"),
+                named("b", "b.md"),
+                named("c", "sub/c.md")
             ]
         );
         assert_eq!(
