@@ -27,9 +27,9 @@
     () => {},
   );
 
-  async function choose() {
+  async function choose(ready = async () => true) {
     const path = await shell.pickFolder();
-    if (path) showing = { path };
+    if (path && (await ready())) showing = { path };
   }
 
   async function forget(path: string) {
@@ -57,5 +57,5 @@
     />
   {/key}
 {:else if folders}
-  <Start {folders} {pending} onchoose={choose} onopen={(path) => (showing = { path })} onforget={forget} />
+  <Start {folders} {pending} onchoose={() => choose()} onopen={(path) => (showing = { path })} onforget={forget} />
 {/if}

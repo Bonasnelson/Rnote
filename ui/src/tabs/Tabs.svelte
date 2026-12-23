@@ -142,5 +142,4 @@
   .folder { flex-shrink: 2; color: var(--muted); }
   .close { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
   .mark, .close :global(svg), .mark :global(svg) { display: flex; flex: none; width: 16px; height: 16px; fill: currentColor; }
-  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>

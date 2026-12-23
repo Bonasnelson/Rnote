@@ -137,5 +137,5 @@
     font-size: 12px;
     color: var(--muted);
   }
-  .state { flex: 1; display: flex; gap: var(--md); }
+  .state { flex: 1; display: flex; align-items: center; gap: var(--md); }
 </style>

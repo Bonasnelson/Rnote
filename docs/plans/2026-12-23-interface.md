@@ -33,10 +33,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: `open_twice_switches`, `same_names_show_folder`, `f6_order_includes_bar`
   Verify: `npm test` -> pass
   Done: `npm test` -> 49 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built. Headless Edge: switch, arrows, Ctrl+Tab, close by key, button and middle click, menu move, drag, F6 order, caret and scroll kept, restore with a gone note, 720px at 200% dark, no console errors. Not tried in the desktop app.
-- [ ] 7. Saving: autosave after 1 s idle and at most 10 s, one save in flight, save on tab switch and close, Ctrl+S, recovery text every 300 ms with edit numbers, status line.
+- [x] 7. Saving: autosave after 1 s idle and at most 10 s, one save in flight, save on tab switch and close, Ctrl+S, recovery text every 300 ms with edit numbers, status line.
   Files: `ui/src/save/`, `ui/src/status/`
   Test: `saves_after_idle_and_at_10s`, `one_save_in_flight`, `typing_during_save_stays_unsaved`, `ime_composition_is_not_cut`, `tab_switch_close_and_ctrl_s_save`
   Verify: `npm test` -> pass
+  Done: `npm test` -> 59 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built. Headless Edge with the fake engine: idle save, tab switch, Ctrl+S, composition held back, failed save marked and its tab kept, folder switch saves first, no console errors. Not tried in the desktop app.
 - [ ] 8. Problem bars and the "not saved" and "Close" dialogs, window close and folder switch held until text is safe, announcements.
   Files: `ui/src/problems/`, `ui/src/dialogs/`, `src-tauri/src/session/`
   Test: one test per row of "Problems with a note"; `failed_save_on_hidden_tab_is_marked`; `close_never_drops_unsaved_text`; `reload_clears_undo`
@@ -73,3 +74,8 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Task 6: tabs and carets are saved on each tab change and window blur. Task 8 must also save them when it holds the window close.
 - Task 6: closing a tab drops its unsaved edits until task 7 saves them. `Tabs.svelte` gets an empty `marked` set; task 7 fills it.
 - Browser checks use headless Edge over the DevTools protocol (Node's built-in WebSocket), from a throwaway script outside the repository.
+- Task 7: the status line shows "Saving…" while text waits for the timer, and "Not saved" only after a write failed.
+- Task 7: until task 8 asks, a note that cannot be saved keeps its tab and stops a folder switch without a message. Closing the window can still lose up to a second of typing outside the recovery copy.
+- Task 7: `save/saver.ts` stops writing a note after `conflict` or `not_found`; task 8's bar answers lift that. It has no reload or "their version" operation yet.
+- Task 7: a conflict with `theirCopy` counts as saved. Task 8 should tell the user about that copy; `docs/ux-flows.md` has no row for it.
+- Task 7: recovery text from an earlier run is not read yet, and read-only notes can still be typed in; both belong to task 8's bars.

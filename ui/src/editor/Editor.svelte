@@ -5,9 +5,18 @@
   import { zoomed } from "./zoom";
 
   // No path while there is nothing to show: the view keeps the last note until there is.
-  let { path, text = "", caret = 0 }: { path?: string; text?: string; caret?: number } = $props();
+  let { path, text = "", caret = 0, onedit }: {
+    path?: string;
+    text?: string;
+    caret?: number;
+    onedit: (path: string, text: { toString(): string }) => void;
+  } = $props();
 
-  const shelf = noteShelf();
+  const shelf = noteShelf(
+    EditorView.updateListener.of((update) => {
+      if (update.docChanged && shelf.current !== undefined) onedit(shelf.current, update.state.doc);
+    }),
+  );
   let host: HTMLElement;
   let view = $state.raw<EditorView>();
   // Kept for the session only; the settings file remembers it from the shell task on.
@@ -38,6 +47,8 @@
   });
 
   export const focus = () => view?.focus();
+  /** An input method is still putting a character together. */
+  export const composing = () => view?.composing ?? false;
   export const forget = (at: string) => shelf.forget(at);
   export const caretOf = (at: string) => view && shelf.caret(at, view.state);
   export const zoomBy = (how: "in" | "out" | "reset") => void (zoom = zoomed(zoom, how));

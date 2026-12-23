@@ -39,6 +39,8 @@ input, select {
 .primary:hover { background: var(--accent); }
 .problem { display: flex; align-items: flex-start; gap: var(--sm); color: var(--error); overflow-wrap: anywhere; }
 .problem svg { flex: none; width: 16px; height: 16px; fill: currentColor; }
+/* Read by screen readers, not seen. */
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button:disabled { border-color: var(--border); color: var(--muted); }
 h2 { margin: 0 0 var(--sm); font-size: 13px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {

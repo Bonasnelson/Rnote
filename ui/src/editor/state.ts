@@ -29,6 +29,10 @@ export function noteShelf(extra: Extension = []) {
   const kept = new Map<string, Kept>();
   let current: string | undefined;
   return {
+    /** The note on screen, whose edits the view reports. */
+    get current() {
+      return current;
+    },
     /**
      * What to show for `path`, or nothing if it is on screen already. `leaving` is kept for the
      * note on screen until now; `caret` places the cursor in a note opened for the first time.

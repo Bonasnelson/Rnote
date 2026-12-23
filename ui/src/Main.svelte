@@ -12,8 +12,10 @@
   import { chord } from "./keys";
   import Layout from "./layout/Layout.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
+  import { createSaver } from "./save/saver";
   import type { Saved, Tab } from "./start/shell";
   import { close, cycle, move, none, open, place, type Tabs } from "./tabs/tabs";
+  import Status from "./status/Status.svelte";
   import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
 
@@ -23,15 +25,23 @@
     onready: (path: string) => void;
     restore: () => Promise<Partial<Saved> | undefined>;
     onkeep: (tabs: Tab[], active: string | null) => void;
-    onchoose: () => void;
+    /** Picks another folder and switches to it if `ready` says the text here is safe. */
+    onchoose: (ready: () => Promise<boolean>) => void;
   } = $props();
 
   let library = $state.raw<Library>({ path: "", status: "reading", reason: "", entries: [] });
   // svelte-ignore state_referenced_locally
   const lib = createLibrary(engine, (state) => (library = state));
+  /** Counts the saver's changes, so what is read from it is read again. */
+  let saves = $state(0);
+  // svelte-ignore state_referenced_locally
+  const saver = createSaver(engine, { changed: () => saves++, composing: () => editor?.composing() ?? false });
   onMount(() => {
     void lib.open(path);
-    return lib.close;
+    return () => {
+      lib.close();
+      saver.close();
+    };
   });
 
   let recorded = false;
@@ -58,6 +68,25 @@
   /** The folder a new note is offered in, while the box is open. */
   let asking = $state<string>();
 
+  const failed = $derived.by(() => {
+    void saves;
+    return saver.failed();
+  });
+  const saveState = $derived.by(() => {
+    void saves;
+    return tabs.active && active?.note ? saver.state(tabs.active) : undefined;
+  });
+
+  // Leaving a tab saves its note.
+  let shown: string | null = null;
+  $effect(() => {
+    const now = tabs.active;
+    untrack(() => {
+      if (shown && shown !== now) void saver.save(shown);
+      shown = now;
+    });
+  });
+
   function update(at: string, doc: Doc) {
     // A tab closed while its note was read stays closed.
     if (tabs.paths.includes(at)) docs = new Map(docs).set(at, { ...docs.get(at), ...doc });
@@ -67,7 +96,9 @@
     update(at, { problem: undefined });
     const wait = setTimeout(() => update(at, { slow: true }), 200);
     try {
-      update(at, { note: await engine.call("read_note", { path: at }) });
+      const note = await engine.call("read_note", { path: at });
+      saver.opened(at, note.version);
+      update(at, { note });
     } catch (error) {
       const gone = (error as EngineError).kind === "not_found";
       update(at, { problem: gone ? `“${title(at)}” is no longer here.` : `Can't open “${title(at)}”. ${reason(error)}` });
@@ -94,13 +125,16 @@
     editor?.focus();
   }
 
-  function shut(at: string) {
-    const shown = tabs.active === at;
+  async function shut(at: string) {
+    // A note that cannot be written keeps its tab, so its text is not dropped.
+    if (!(await saver.save(at))) return;
+    const wasShown = tabs.active === at;
     tabs = close(tabs, at);
+    saver.forget(at);
     editor?.forget(at);
     docs = new Map(docs);
     docs.delete(at);
-    if (!shown) return;
+    if (!wasShown) return;
     if (tabs.active) void openNote(tabs.active);
     else void tick().then(() => layout.focusZone("note"));
   }
@@ -144,7 +178,7 @@
 
   function choose() {
     keep();
-    onchoose();
+    onchoose(() => saver.saveAll());
   }
 
   function askNew() {
@@ -168,6 +202,7 @@
 
   const commands: Command[] = [
     { label: "New note", keys: "Ctrl+N", run: askNew },
+    { label: "Save now", keys: "Ctrl+S", run: () => tabs.active && void saver.save(tabs.active) },
     { label: "Choose folder", keys: "Ctrl+Shift+O", run: choose },
     { label: "Next tab", keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
@@ -196,7 +231,7 @@
   <TabStrip
     {tabs}
     root={path}
-    marked={new Set<string>()}
+    marked={failed}
     onopen={openNote}
     onclose={shut}
     onmove={(at, by) => (tabs = move(tabs, at, by))}
@@ -222,6 +257,7 @@
       path={active?.note ? tabs.active! : undefined}
       text={active?.note?.text}
       caret={active?.caret}
+      onedit={saver.edited}
     />
   </div>
 {/snippet}
@@ -250,6 +286,7 @@
     </section>
   {/snippet}
   {#snippet status()}
+    <Status state={saveState} failed={failed.size} />
     <button aria-haspopup="dialog" onclick={() => (menu = true)}>Menu</button>
   {/snippet}
 </Layout>
