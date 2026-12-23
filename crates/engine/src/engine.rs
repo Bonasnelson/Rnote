@@ -103,9 +103,12 @@ impl Engine {
     /// Asks for a scan; what it finds arrives as events.
     pub fn rescan(&mut self) -> Answer<()> {
         let open = self.open()?;
-        fs::read_dir(open.folder.root()).map_err(unavailable)?;
+        let reached = fs::read_dir(open.folder.root())
+            .map(drop)
+            .map_err(unavailable);
+        // Asked for either way: the scan is what reports a folder that has gone.
         (self.changed)();
-        Ok(())
+        reached
     }
 
     pub fn pending_recovery(&self) -> Answer<Vec<PendingRecovery>> {
@@ -200,7 +203,13 @@ mod tests {
     use crate::test_dir::TestDir;
     use serde::Serialize;
     use serde_json::{Value, json};
-    use std::{collections::HashMap, fs, path::Path, time::Duration};
+    use std::{
+        collections::HashMap,
+        fs,
+        path::Path,
+        sync::atomic::{AtomicUsize, Ordering},
+        time::Duration,
+    };
 
     fn value<T: Serialize>(answer: Answer<T>) -> Result<Value, Value> {
         answer.map(|ok| json!(ok)).map_err(|error| json!(error))
@@ -334,6 +343,34 @@ mod tests {
             }
         }
         assert!(ran >= 8, "only {ran} scenarios ran");
+    }
+
+    /// A moved folder raises no notification, so this is how it is noticed.
+    #[test]
+    fn rescan_of_an_unreachable_folder_still_asks_for_a_scan() {
+        let outer = TestDir::new("engine-moved");
+        let data = TestDir::new("engine-moved-data");
+        outer.write("notes/a.md", "one\n");
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        let mut engine = Engine::new(data.0.clone(), move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+        let notes = outer.0.join("notes");
+        engine.open_folder(notes.to_str().unwrap()).unwrap();
+
+        fs::rename(&notes, outer.0.join("away")).unwrap();
+        let before = asked.load(Ordering::SeqCst);
+
+        assert!(matches!(
+            engine.rescan(),
+            Err(EngineError::FolderUnavailable { .. })
+        ));
+        assert!(asked.load(Ordering::SeqCst) > before);
+        assert!(matches!(
+            engine.scan(Instant::now())[..],
+            [Event::FolderUnavailable(_)]
+        ));
     }
 
     #[test]

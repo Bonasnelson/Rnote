@@ -14,9 +14,9 @@ colors:
   warning:  { light: "oklch(0.50 0.10 70)",    dark: "oklch(0.80 0.11 80)" }
 typography:
   note-body: { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 400, lineHeight: 1.6 }
-  note-h1:   { fontFamily: "Source Serif 4", fontSize: 31px, fontWeight: 650, lineHeight: 1.25 }
-  note-h2:   { fontFamily: "Source Serif 4", fontSize: 21px, fontWeight: 650, lineHeight: 1.3 }
-  note-h3:   { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 650, lineHeight: 1.6 }  # also h4 to h6
+  note-h1:   { fontFamily: "Source Serif 4", fontSize: 31px, fontWeight: 700, lineHeight: 1.25 }
+  note-h2:   { fontFamily: "Source Serif 4", fontSize: 21px, fontWeight: 700, lineHeight: 1.3 }
+  note-h3:   { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 700, lineHeight: 1.6 }  # also h4 to h6
   code:      { fontFamily: "Cascadia Mono, Consolas", fontSize: 15px, lineHeight: 1.6 }
   ui:        { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 13px, lineHeight: 1.45 }
   ui-small:  { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 12px, lineHeight: 1.4 }

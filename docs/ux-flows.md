@@ -68,7 +68,7 @@ Shown as a bar above the text, not a dialog. It stays until answered, and typing
 | After a crash | "Restored text that was not saved before the app closed." | Keep restored, Use saved file |
 
 - "Keep mine" says it replaces the file; "Use theirs" says it replaces your text, and Ctrl+Z brings yours back.
-- "View theirs" opens the version on disk in a read-only tab.
+- "View theirs" opens the version on disk in a read-only tab. Its bar says so and offers "Back to my version".
 - "Keep both" saves your text as "X (my copy)" and the tab moves to that copy, so what you see does not change.
 - "Close" after a move or delete asks first.
 - A reload from outside clears undo history, so Ctrl+Z cannot write old text over the other program's change.

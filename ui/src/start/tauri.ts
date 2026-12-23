@@ -1,0 +1,32 @@
+// The real engine and shell, behind the same two interfaces as the fakes.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
+import type { Engine } from "../engine/engine";
+import type { Session, Shell } from "./shell";
+
+export const engine: Engine = {
+  call: (command, args) => invoke(command, args),
+  on(event, handler) {
+    const stop = listen(event, (message) => handler(message.payload as never));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+};
+
+export const shell: Shell = {
+  load: () => invoke<Session>("session_load"),
+  saveLook: (look) => invoke("session_save_look", look),
+  openFolder: (path) => invoke("session_open_folder", { path }),
+  setTitle: (title) => invoke("session_set_title", { title }),
+  forgetFolder: (path) => invoke("session_forget_folder", { path }),
+  saveTabs: (path, tabs, active) => invoke("session_save_tabs", { path, tabs, active }),
+  pickFolder: () => open({ directory: true }),
+  onClose(ready) {
+    const stop = listen("close_requested", async () => {
+      if (await ready()) await invoke("session_close");
+    });
+    // Only once someone listens may the app hold the window open.
+    void stop.then(() => invoke("session_hold_close"));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+};
