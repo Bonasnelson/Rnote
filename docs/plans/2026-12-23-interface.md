@@ -13,10 +13,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: shared scenarios for phase 1 (`scenarios_phase1`)
   Verify: `npm test` -> pass
   Done: `npm test` -> 23 passed (8 shared scenarios among them); `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built.
-- [ ] 3. One real editor screen: source highlighting, hanging marks, wide marks, line wrap, undo per note, zoom. The owner checks it; `DESIGN.md` is corrected only with their agreement. Ends phase 0.
+- [x] 3. One real editor screen: source highlighting, hanging marks, wide marks, line wrap, undo per note, zoom. The owner checks it; `DESIGN.md` is corrected only with their agreement. Ends phase 0.
   Files: `ui/src/editor/`
   Test: `highlighting_keeps_text` (document unchanged), `wide_mark_is_not_hung`
   Verify: `npm test`; screenshots in both themes at 100% and 200% -> owner accepts
+  Done: `npm test` -> 34 passed; screenshots in both themes at 100% and 200% -> owner accepted 2026-12-23.
 - [ ] 4. Shell: settings, recent folders, open tabs, cursor and window position, folder picker.
   Files: `src-tauri/src/session/`
   Test: `damaged_settings_give_defaults`, `session_round_trips`, `missing_folder_stays_listed`
@@ -54,11 +55,10 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Very long note names -> cut with a tooltip, layout holds; task 6.
 
 ## Notes while building
-- Heading weight 650 (`DESIGN.md`) is not in the shipped static font, which has 600 and 700. It renders as 700; raise this at the task 3 screen check.
+- Note headings are 700: the shipped font has no 650. The owner agreed and `DESIGN.md` says so (2026-12-23).
 - Icons are in `ui/src/theme/icons.ts`; add the component when a screen first shows one.
 - Panel shortcuts (task 6) call `flip()` in `Layout.svelte`. The "Menu" button arrives with task 5.
 - The smallest window size (720 x 480) is not set yet; it belongs to the shell in task 4.
 - Vitest reads CSS imports as empty, so the contrast test reads `tokens.css` from disk.
-- Task 3 waits for the owner's look at the screen. `npm test` -> 34 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built; checked in headless Edge at 100% and 200% in both themes.
-- Nested list items indent 1.5em per level, wrapped lines included. `DESIGN.md` does not say; confirm at the screen check.
+- Nested list items indent 1.5em per level, wrapped lines included. Accepted with the screen; `DESIGN.md` does not say.
 - `ui/src/demo.ts` is the sample note on screen until task 5. Zoom is remembered from task 4 on.
