@@ -1,6 +1,6 @@
 # RNotes: technical architecture
 
-Status: proposed for Gate 3, 2026-12-23. Nothing here has been built or measured yet. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
+Status: proposed for Gate 3, 2026-12-23. Only the editor experiment below has been measured. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
 
 ## Stack
 **Proposed: Tauri 2 with CodeMirror 6.** A Rust engine does all file, index and search work. The interface is TypeScript and CSS in the WebView2 runtime that Windows 11 includes.
@@ -8,7 +8,7 @@ Status: proposed for Gate 3, 2026-12-23. Nothing here has been built or measured
 | | Tauri 2 + CodeMirror 6 | All Rust (egui) | Native Win32 (Direct2D, DirectWrite) |
 |---|---|---|---|
 | Editor | Mature editor component | Basic text widget with custom layout | Written from scratch |
-| Hanging marks, mixed fonts | CSS and decorations; caret behaviour must be tried | Mixed spans possible; hanging marks are custom work | Full control, all custom |
+| Hanging marks, mixed fonts | CSS and decorations; tried, works | Mixed spans possible; hanging marks are custom work | Full control, all custom |
 | Screen reader, IME | Claimed by CodeMirror, provided by the browser engine | Reported working through AccessKit | Built by hand |
 | Startup and memory | Weakest of the three (a browser engine) | Light | Lightest |
 | Effort and upkeep | Low to medium; two languages | Medium to high | Very high |
@@ -103,11 +103,22 @@ Sample: 5,000 notes, about 25 MB, on the development PC.
 
 Tests: engine unit and integration tests, the crash test, a generated large folder, contract tests shared with the fake engine, and interface tests by Part B.
 
-## Experiment before the build (needs the owner's yes)
-- **Question:** can Tauri with CodeMirror meet the design and the targets?
-- **Smallest test:** a throwaway app outside the repository: hanging marks, mixed fonts, a 1 MB and a 5 MB note.
-- **Yes means:** caret and selection stay correct with hanging marks at 100% and 200% scaling, the start, memory and size targets are met, and the webview shortcuts can be blocked.
-- **Time limit:** 2 hours. **Downloads:** crates and npm packages; nothing to pay.
+## Experiment, 2026-12-23
+A throwaway app outside the repository: Tauri 2.13.1, CodeMirror 6.44.4, hanging marks, Source Serif 4, release build, generated notes. Measured on the development PC.
+
+| Question | Result at 100% and 200% scaling |
+|---|---|
+| Caret with hanging marks | No mismatch between position and screen coordinates; mouse clicks, arrows, Home and typing at line start behaved. Text edges align, wrapped lines included. |
+| Warm start to editor | 0.58 to 0.70 s. First start with a new webview profile: 1.4 s. |
+| Memory, private working set, all processes | 95 to 150 MB; 210 to 230 MB with a 5 MB note |
+| 1 MB note | opens in 40 ms; a keystroke costs 4 ms (median) |
+| 5 MB note | opens in 90 ms; a keystroke costs 16 ms (median), 25 ms (95th percentile) |
+| Executable | 3.4 MB |
+| Webview shortcuts | Switched off through `ICoreWebView2Settings3`; the setting read back as off |
+
+**Not covered:** IME input, a screen reader, shortcuts pressed on a real keyboard, a start after a reboot, the installer (not built), the Windows scaling setting itself (200% was forced on the webview) and everything on the engine side. The real app will be larger than this bare editor.
+
+**For the build:** the editor's default theme overrides line padding and font unless the app's selectors are more specific.
 
 ## Operations
 Local builds with the MSVC tools (installed). No hosting, telemetry or running cost. The installer is unsigned, so Windows SmartScreen will warn. Updates are manual. The user's backup is their own copy of the notes folder.

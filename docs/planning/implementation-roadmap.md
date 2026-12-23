@@ -4,7 +4,7 @@ Proposed for Gate 3. Two parts work at the same time: A on the engine, B on the 
 
 | Phase | Engine (A) | Interface (B) | Depends on | Main risk | Tests | You can try |
 |---|---|---|---|---|---|---|
-| 0. Base | Skeleton that builds, contract, sample notes, installer build | Theme tokens, fake engine, one real editor screen | Experiment passed | Editor design does not work in the webview | Build, contract tests | The editor screen with sample notes |
+| 0. Base | Skeleton that builds, contract, sample notes, installer build | Theme tokens, fake engine, one real editor screen | Stack approved | Editor design does not work in the webview | Build, contract tests | The editor screen with sample notes |
 | 1. Safe text | Open folder, read, safe save, recovery, conflicts, watcher, create | File list, tabs, editor, problem bars, settings, session | Phase 0 | Text loss | Crash during save, conflict, encodings | Write notes; kill the app; nothing lost |
 | 2. Links | Parsing, index, resolve, backlinks, rename, delete | Completion, links, margin lists, rename and delete dialogs | Phase 1 | A rename damages other notes | Link rules, interrupted rename, Recycle Bin refused | Link, rename and delete notes |
 | 3. Find | Full-text search, names, graph data | Search, quick switcher, find and replace, local graph | Phase 2 | Slow on large folders | 5,000-note folder timings | Find anything; see the graph |

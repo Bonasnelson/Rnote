@@ -14,7 +14,7 @@
 - Decision: Tauri 2, CodeMirror 6 and a Rust engine crate with no Tauri dependency.
 - Alternatives: egui (weaker editor), native Win32 (editor and accessibility written by hand).
 - Consequences: two languages; more startup time and memory than a native app. Reconsider if the experiment misses its limits. The engine carries over to another interface.
-- Evidence: `docs/architecture/technical-architecture.md`
+- Evidence: `docs/architecture/technical-architecture.md`, including the experiment of 2026-12-23. The owner accepted an interface in TypeScript on 2026-12-23.
 
 ## 3. A save never overwrites a version it has not seen
 - Date: 2026-12-23. Status: Proposed

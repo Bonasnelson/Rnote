@@ -41,9 +41,9 @@ Obsidian and similar tools already serve the daily need, so for personal use alo
 ## Assumptions not yet checked
 | Assumption | If wrong | How to check | Result |
 |---|---|---|---|
-| Hanging marks work in CodeMirror with a correct caret | Design or stack changes | Experiment | open |
-| A webview app meets the startup and memory targets | "Small and fast" cannot be claimed | Experiment | open |
-| TypeScript for the interface is acceptable in a Rust portfolio project | Stack changes to egui | Ask the owner at Gate 3 | open |
+| Hanging marks work in CodeMirror with a correct caret | Design or stack changes | Experiment | works (2026-12-23) |
+| A webview app meets the startup and memory targets | "Small and fast" cannot be claimed | Experiment | met for a bare editor |
+| TypeScript for the interface is acceptable in a Rust portfolio project | Stack changes to egui | Ask the owner | accepted (2026-12-23) |
 | Our link rules match an existing Obsidian folder well enough | Links show as missing | Open a copy of a real folder, phase 2 | open |
 | A reader understands the app from a 60-second demo | The main goal is missed | Show one person, phase 4 | open |
 
