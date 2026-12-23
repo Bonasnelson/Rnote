@@ -69,16 +69,25 @@ A note is identified by its path relative to the folder. Names compare without c
 `[[name]]`, `[[name|alias]]`, `[[name#heading]]` and `[[folder/name]]`. A path matches exactly. A bare name matches without case; if several notes match, the one in the linking note's folder wins, then the shortest path, then alphabetical order. Links inside code are ignored. The editor and the engine are tested against the same sample notes.
 
 ## Contract (sketch; fixed in the shared base)
-| Group | Operations |
-|---|---|
-| Folder | open folder, list notes and subfolders |
-| Note | read, save (with base version), keep unsaved text, list and discard recovered text, save a copy, create |
-| Change | rename preview and rename, delete preview and delete |
-| Links | resolve link targets (also for unsaved text), backlinks with line, outgoing links, graph to depth 1 or 2 |
-| Find | note names for completion and quick switcher, full-text search |
-| Events | note changed, note deleted, list changed, indexing progress |
+Screen-by-screen needs: `docs/engine-needs.md`.
 
-Errors are named values: not found, conflict, already exists, invalid name (with the character), read-only, disk full, Recycle Bin unavailable, outside the folder, other (with the system message).
+| Group | Operations and results |
+|---|---|
+| Folder | open folder; list notes and subfolders; rescan (called when the window regains focus) |
+| Read | text with `\n` line ends, version, read-only flag with reason |
+| Write | save with base version, returns the new version; a conflict carries the version on disk. Create with optional text (fails if the file exists, so it also covers saving again after an outside delete). Save a copy picks a free name and returns it. |
+| Recovery | keep unsaved text; list (path, text, base version) and discard |
+| Change | rename preview and rename (case-only rename allowed; result gives the new path, updated notes with versions, failures with reasons); delete preview and delete; read and dismiss an interrupted-rename report |
+| Links | resolve targets, also for unsaved text (a missing one gives the path it would create); backlinks with line; outgoing links; graph to depth 1 or 2 with name, step and missing flag |
+| Find | note names; full-text search with a limit, a "more" flag, line and match range |
+| Index | state query: counting, ready, or failed with reason. Link queries and previews answer "not counted yet" differently from zero; search says when results are incomplete. |
+| Events | note changed (with version), note deleted, list changed, indexing progress. Sent after the index is updated; the engine's own saves raise no "note changed". |
+
+The engine restores each file's line ending style on save. Columns are counted in UTF-16 code units, as the editor counts. The interface applies the graph's drawing limits.
+
+Errors are named values: not found, conflict, already exists, invalid name (with the reason: character, reserved name such as `CON`, trailing dot or space, empty, too long), read-only, disk full, Recycle Bin unavailable, outside the folder, other (with the system message).
+
+Not part of the engine contract (Part B's shell): recent folders, tabs, cursor, window, theme, recent notes, folder picker, opening outside links, and holding the window open until the recovery copy is written. The picker and link opening probably need Tauri plugins, to be agreed with the other dependencies.
 
 ## Security
 - Note text is untrusted. The MVP shows source only and never renders note content as HTML.
