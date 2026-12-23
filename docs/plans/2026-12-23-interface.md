@@ -8,10 +8,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: `token_contrast` (text pairs at least 4.5:1, control outlines 3:1)
   Verify: `npm test`; `npm run build` -> pass
   Done: `npm test` -> 8 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built. Screens seen in headless Edge (dark 1440 and 1000, light 720): panel opens, Esc closes it, focus returns, no console errors.
-- [ ] 2. Fake engine behind the contract types, with switches to force each error and event.
+- [x] 2. Fake engine behind the contract types, with switches to force each error and event.
   Files: `ui/src/engine/`
   Test: shared scenarios for phase 1 (`scenarios_phase1`)
   Verify: `npm test` -> pass
+  Done: `npm test` -> 23 passed (8 shared scenarios among them); `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built.
 - [ ] 3. One real editor screen: source highlighting, hanging marks, wide marks, line wrap, undo per note, zoom. The owner checks it; `DESIGN.md` is corrected only with their agreement. Ends phase 0.
   Files: `ui/src/editor/`
   Test: `highlighting_keeps_text` (document unchanged), `wide_mark_is_not_hung`
