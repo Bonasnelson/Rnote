@@ -5,10 +5,10 @@ No product code until the user says "go".
 ## Progress
 - [x] Step 1: UI notes read (hub and 10 sub-notes); checklist below.
 - [x] Step 2: user accepted (2026-12-23): references iA Writer (writing column), Obsidian (links, graph), Windows 11 Notepad (quiet window); calm, precise, quick; no brand assets, light and dark following Windows, mostly neutral, one accent chosen with the direction; daily keyboard user, roomy writing area, compact side panels. Result: `PRODUCT.md`.
-- [ ] Similar products: what they do well and what users complain about -> `docs/discovery/research.md`.
-- [ ] User stories and acceptance criteria for each MVP feature -> `docs/requirements/PRD.md`.
-- [ ] Step 3: 3 to 5 shipped products, one recorded flow -> `docs/design-research.md` (under 60 lines). Say which pages could not be opened; ask for screenshots.
-- [ ] Step 4: two directions, each with a sample editor screen (throwaway, outside the repository). **Stop: user chooses.**
+- [x] Similar products: what they do well and what users complain about -> `docs/discovery/research.md`.
+- [x] User stories and acceptance criteria for each MVP feature -> `docs/requirements/PRD.md` (proposed items and one open question for the user).
+- [x] Step 3: 3 to 5 shipped products, one recorded flow -> `docs/design-research.md` (under 60 lines). Say which pages could not be opened; ask for screenshots. No recorded flow was reachable.
+- [ ] Step 4: two directions, each with a sample editor screen (throwaway, outside the repository). **Stop: user chooses.** Shown 2026-12-23: A "Margin" (serif page, markup hanging left, graph and backlinks in the right margin; recommended) and B "Workbench" (monospace, side panel); light and dark at 1440x900. Waiting for the choice.
 - [ ] Step 5: `DESIGN.md`, under 100 lines. **Stop: user approves.**
 - [ ] Step 6: journeys, screens, states, keyboard, wording -> `docs/ux-flows.md`.
 - [ ] Step 7: graph as data (size, colour-blind-safe palette, labels, crowded and empty) -> section in `docs/ux-flows.md`.
