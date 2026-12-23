@@ -9,7 +9,7 @@
 - Evidence: `docs/discovery/project-vision.md`
 
 ## 2. Tauri 2 with CodeMirror 6, Rust engine
-- Date: 2026-12-23. Status: Proposed
+- Date: 2026-12-23. Status: Accepted by the user
 - Context: the editor and the approved design decide the product; the engine must be in Rust.
 - Decision: Tauri 2, CodeMirror 6 and a Rust engine crate with no Tauri dependency.
 - Alternatives: egui (weaker editor), native Win32 (editor and accessibility written by hand).
@@ -17,7 +17,7 @@
 - Evidence: `docs/architecture/technical-architecture.md`, including the experiment of 2026-12-23. The owner accepted an interface in TypeScript on 2026-12-23.
 
 ## 3. A save never overwrites a version it has not seen
-- Date: 2026-12-23. Status: Proposed
+- Date: 2026-12-23. Status: Accepted by the user
 - Context: other programs edit the same files.
 - Decision: every save names its base version and is refused on a mismatch; writes replace the file in one step, keeping a backup until the replaced version is confirmed.
 - Alternatives: last write wins, rejected because it loses text.
@@ -25,7 +25,7 @@
 - Evidence: `docs/architecture/technical-architecture.md`, `docs/ux-flows.md`
 
 ## 4. Delete only to the Recycle Bin, with `trash` 5.4.2
-- Date: 2026-12-23. Status: Proposed
+- Date: 2026-12-23. Status: Accepted by the user
 - Context: Windows can delete permanently where no Recycle Bin exists.
 - Decision: use the pinned final release of `trash`, which fails instead of deleting permanently, behind one function.
 - Alternatives: own Windows Shell code (more unsafe code to keep correct); move to an app trash folder (not what was asked).

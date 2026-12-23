@@ -1,5 +1,5 @@
 # RNotes: project vision
-Status: Gates 1 and 2 approved (2026-12-23). Next: Gate 3, stack and architecture.
+Status: scope, stack, specification and design approved (2026-12-23). Next: task plans in `docs/plans/`.
 
 Name: RNotes (chosen 2026-12-23). Note: an unrelated Rust handwriting app is called Rnote (github.com/flxzt/rnote).
 

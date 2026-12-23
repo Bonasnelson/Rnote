@@ -1,6 +1,6 @@
 # RNotes: implementation roadmap
 
-Proposed for Gate 3. Two parts work at the same time: A on the engine, B on the interface against a fake engine. Each phase gets its own task plan and ends by joining both on the real app.
+Approved 2026-12-23. Two parts work at the same time: A on the engine, B on the interface against a fake engine. Each phase gets its own task plan and ends by joining both on the real app.
 
 | Phase | Engine (A) | Interface (B) | Depends on | Main risk | Tests | You can try |
 |---|---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 # RNotes: technical architecture
 
-Status: proposed for Gate 3, 2026-12-23. Only the editor experiment below has been measured. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
+Status: approved by the owner, 2026-12-23. Only the editor experiment below has been measured. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
 
 ## Stack
 **Proposed: Tauri 2 with CodeMirror 6.** A Rust engine does all file, index and search work. The interface is TypeScript and CSS in the WebView2 runtime that Windows 11 includes.
