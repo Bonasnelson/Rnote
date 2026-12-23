@@ -12,7 +12,7 @@ No product code until the user says "go".
 - [x] Step 5: `DESIGN.md`, under 100 lines. **Stop: user approves.** Approved 2026-12-23, including the monospace family for code.
 - [x] Step 6: journeys, screens, states, keyboard, wording -> `docs/ux-flows.md`. Approved 2026-12-23.
 - [x] Step 7: graph as data (size, colour-blind-safe palette, labels, crowded and empty) -> section in `docs/ux-flows.md`.
-- [ ] Step 8: mockups of the main screens in both themes, checked against the questions below; screenshots to the user.
+- [x] Step 8: mockups of the main screens in both themes, checked against the questions below; screenshots to the user. Done 2026-12-23: 16 screenshots; top 3 issues (clipped hanging marks, graph label collision, unreadable tabs) fixed. Waiting for the user's view of the proposed changes in `docs/ux-flows.md`.
 - [ ] Step 9: what each screen needs from the engine (input to the contract).
 
 ## Rules checklist
