@@ -59,3 +59,6 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Panel shortcuts (task 6) call `flip()` in `Layout.svelte`. The "Menu" button arrives with task 5.
 - The smallest window size (720 x 480) is not set yet; it belongs to the shell in task 4.
 - Vitest reads CSS imports as empty, so the contrast test reads `tokens.css` from disk.
+- Task 3 waits for the owner's look at the screen. `npm test` -> 34 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built; checked in headless Edge at 100% and 200% in both themes.
+- Nested list items indent 1.5em per level, wrapped lines included. `DESIGN.md` does not say; confirm at the screen check.
+- `ui/src/demo.ts` is the sample note on screen until task 5. Zoom is remembered from task 4 on.

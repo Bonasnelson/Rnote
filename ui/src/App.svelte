@@ -1,11 +1,23 @@
 <script lang="ts">
+  import type { Note } from "../../contract/types/Note";
+  import { demo } from "./demo";
+  import Editor from "./editor/Editor.svelte";
+  import { createFake } from "./engine/fake";
   import Layout from "./layout/Layout.svelte";
+
+  const engine = createFake({ "Field notes.md": demo });
+  let open = $state.raw<Note>();
+  engine.call("read_note", { path: "Field notes.md" }).then((note) => (open = note));
 </script>
 
 <Layout>
   {#snippet list()}{/snippet}
   {#snippet note()}
-    <p class="empty open">No note open. Ctrl+P opens one, Ctrl+N writes a new one.</p>
+    {#if open}
+      <Editor path={open.path} text={open.text} />
+    {:else}
+      <p class="empty open">No note open. Ctrl+P opens one, Ctrl+N writes a new one.</p>
+    {/if}
   {/snippet}
   {#snippet margin()}
     <section>

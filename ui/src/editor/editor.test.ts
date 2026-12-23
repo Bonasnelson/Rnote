@@ -1,0 +1,113 @@
+import { redo, undo } from "@codemirror/commands";
+import { describe, expect, it } from "vitest";
+import { marks } from "./decorate";
+import { createState, noteShelf } from "./state";
+import { zoomed } from "./zoom";
+
+const sample = `---
+title: A
+tags: [x]
+---
+# Title
+## Sub
+
+- [ ] task with **bold**, *slant*, \`code\` and [[Other note]]
+  - nested [site](https://example.com)
+1. first
+> quoted
+> - in quote
+
+\`\`\`
+# not a heading [[not a link]]
+\`\`\`
+
+| a | b |
+|---|---|
+`;
+
+/** Every decorated piece as "class:text"; line classes as "class:whole line". */
+function found(text: string) {
+  const state = createState(text);
+  const out: string[] = [];
+  marks(state).between(0, state.doc.length, (from, to, deco) => {
+    const range = from === to ? state.doc.lineAt(from).text : state.sliceDoc(from, to);
+    out.push(`${deco.spec.class ?? deco.spec.attributes.class}:${range}`);
+  });
+  return out;
+}
+
+it("highlighting_keeps_text", () => {
+  const text = `${sample}\ttab, trailing  \n`;
+  const state = createState(text);
+  marks(state);
+  expect(state.sliceDoc()).toBe(text);
+});
+
+it("marks each kind of source", () => {
+  const got = found(sample);
+  for (const piece of [
+    "cm-front:---",
+    "cm-front:title: A",
+    "cm-h1:# Title",
+    "cm-h2:## Sub",
+    "cm-hang:# ",
+    "cm-hang:## ",
+    "cm-hang:- ",
+    "cm-hang:1. ",
+    "cm-hang:> ",
+    "cm-hang:> - ",
+    "cm-mark:[ ]",
+    "cm-mark:**",
+    "cm-strong:**bold**",
+    "cm-em:*slant*",
+    "cm-code:`code`",
+    "cm-wikilink:Other note",
+    "cm-mark:[[",
+    "cm-link:site",
+    "cm-codeblock:# not a heading [[not a link]]",
+    "cm-table:| a | b |",
+  ])
+    expect(got).toContain(piece);
+});
+
+it("leaves front matter and code alone", () => {
+  const got = found(sample);
+  expect(got).not.toContain("cm-h2:tags: [x]");
+  expect(got).not.toContain("cm-wikilink:not a link");
+  expect(got.filter((p) => p.startsWith("cm-h1:"))).toEqual(["cm-h1:# Title"]);
+});
+
+describe("wide_mark_is_not_hung", () => {
+  const hung = (line: string) => found(line).some((p) => p.startsWith("cm-hang:"));
+
+  it.each(["- item", "###### six", "99. item", "> > quote"])("hangs %s", (line) => {
+    expect(hung(line)).toBe(true);
+  });
+
+  it.each(["123456789. item", "> > > > > > deep"])("keeps %s in the line", (line) => {
+    expect(hung(line)).toBe(false);
+    expect(found(line).some((p) => p.startsWith("cm-mark:"))).toBe(true);
+  });
+});
+
+it("keeps undo history per note", () => {
+  const shelf = noteShelf();
+  let a = shelf.show("a.md", "one");
+  a = a.update({ changes: { from: 3, insert: " more" }, userEvent: "input.type" }).state;
+  let b = shelf.show("b.md", "two", a);
+  expect(undo({ state: b, dispatch: () => {} })).toBe(false);
+  a = shelf.show("a.md", "ignored: already open", b);
+  expect(a.sliceDoc()).toBe("one more");
+  undo({ state: a, dispatch: (tr) => (a = tr.state) });
+  expect(a.sliceDoc()).toBe("one");
+  redo({ state: a, dispatch: (tr) => (a = tr.state) });
+  expect(a.sliceDoc()).toBe("one more");
+});
+
+it("zooms in steps, stops at the ends and resets", () => {
+  expect(zoomed(1, "in")).toBe(1.1);
+  expect(zoomed(1, "out")).toBe(0.9);
+  expect(zoomed(2, "in")).toBe(2);
+  expect(zoomed(0.7, "out")).toBe(0.7);
+  expect(zoomed(1.5, "reset")).toBe(1);
+});
