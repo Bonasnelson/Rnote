@@ -1,0 +1,49 @@
+// The open folder and its list, kept up to date from the engine's events.
+import type { Entry } from "../../../contract/types/Entry";
+import type { Engine } from "../engine/engine";
+import { reason } from "./problems";
+
+export type Library = {
+  path: string;
+  status: "reading" | "ready" | "unreadable" | "lost";
+  reason: string;
+  entries: Entry[];
+};
+
+export function createLibrary(engine: Engine, changed: (state: Library) => void) {
+  let state: Library = { path: "", status: "reading", reason: "", entries: [] };
+  const set = (next: Partial<Library>) => changed((state = { ...state, ...next }));
+  // A folder that was read once is "lost" and keeps its list: no note counts as deleted.
+  let read = false;
+  const failed = (error: unknown) => set({ status: read ? "lost" : "unreadable", reason: reason(error) });
+
+  async function list() {
+    const path = state.path;
+    const entries = await engine.call("list_entries", {});
+    if (path !== state.path) return;
+    read = true;
+    set({ entries, status: "ready", reason: "" });
+  }
+
+  const stops = [
+    engine.on("list_changed", () => void list().catch(failed)),
+    engine.on("folder_unavailable", ({ message }) => set({ status: "lost", reason: message })),
+  ];
+
+  return {
+    async open(path: string) {
+      if (path !== state.path) {
+        read = false;
+        set({ path, entries: [], status: "reading", reason: "" });
+      }
+      try {
+        await engine.call("open_folder", { path });
+        await list();
+      } catch (error) {
+        if (path === state.path) failed(error);
+      }
+    },
+    refresh: () => list().catch(failed),
+    close: () => stops.forEach((stop) => stop()),
+  };
+}

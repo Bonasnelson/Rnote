@@ -29,12 +29,15 @@
     view?.requestMeasure();
   });
 
+  export const focus = () => view?.focus();
+  export const zoomBy = (how: "in" | "out" | "reset") => void (zoom = zoomed(zoom, how));
+
   function onkeydown(event: KeyboardEvent) {
     if (!event.ctrlKey || event.altKey) return;
     const how = { "+": "in", "=": "in", "-": "out", "0": "reset" }[event.key] as "in" | "out" | "reset" | undefined;
     if (!how) return;
     event.preventDefault();
-    zoom = zoomed(zoom, how);
+    zoomBy(how);
   }
 </script>
 

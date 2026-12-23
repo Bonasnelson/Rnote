@@ -1,5 +1,9 @@
+// The app in a browser: a fake engine and shell with a few sample notes.
+import { createFake } from "./engine/fake";
+import { fakeShell } from "./start/shell";
+
 // Sample note shown until the start screen and file list exist.
-export const demo = `---
+const sample = `---
 tags: [sample]
 ---
 # Field notes
@@ -30,3 +34,14 @@ let answer = 42;
 
 123456789. A mark too wide to hang stays in the line.
 `;
+
+const fake = createFake({
+  "Field notes.md": sample,
+  "Journal/2026-12-23.md": "# 2026-12-23\n\nStarted the file list.\n",
+  "Projects/Ideas.md": "- [ ] A quieter status line\n",
+  "Projects/RNotes.md": "# RNotes\n\nSee [[Field notes]].\n",
+});
+export const engine = fake;
+export const shell = fakeShell(fake.folder);
+// Browser checks reach the fake's switches from the console.
+Object.assign(window, { fake });

@@ -23,10 +23,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: `damaged_settings_give_defaults`, `session_round_trips`, `missing_folder_stays_listed`
   Verify: `cargo test -q session` -> pass
   Done: `cargo test -q -p rnotes session` -> 4 passed; clippy and fmt clean; the real app, moved and closed, came back at the same position and size.
-- [ ] 5. Start screen, file list, new note box (target folder, name errors), menu, empty, loading and error states, including a folder that cannot be read or becomes unreachable.
+- [x] 5. Start screen, file list, new note box (target folder, name errors), menu, empty, loading and error states, including a folder that cannot be read or becomes unreachable.
   Files: `ui/src/start/`, `ui/src/files/`, `ui/src/menu/`
   Test: `bad_name_says_why`, `list_sorts_folders_first`, `large_list_renders_visible_rows_only`, `unreachable_folder_keeps_the_list`
   Verify: `npm test` -> pass
+  Done: npm test -> 42 passed; npm run check -> 0 errors, 0 warnings; npm run build ok; headless Edge: start, choose, tree keys, new note, name error, menu, lost, unreadable, empty, 5,000 notes (36 rows drawn), 720px at 200% dark, no console errors
 - [ ] 6. Tabs under the title bar: switch, close, reorder, tab menu, same names, unsaved mark, keyboard map and F6 order.
   Files: `ui/src/tabs/`, `ui/src/keys.ts`
   Test: `open_twice_switches`, `same_names_show_folder`, `f6_order_includes_bar`
@@ -64,3 +65,6 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Vitest reads CSS imports as empty, so the contrast test reads `tokens.css` from disk.
 - Nested list items indent 1.5em per level, wrapped lines included. Accepted with the screen; `DESIGN.md` does not say.
 - `ui/src/demo.ts` is the sample note on screen until task 5. Zoom is remembered from task 4 on.
+- Task 5: the menu lists only commands that work today; each later task adds its own to the list in `ui/src/Main.svelte`. Shortcut names come from `chord` in `ui/src/keys.ts`.
+- Task 5: zoom is still not saved through `session_save_look`; wire it with the settings in task 9.
+- Task 5: in a browser, `window.fake` reaches the fake engine's switches for checks. In the desktop app the engine still answers "Not available yet" until it is connected.

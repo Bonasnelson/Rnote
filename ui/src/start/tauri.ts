@@ -1,0 +1,21 @@
+// The real engine and shell, behind the same two interfaces as the fakes.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
+import type { Engine } from "../engine/engine";
+import type { Recent, Shell } from "./shell";
+
+export const engine: Engine = {
+  call: (command, args) => invoke(command, args),
+  on(event, handler) {
+    const stop = listen(event, (message) => handler(message.payload as never));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+};
+
+export const shell: Shell = {
+  load: () => invoke<{ folders: Recent[] }>("session_load").then((session) => session.folders),
+  openFolder: (path) => invoke("session_open_folder", { path }),
+  forgetFolder: (path) => invoke("session_forget_folder", { path }),
+  pickFolder: () => open({ directory: true }),
+};

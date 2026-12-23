@@ -23,8 +23,20 @@
     panels = toggle(panels, panel, width);
     await tick();
     const el = panel === "list" ? listEl : marginEl;
-    if (el) el.focus();
+    if (el) (el.querySelector<HTMLElement>('[role="tree"]') ?? el).focus();
     else noteEl?.focus();
+  }
+
+  /** Open and focus a panel; if focus is already in it, close it. */
+  export async function show(panel: Panel) {
+    const el = panel === "list" ? listEl : marginEl;
+    if (!el || el.contains(document.activeElement)) await flip(panel);
+    else (el.querySelector<HTMLElement>('[role="tree"]') ?? el).focus();
+  }
+
+  /** Puts away a panel that is over the page. */
+  export function dismiss() {
+    if (panels.over) panels = { ...panels, over: null };
   }
 
   function onresize() {
@@ -34,6 +46,8 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== "Escape" || !panels.over || event.defaultPrevented) return;
+    // A dialog is above the panel, so Esc is for the dialog.
+    if ((event.target as Element).closest?.("dialog")) return;
     panels = { ...panels, over: null };
     noteEl?.focus();
   }
