@@ -6,11 +6,13 @@
   import { zoomed } from "./zoom";
 
   // No path while there is nothing to show: the view keeps the last note until there is.
-  let { path, text = "", caret = 0, readOnly = false, onedit }: {
+  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit }: {
     path?: string;
     text?: string;
     caret?: number;
     readOnly?: boolean;
+    zoom?: number;
+    onzoom: (zoom: number) => void;
     onedit: (path: string, text: { toString(): string }) => void;
   } = $props();
 
@@ -21,8 +23,6 @@
   );
   let host: HTMLElement;
   let view = $state.raw<EditorView>();
-  // Kept for the session only; the settings file remembers it from the shell task on.
-  let zoom = $state(1);
 
   onMount(() => {
     const created = new EditorView({ parent: host });
@@ -70,7 +70,7 @@
     });
   }
   export const rename = (from: string, to: string) => shelf.rename(from, to);
-  export const zoomBy = (how: "in" | "out" | "reset") => void (zoom = zoomed(zoom, how));
+  export const zoomBy = (how: "in" | "out" | "reset") => onzoom(zoomed(zoom, how));
 
   function onkeydown(event: KeyboardEvent) {
     if (!event.ctrlKey || event.altKey) return;

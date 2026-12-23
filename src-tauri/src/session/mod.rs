@@ -51,8 +51,26 @@ fn session_save_tabs(
 }
 
 #[tauri::command(async)]
-fn session_save_look(store: State<'_, Store>, theme: Theme, zoom: f64) -> Result<(), String> {
+fn session_save_look(
+    window: WebviewWindow,
+    store: State<'_, Store>,
+    theme: Theme,
+    zoom: f64,
+) -> Result<(), String> {
+    // The title bar follows a fixed theme too.
+    window
+        .set_theme(native(theme))
+        .map_err(|error| error.to_string())?;
     store.change(|data| data.set_look(theme, zoom))
+}
+
+/// None lets the window follow Windows.
+fn native(theme: Theme) -> Option<tauri::Theme> {
+    match theme {
+        Theme::Windows => None,
+        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Dark => Some(tauri::Theme::Dark),
+    }
 }
 
 pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
@@ -72,6 +90,7 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
     let file = app.path().config_dir()?.join("RNotes").join("session.json");
     let store = Store::open(file);
     if let Some(window) = app.get_webview_window("main") {
+        window.set_theme(native(store.data().theme))?;
         restore(&window, store.data().window)?;
     }
     app.manage(store);

@@ -3,9 +3,17 @@ export type Tab = { path: string; cursor: number };
 export type Saved = { tabs: Tab[]; active: string | null };
 export type Recent = { path: string; available: boolean } & Partial<Saved>;
 
-export type Shell = {
+export type Theme = "windows" | "light" | "dark";
+/** How the app looks: its theme and the zoom of note text. */
+export type Look = { theme: Theme; zoom: number };
+export type Session = Look & {
   /** Recent folders, newest first. */
-  load(): Promise<Recent[]>;
+  folders: Recent[];
+};
+
+export type Shell = {
+  load(): Promise<Session>;
+  saveLook(look: Look): Promise<void>;
   openFolder(path: string): Promise<void>;
   forgetFolder(path: string): Promise<void>;
   saveTabs(path: string, tabs: Tab[], active: string | null): Promise<void>;
@@ -23,6 +31,7 @@ export const startFolder = (folders: readonly Recent[]) => (folders[0]?.availabl
 
 export function fakeShell(picked: string) {
   let folders: Recent[] = [];
+  let look: Look = { theme: "windows", zoom: 1 };
   let closing: (() => Promise<boolean>) | undefined;
   const without = (path: string) => folders.filter((folder) => !sameFolder(folder.path, path));
   return {
@@ -32,7 +41,8 @@ export function fakeShell(picked: string) {
     },
     /** The person closes the window: true if it would close. */
     close: async () => (closing ? closing() : true),
-    load: async () => [...folders],
+    load: async () => ({ ...look, folders: [...folders] }),
+    saveLook: async (next) => void (look = next),
     openFolder: async (path) => {
       const known = folders.find((folder) => sameFolder(folder.path, path));
       folders = [{ ...known, path, available: true }, ...without(path)];

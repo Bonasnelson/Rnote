@@ -43,10 +43,11 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
   Test: one test per row of "Problems with a note"; `failed_save_on_hidden_tab_is_marked`; `close_never_drops_unsaved_text`; `reload_clears_undo`
   Verify: `npm test` -> pass
   - Done: npm test -> 77 passed; npm run check -> 0 errors, 0 warnings; npm run build -> built; cargo test -q -> ok; cargo clippy and cargo fmt --check -> exit 0; headless Edge with the fake engine -> bars, both dialogs, window close and recovery behaved, console empty. Not tried: the desktop app's window close, a screen reader.
-- [ ] 9. Settings dialog and theme choice.
+- [x] 9. Settings dialog and theme choice.
   Files: `ui/src/settings/`
   Test: `theme_follows_windows_unless_fixed`
   Verify: `npm test` -> pass
+  Done: `npm test` -> 80 passed; `npm run check` -> 0 errors, 0 warnings; `npm run build` -> built; `cargo test -q` -> 7 passed; clippy and fmt clean. Headless Edge with the fake engine: Ctrl+, opens, arrows change the theme at once, Esc returns focus, zoom is remembered, one console error (missing favicon.ico). Not tried in the desktop app (title bar theme, settings file).
 - [ ] 10. Check the screens with the fake engine in a browser: 1440, 1024 and 720 wide, both themes, 200%, keyboard only. Fix the three worst problems and polish once.
   Files: `ui/`
   Test: none: visual check
@@ -81,3 +82,4 @@ Owns: `ui/`, `src-tauri/src/session/`. Starts after tasks 1 and 2 of the engine 
 - Task 7: a conflict with `theirCopy` counts as saved. Task 8 should tell the user about that copy; `docs/ux-flows.md` has no row for it.
 - Task 7: recovery text from an earlier run is not read yet, and read-only notes can still be typed in; both belong to task 8's bars.
 - Task 8: added a bar for a conflict whose other version was kept as "(their copy)"; `docs/ux-flows.md` still has no row for it. Recovery copies are read when the folder opens. The window is held by `session_hold_close` once the interface listens, and closed by `session_close`.
+- Task 9: a fixed theme also sets the native title bar (`set_theme` in `session/mod.rs`, so no new capability). Zoom is saved with the theme through `session_save_look`.

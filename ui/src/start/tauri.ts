@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Engine } from "../engine/engine";
-import type { Recent, Shell } from "./shell";
+import type { Session, Shell } from "./shell";
 
 export const engine: Engine = {
   call: (command, args) => invoke(command, args),
@@ -14,7 +14,8 @@ export const engine: Engine = {
 };
 
 export const shell: Shell = {
-  load: () => invoke<{ folders: Recent[] }>("session_load").then((session) => session.folders),
+  load: () => invoke<Session>("session_load"),
+  saveLook: (look) => invoke("session_save_look", look),
   openFolder: (path) => invoke("session_open_folder", { path }),
   forgetFolder: (path) => invoke("session_forget_folder", { path }),
   saveTabs: (path, tabs, active) => invoke("session_save_tabs", { path, tabs, active }),

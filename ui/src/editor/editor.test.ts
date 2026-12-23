@@ -157,3 +157,7 @@ it("a_read_only_note_takes_no_typing", () => {
   const shelf = noteShelf();
   expect(shelf.show("a.md", "one\n", undefined, 0, true)!.state.readOnly).toBe(true);
 });
+
+it("zoom_from_an_odd_remembered_value_steps_to_a_neighbour", () => {
+  expect([zoomed(1.3, "in"), zoomed(1.3, "out")]).toEqual([1.5, 1.25]);
+});

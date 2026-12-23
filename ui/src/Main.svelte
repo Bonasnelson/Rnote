@@ -18,13 +18,14 @@
   import Bar from "./problems/Bar.svelte";
   import { bar, type Answer } from "./problems/bars";
   import { createSaver } from "./save/saver";
-  import type { Saved, Tab } from "./start/shell";
+  import Settings from "./settings/Settings.svelte";
+  import type { Look, Saved, Tab } from "./start/shell";
   import { close, cycle, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
   import Status from "./status/Status.svelte";
   import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
 
-  let { engine, path, onready, restore, onkeep, onchoose }: {
+  let { engine, path, onready, restore, onkeep, onchoose, look, onlook }: {
     engine: Engine;
     path: string;
     onready: (path: string) => void;
@@ -32,6 +33,8 @@
     onkeep: (tabs: Tab[], active: string | null) => Promise<void>;
     /** Picks another folder and switches to it if `ready` says the text here is safe. */
     onchoose: (ready: () => Promise<boolean>) => void;
+    look: Look;
+    onlook: (look: Look) => void;
   } = $props();
 
   let library = $state.raw<Library>({ path: "", status: "reading", reason: "", entries: [] });
@@ -79,6 +82,7 @@
   let selected = $state("");
   let expanded = $state.raw(new Set<string>());
   let menu = $state(false);
+  let settings = $state(false);
   /** The folder a new note is offered in, while the box is open. */
   let asking = $state<string>();
 
@@ -374,6 +378,7 @@
     { label: "Zoom in", keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
     { label: "Zoom out", keys: "Ctrl+minus", run: () => editor?.zoomBy("out") },
     { label: "Normal size", keys: "Ctrl+0", run: () => editor?.zoomBy("reset") },
+    { label: "Settings", keys: "Ctrl+,", run: () => (settings = true) },
   ];
 
   function onkeydown(event: KeyboardEvent) {
@@ -431,6 +436,8 @@
         text={active?.note?.text}
         caret={active?.caret}
         readOnly={!!active?.note?.readOnly || (!!tabs.active && isTheirs(tabs.active))}
+        zoom={look.zoom}
+        onzoom={(zoom) => onlook({ ...look, zoom })}
         onedit={saver.edited}
       />
     </div>
@@ -473,6 +480,15 @@
 {/if}
 {#if menu}
   <Menu {commands} onclose={() => (menu = false)} />
+{/if}
+{#if settings}
+  <Settings
+    theme={look.theme}
+    folder={path}
+    ontheme={(theme) => onlook({ ...look, theme })}
+    onchoose={choose}
+    onclose={() => (settings = false)}
+  />
 {/if}
 {#if asking !== undefined}
   <NewNote
