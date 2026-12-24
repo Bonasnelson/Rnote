@@ -9,7 +9,7 @@ use crate::{
     image::{self, Pictures},
     index::Index,
     links::{Names, name_key},
-    note, query, recovery,
+    media, note, query, recovery,
     recovery::Recovery,
     recycle::recycle,
     relate, rename, render, single, store, types, views,
@@ -443,6 +443,7 @@ impl Engine {
             text,
             |target| Some(names.resolve(path, target)),
             |address| pictures.data(address),
+            |address| media::address(&open.folder, path, address),
         ))
     }
 
@@ -451,7 +452,7 @@ impl Engine {
         let open = self.open()?;
         let mut pictures = Pictures::new(&open.folder, path);
         // A file on its own has nowhere for a wiki link to lead.
-        let body = render::render(text, |_| None, |address| pictures.data(address));
+        let body = render::render(text, |_| None, |address| pictures.data(address), |_| None);
         let name = Path::new(path).file_stem().unwrap_or_default();
         Ok(render::document(&name.to_string_lossy(), &body))
     }
@@ -488,6 +489,17 @@ impl Engine {
     /// The open folder, to tell whether it is still the same one later.
     pub fn folder_root(&mut self) -> Answer<PathBuf> {
         Ok(self.open()?.folder.root().to_owned())
+    }
+
+    /// Keeps a recording, given as base64, among the attachments.
+    pub fn save_recording(&mut self, data: &str) -> Answer<String> {
+        media::save_recording(&self.open()?.folder, data)
+    }
+
+    /// The file and content type behind a preview's address, if it is a PDF,
+    /// video or audio file of the open folder.
+    pub fn media_file(&mut self, url_path: &str) -> Answer<(PathBuf, &'static str)> {
+        media::file(&self.open()?.folder, url_path).ok_or(EngineError::NotFound)
     }
 
     /// Takes the file the user chose in the dialog.

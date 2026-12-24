@@ -13,6 +13,7 @@ mod history;
 mod image;
 mod index;
 mod links;
+pub mod media;
 pub mod names;
 pub mod note;
 mod properties;

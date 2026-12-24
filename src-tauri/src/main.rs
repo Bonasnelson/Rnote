@@ -28,6 +28,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .register_asynchronous_uri_scheme_protocol("rnotes-file", commands::serve_media)
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 disable_browser_shortcuts(&window)?;

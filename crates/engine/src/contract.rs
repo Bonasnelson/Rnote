@@ -679,6 +679,14 @@ pub enum Call {
         url: String,
         whole_page: bool,
     },
+    /// Copies files into "attachments"; with none given, asks for them.
+    Attach {
+        paths: Vec<String>,
+    },
+    /// Keeps a sound recording, given as base64, in "attachments".
+    SaveRecording {
+        data: String,
+    },
     SaveImage {
         data: String,
     },
@@ -790,6 +798,8 @@ pub struct Results {
     pub export_html: Option<String>,
     /// The picture's path in the folder.
     pub save_image: String,
+    pub attach: Vec<String>,
+    pub save_recording: String,
     pub clip_page: NoteVersion,
     /// None if the user cancelled.
     pub open_file: Option<Chosen>,

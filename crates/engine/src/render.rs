@@ -5,15 +5,18 @@ use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TagEnd, html
 use crate::{
     contract::{LinkStatus, Resolved},
     links,
+    media::Kind,
 };
 
 /// `text` has `\n` line ends. `resolve` says where a wiki link leads (none to
 /// leave it as text), and
-/// `picture` gives the data address of a picture in the notes folder.
+/// `picture` gives the data address of a picture in the notes folder, and
+/// `media` the address of a PDF, video or audio file there.
 pub(crate) fn render(
     text: &str,
     resolve: impl Fn(&str) -> Option<Resolved>,
     mut picture: impl FnMut(&str) -> Option<String>,
+    media: impl Fn(&str) -> Option<(Kind, String)>,
 ) -> String {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
@@ -47,6 +50,15 @@ pub(crate) fn render(
                     title: "".into(),
                     id: "".into(),
                 })
+            }
+            Event::Start(Tag::Image { ref dest_url, .. })
+                if !is_web(dest_url)
+                    && let Some((kind, address)) = media(unescaped(dest_url)) =>
+            {
+                // The label stays as a caption below.
+                events.push(Event::Html(player(kind, &address).into()));
+                open.push((Some(""), events.len(), None));
+                continue;
             }
             Event::Start(
                 Tag::Link {
@@ -105,6 +117,16 @@ pub(crate) fn render(
     let mut page = String::new();
     html::push_html(&mut page, events.into_iter());
     page
+}
+
+/// What shows or plays a file in the preview.
+fn player(kind: Kind, address: &str) -> String {
+    let address = escaped(address);
+    match kind {
+        Kind::Video => format!("<video controls preload=\"metadata\" src=\"{address}\"></video>"),
+        Kind::Audio => format!("<audio controls preload=\"metadata\" src=\"{address}\"></audio>"),
+        Kind::Pdf => format!("<iframe class=\"pdf\" title=\"PDF\" src=\"{address}\"></iframe>"),
+    }
 }
 
 /// A target as meant. In a table the alias bar is written `\|`, which leaves
@@ -179,7 +201,25 @@ mod tests {
             text,
             |target| Some(names.resolve("work/x.md", target)),
             |address| (address == "x.png").then(|| "data:image/png;base64,AA==".to_owned()),
+            |address| {
+                let kind = crate::media::kind(address)?.0;
+                (!address.starts_with("gone")).then(|| (kind, format!("http://files/{address}&")))
+            },
         )
+    }
+
+    #[test]
+    fn a_pdf_video_or_sound_file_is_played_or_shown() {
+        holds(
+            &page("![](a.mp4) ![[b.mp3]] ![the plan](c.pdf)"),
+            &[
+                "<video controls preload=\"metadata\" src=\"http://files/a.mp4&amp;\"></video>",
+                "<audio controls preload=\"metadata\" src=\"http://files/b.mp3&amp;\"></audio>",
+                "<iframe class=\"pdf\" title=\"PDF\" src=\"http://files/c.pdf&amp;\"></iframe>the plan",
+            ],
+        );
+        let missing = page("![](gone.mp4) ![](https://example.org/a.mp4)");
+        assert!(!missing.contains("<video"), "{missing}");
     }
 
     fn holds(page: &str, parts: &[&str]) {

@@ -3,7 +3,9 @@
 
 mod clipper;
 mod fetch;
+mod media;
 
+pub use media::serve as serve_media;
 use rnotes_engine::{contract::*, engine::Engine};
 use std::{
     path::PathBuf,
@@ -54,6 +56,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         render,
         export_html,
         save_image,
+        attach,
+        save_recording,
         clip_page,
         open_file,
         read_file,
@@ -431,6 +435,20 @@ async fn clip_page(
     whole_page: bool,
 ) -> Result<NoteVersion, EngineError> {
     clipper::clip(app, url, whole_page).await
+}
+
+#[tauri::command]
+async fn attach(
+    app: AppHandle,
+    window: WebviewWindow,
+    paths: Vec<String>,
+) -> Result<Vec<String>, EngineError> {
+    media::attach(app, window, paths)
+}
+
+#[tauri::command]
+async fn save_recording(app: AppHandle, data: String) -> Result<String, EngineError> {
+    lock(&engine(&app)?).save_recording(&data)
 }
 
 #[tauri::command]

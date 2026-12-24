@@ -305,6 +305,12 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       for (let n = 2; find(name) !== undefined; n++) name = `${host} ${n}.md`;
       return add(name, `---\nsource: '${url.trim()}'\n---\n\nClipped page.\n`);
     },
+    // The fake opens no dialog and copies nothing.
+    attach: ({ paths }) => (paths.length ? paths : ["file.pdf"]).map((path) => `attachments/${path.split(/[\\/]/).pop()}`),
+    save_recording: ({ data }) => {
+      if (!data) return reject({ kind: "other", message: "This is not a sound recording." });
+      return `attachments/recording-${Date.now()}.weba`;
+    },
     save_copy: ({ path, text }) => {
       const stem = inside(path).replace(/\.md$/i, "");
       let n = 1;

@@ -47,7 +47,7 @@ export_html: string | null,
 /**
  * The picture's path in the folder.
  */
-save_image: string, clip_page: NoteVersion, 
+save_image: string, attach: Array<string>, save_recording: string, clip_page: NoteVersion, 
 /**
  * None if the user cancelled.
  */

@@ -75,21 +75,31 @@ pub(crate) fn save(folder: &Folder, data: &str) -> Result<String, EngineError> {
     }
     let (_, extension) =
         kind(&bytes).ok_or_else(|| refused("Only PNG, JPEG, GIF and WebP can be pasted."))?;
+    keep(folder, &bytes, "pasted", extension)
+}
+
+/// Writes `bytes` among the attachments under a name made from the time.
+pub(crate) fn keep(
+    folder: &Folder,
+    bytes: &[u8],
+    prefix: &str,
+    extension: &str,
+) -> Result<String, EngineError> {
     let time = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_millis());
     let mut number = 1;
     loop {
         let name = match number {
-            1 => format!("attachments/pasted-{time}.{extension}"),
-            _ => format!("attachments/pasted-{time}-{number}.{extension}"),
+            1 => format!("attachments/{prefix}-{time}.{extension}"),
+            _ => format!("attachments/{prefix}-{time}-{number}.{extension}"),
         };
         // Refuses a link leading outside the folder.
         let file = folder.file_path(&name)?;
         if let Some(parent) = file.parent() {
             fs::create_dir_all(parent).map_err(io_error)?;
         }
-        match write::create(&file, &bytes) {
+        match write::create(&file, bytes) {
             Ok(()) => return Ok(name),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
             Err(error) => return Err(io_error(error)),
@@ -113,7 +123,7 @@ pub(crate) fn kind(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
 }
 
 /// `%20` and the like as the characters they stand for.
-fn decoded(address: &str) -> Option<String> {
+pub(crate) fn decoded(address: &str) -> Option<String> {
     let mut bytes = Vec::with_capacity(address.len());
     let mut rest = address.as_bytes();
     while let [byte, after @ ..] = rest {
@@ -138,7 +148,7 @@ fn decoded(address: &str) -> Option<String> {
 
 /// Where in the folder `address`, written in the note at `from`, may be: from
 /// the note's folder, from the top, then among the attachments.
-fn places(from: &str, address: &str) -> Vec<String> {
+pub(crate) fn places(from: &str, address: &str) -> Vec<String> {
     let folder = from.rsplit_once('/').map_or("", |(folder, _)| folder);
     let (folder, address) = match address.strip_prefix('/') {
         Some(from_top) => ("", from_top),
