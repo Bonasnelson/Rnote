@@ -296,6 +296,12 @@ impl Engine {
         }))
     }
 
+    /// Every note that has a tag, with its tags.
+    pub fn note_tags(&mut self) -> Answer<Counted<Vec<NoteTags>>> {
+        let open = self.open()?;
+        Ok(open.index.counted(Index::tagged))
+    }
+
     /// Whether to scan again soon, with or without a new notification.
     pub fn waiting(&self) -> bool {
         self.open.as_ref().is_some_and(|open| open.watch.waiting())
@@ -347,6 +353,7 @@ mod tests {
             Call::ResolveLinks { from, targets } => value(engine.resolve_links(&from, &targets)),
             Call::Backlinks { path } => value(engine.backlinks(&path)),
             Call::OutgoingLinks { path } => value(engine.outgoing_links(&path)),
+            Call::NoteTags {} => value(engine.note_tags()),
             Call::IndexState {} => value(engine.index_state()),
             Call::RebuildIndex {} => value(engine.rebuild_index()),
             other => panic!("no scenario uses {other:?} yet"),
@@ -454,7 +461,7 @@ mod tests {
             run(scenario);
             ran += 1;
         }
-        assert!(ran >= 11, "only {ran} scenarios ran");
+        assert!(ran >= 12, "only {ran} scenarios ran");
     }
 
     /// A moved folder raises no notification, so this is how it is noticed.

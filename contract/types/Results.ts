@@ -7,6 +7,7 @@ import type { Graph } from "./Graph";
 import type { IndexState } from "./IndexState";
 import type { Note } from "./Note";
 import type { NoteName } from "./NoteName";
+import type { NoteTags } from "./NoteTags";
 import type { NoteVersion } from "./NoteVersion";
 import type { PendingRecovery } from "./PendingRecovery";
 import type { Recovered } from "./Recovered";
@@ -30,4 +31,8 @@ rename_preview: Counted<Array<string>>, rename_note: Renamed,
 /**
  * The notes that link to the one to be deleted.
  */
-delete_preview: Counted<Array<string>>, delete_note: null, take_rename_report: Renamed | null, resolve_links: Counted<Array<Resolved>>, backlinks: Counted<Array<Backlink>>, outgoing_links: Counted<Array<Resolved>>, graph: Counted<Graph>, note_names: Array<NoteName>, search: SearchResults, index_state: IndexState, rebuild_index: null, };
+delete_preview: Counted<Array<string>>, delete_note: null, take_rename_report: Renamed | null, resolve_links: Counted<Array<Resolved>>, backlinks: Counted<Array<Backlink>>, outgoing_links: Counted<Array<Resolved>>, graph: Counted<Graph>, note_names: Array<NoteName>, 
+/**
+ * Every note that has a tag, by path.
+ */
+note_tags: Counted<Array<NoteTags>>, search: SearchResults, index_state: IndexState, rebuild_index: null, };

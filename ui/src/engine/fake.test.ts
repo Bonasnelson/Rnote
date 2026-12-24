@@ -14,7 +14,7 @@ const eventNames: (keyof Events)[] = [
 ];
 
 describe("scenarios", () => {
-  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(11));
+  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(12));
 
   it.each(scenarios)("$name", async (scenario) => {
     const fake = createFake(scenario.folder.files as Record<string, string>);

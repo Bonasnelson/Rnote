@@ -9,6 +9,7 @@ mod links;
 pub mod names;
 pub mod note;
 pub mod recovery;
+mod tags;
 pub mod watch;
 pub mod write;
 

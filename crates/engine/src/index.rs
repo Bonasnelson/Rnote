@@ -1,5 +1,5 @@
-//! What links to what. Kept in the app's own folder and made from the notes, so
-//! it can be thrown away at any time.
+//! What links to what, and which note has which tag. Kept in the app's own
+//! folder and made from the notes, so it can be thrown away at any time.
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -12,13 +12,13 @@ use std::{
 use rusqlite::Connection;
 
 use crate::{
-    contract::{Counted, IndexState, MatchLine},
+    contract::{Counted, IndexState, MatchLine, NoteTags},
     folder::{Folder, is_online_only},
-    links, note,
+    links, note, tags,
 };
 
 /// Raise it when the tables or what is read from a note change.
-const VERSION: i32 = 1;
+const VERSION: i32 = 2;
 /// How long one turn holds the engine, so that a save waits no longer.
 const TURN: Duration = Duration::from_millis(15);
 
@@ -54,6 +54,8 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
                                 line INTEGER, text TEXT, start INTEGER, stop INTEGER);
              CREATE INDEX link_path ON link (path);
              CREATE INDEX link_name ON link (name);
+             CREATE TABLE tag (path TEXT, name TEXT);
+             CREATE INDEX tag_path ON tag (path);
              PRAGMA user_version = {VERSION};
              COMMIT;"
         ))?;
@@ -234,6 +236,8 @@ impl Index {
         self.skipped.remove(path);
         db.prepare_cached("DELETE FROM link WHERE path = ?1")?
             .execute([path])?;
+        db.prepare_cached("DELETE FROM tag WHERE path = ?1")?
+            .execute([path])?;
         db.prepare_cached("DELETE FROM note WHERE path = ?1")?
             .execute([path])?;
         Ok(())
@@ -280,6 +284,10 @@ impl Index {
                 at.end,
             ))?;
         }
+        let mut insert = db.prepare_cached("INSERT INTO tag VALUES (?1, ?2)")?;
+        for name in tags::read(&text).unwrap_or_default() {
+            insert.execute((path, name))?;
+        }
         db.prepare_cached("INSERT INTO note VALUES (?1, ?2, ?3)")?
             .execute((path, stamp.0 as i64, stamp.1 as i64))?;
         self.stamps.insert(path.to_owned(), stamp);
@@ -305,6 +313,29 @@ impl Index {
             Ok((row.get(0)?, row.get(1)?, at))
         })?
         .collect()
+    }
+
+    /// Every note that has a tag, by path.
+    pub fn tagged(&self) -> rusqlite::Result<Vec<NoteTags>> {
+        let Some(db) = &self.db else {
+            return Ok(Vec::new());
+        };
+        let mut notes: Vec<NoteTags> = Vec::new();
+        let mut query = db.prepare_cached(
+            "SELECT path, name FROM tag ORDER BY path COLLATE NOCASE, path, rowid",
+        )?;
+        let mut rows = query.query([])?;
+        while let Some(row) = rows.next()? {
+            let (path, name): (String, String) = (row.get(0)?, row.get(1)?);
+            match notes.last_mut() {
+                Some(note) if note.path == path => note.tags.push(name),
+                _ => notes.push(NoteTags {
+                    path,
+                    tags: vec![name],
+                }),
+            }
+        }
+        Ok(notes)
     }
 
     /// The targets written in one note, in order.
@@ -484,6 +515,44 @@ mod tests {
         fill(&mut engine);
         assert_eq!(engine.index_state().unwrap(), ready(0));
         assert_eq!(linking(&mut engine, "b.md"), ["a.md"]);
+    }
+
+    fn tagged(engine: &mut Engine) -> Vec<String> {
+        match engine.note_tags().unwrap() {
+            Counted::Ready { value } => value.into_iter().map(|note| note.path).collect(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_index_from_before_tags_is_made_again() {
+        let (notes, data) = setup("before-tags", &[("a.md", "---\ntags: [x]\n---\n")]);
+        fill(&mut open(&notes, &data));
+
+        let older = Connection::open(index_file(&data)).unwrap();
+        older
+            .execute_batch("DROP TABLE IF EXISTS tag; PRAGMA user_version = 1")
+            .unwrap();
+        drop(older);
+
+        let mut engine = open(&notes, &data);
+        assert!(matches!(engine.note_tags(), Ok(Counted::Counting)));
+        fill(&mut engine);
+        assert_eq!(tagged(&mut engine), ["a.md"]);
+    }
+
+    #[test]
+    fn tags_of_an_online_only_note_are_not_read() {
+        let (notes, data) = setup("online-tags", &[("a.md", "---\ntags: [x]\n---\n")]);
+        attrib("+o", &notes.0.join("a.md"));
+        let mut engine = open(&notes, &data);
+        fill(&mut engine);
+        assert_eq!(tagged(&mut engine), [""; 0]);
+
+        attrib("-o", &notes.0.join("a.md"));
+        engine.rescan().unwrap();
+        fill(&mut engine);
+        assert_eq!(tagged(&mut engine), ["a.md"]);
     }
 
     #[test]

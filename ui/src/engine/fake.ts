@@ -8,6 +8,7 @@ import type { NameError } from "../../../contract/types/NameError";
 import type { Results } from "../../../contract/types/Results";
 import type { Args, Command, Engine } from "./engine";
 import { findLinks, nameKey, resolveLink } from "./links";
+import { readTags } from "./tags";
 
 type Recovery = { path: string; text: string; baseVersion: string; edit: number };
 type Handlers = { [C in Command]?: (args: Args<C>) => Results[C] };
@@ -148,6 +149,15 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       return null;
     },
     note_names: () => notes().map((path) => ({ path, name: path.split("/").pop()!.slice(0, -3) })),
+    note_tags: () =>
+      counted(() =>
+        notes()
+          .sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))
+          .flatMap((path) => {
+            const { tags } = readTags(files.get(path)!);
+            return tags.length ? [{ path, tags }] : [];
+          }),
+      ),
     resolve_links: ({ from, targets }) => counted(() => targets.map((target) => resolveLink(notes(), from, target))),
     backlinks: ({ path }) =>
       counted(() => {

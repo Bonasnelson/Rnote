@@ -39,6 +39,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         outgoing_links,
         graph,
         note_names,
+        note_tags,
         search,
         index_state,
         rebuild_index,
@@ -237,6 +238,11 @@ async fn resolve_links(
     targets: Vec<String>,
 ) -> Result<Counted<Vec<Resolved>>, EngineError> {
     lock(&engine(&app)?).resolve_links(&from, &targets)
+}
+
+#[tauri::command]
+async fn note_tags(app: AppHandle) -> Result<Counted<Vec<NoteTags>>, EngineError> {
+    lock(&engine(&app)?).note_tags()
 }
 
 #[tauri::command]

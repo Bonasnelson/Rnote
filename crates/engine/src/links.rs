@@ -68,7 +68,7 @@ pub(crate) fn find(text: &str) -> Vec<Link> {
 
 /// Where the text after the front matter starts: a first line of `---`, closed
 /// by another within 200 lines, as the editor reads it.
-fn body_start(text: &str) -> usize {
+pub(crate) fn body_start(text: &str) -> usize {
     let mut lines = text.split_inclusive('\n');
     let Some("---\n") = lines.next() else {
         return 0;

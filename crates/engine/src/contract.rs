@@ -184,6 +184,13 @@ pub struct Backlink {
     pub at: MatchLine,
 }
 
+/// A note that has tags, with each once as first written.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct NoteTags {
+    pub path: String,
+    pub tags: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct GraphNode {
     pub path: String,
@@ -326,6 +333,7 @@ pub enum Call {
         depth: u8,
     },
     NoteNames {},
+    NoteTags {},
     Search {
         query: String,
         limit: u32,
@@ -362,6 +370,8 @@ pub struct Results {
     pub outgoing_links: Counted<Vec<Resolved>>,
     pub graph: Counted<Graph>,
     pub note_names: Vec<NoteName>,
+    /// Every note that has a tag, by path.
+    pub note_tags: Counted<Vec<NoteTags>>,
     pub search: SearchResults,
     pub index_state: IndexState,
     pub rebuild_index: (),

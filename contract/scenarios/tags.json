@@ -1,0 +1,48 @@
+{
+  "name": "tags",
+  "phase": 2,
+  "folder": {
+    "files": {
+      "a.md": "---\ntitle: x\ntags: [Work, video, work]\n---\nText",
+      "B.md": "---\ntags:\n  - work\n---\n",
+      "c.md": "tags: [no]",
+      "d.md": "---\ntags: a, b\n---\n",
+      "sub/e.md": "---\ntags: \"#\u00e9t\u00e9\"\n---\n"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "note_tags", "args": {} },
+        "ok": {
+          "state": "ready",
+          "value": [
+            { "path": "a.md", "tags": ["Work", "video"] },
+            { "path": "B.md", "tags": ["work"] },
+            { "path": "sub/e.md", "tags": ["\u00e9t\u00e9"] }
+          ]
+        }
+      }
+    },
+    { "write": { "path": "c.md", "text": "---\ntags: [new]\n---\n" } },
+    { "write": { "path": "a.md", "text": "Text" } },
+    { "remove": { "path": "sub/e.md" } },
+    { "event": { "name": "note_removed", "payload": { "path": "sub/e.md" } } },
+    {
+      "call": {
+        "request": { "command": "note_tags", "args": {} },
+        "ok": {
+          "state": "ready",
+          "value": [
+            { "path": "B.md", "tags": ["work"] },
+            { "path": "c.md", "tags": ["new"] }
+          ]
+        }
+      }
+    },
+    { "call": { "request": { "command": "rebuild_index", "args": {} } } },
+    { "call": { "request": { "command": "note_tags", "args": {} }, "ok": { "state": "counting" } } }
+  ]
+}
