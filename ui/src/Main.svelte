@@ -14,7 +14,7 @@
   import { draftId, draftName, draftTab, isDraft, saveTarget, writeDraft, type createDrafts } from "./drafts/drafts";
   import Editor from "./editor/Editor.svelte";
   import type { Followed } from "./editor/links";
-  import { base64 } from "./editor/picture";
+  import { base64, copied } from "./editor/picture";
   import Preview from "./editor/Preview.svelte";
   import Toolbar from "./editor/Toolbar.svelte";
   import List from "./tags/List.svelte";
@@ -470,7 +470,7 @@
   }
 
   /** A pasted picture goes into the folder's attachments; the note gets its path. */
-  async function savePicture(picture: File) {
+  async function savePicture(picture: Blob) {
     const at = tabs.active!;
     if (library.status !== "ready") {
       refuse(at, "To paste a picture, first save the note into a folder (Ctrl+S).", false);
@@ -734,11 +734,31 @@
     return added.map(([at]) => at);
   }
 
-  function newDraft() {
-    const at = draftTab(drafts.add());
-    docs = new Map(docs).set(at, draftDoc(at, "", 0));
+  function startDraft(text: string) {
+    const id = drafts.add();
+    if (text) drafts.edit(id, text);
+    const at = draftTab(id);
+    docs = new Map(docs).set(at, draftDoc(at, text, text.length));
     previewing = false;
     void openNote(at);
+  }
+
+  const newDraft = () => startDraft("");
+
+  /** Reads the clipboard once, when asked: nothing watches it. */
+  async function newFromClipboard() {
+    const at = tabs.active!;
+    let found;
+    try {
+      found = await copied(await navigator.clipboard.read());
+    } catch (error) {
+      console.warn(error);
+      return refuse(at, "Can't read the clipboard.", false);
+    }
+    if (found === null) return refuse(at, "The clipboard has no text or picture.", false);
+    if (typeof found === "string") return startDraft(found);
+    const path = await savePicture(found);
+    if (path !== null) startDraft(`![](${path})`);
   }
 
   /** With nothing open there is an empty note to type in, as in Notepad. */
@@ -900,6 +920,7 @@
 
   const commands: Command[] = [
     { label: "New note", icon: icons.compose, keys: "Ctrl+N", run: newDraft },
+    { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
     { label: "Open folder", icon: icons.folder, keys: "Ctrl+Shift+O", run: () => choose() },
     { label: "Go to note", icon: icons.goTo, keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
