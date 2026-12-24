@@ -116,7 +116,7 @@ pub(crate) fn quote(line: &str, from: usize, to: usize) -> (String, u32, u32) {
 }
 
 /// A written name without the leading `/` and the `.md` it may carry.
-fn bare(written: &str) -> &str {
+pub(crate) fn bare(written: &str) -> &str {
     let name = written.trim();
     let name = name.strip_prefix('/').unwrap_or(name);
     match name.len().checked_sub(3) {
@@ -168,6 +168,10 @@ impl Names {
             paths.insert(key, path.to_owned());
         }
         Self { paths, names }
+    }
+
+    pub fn has(&self, path: &str) -> bool {
+        self.paths.contains_key(&bare(path).to_lowercase())
     }
 
     /// Where `target`, written in the note at `from`, leads. A bare name matches

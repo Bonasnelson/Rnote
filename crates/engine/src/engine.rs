@@ -4,6 +4,7 @@
 use crate::{
     contract::*,
     folder::{Folder, io_error, unavailable},
+    graph,
     index::Index,
     links::{Names, name_key},
     note, recovery,
@@ -339,6 +340,19 @@ impl Engine {
         }))
     }
 
+    /// The notes up to two links away from the one at `path`, and the links
+    /// between them.
+    pub fn graph(&mut self, path: &str, depth: u8) -> Answer<Counted<Graph>> {
+        let open = self.open()?;
+        Ok(open.index.counted(|index| {
+            let names = Names::new(open.watch.notes().map(|note| note.0));
+            // shortcut: resolves every link of the folder each time; keep the
+            // resolved pairs in the index if a large folder makes this slow.
+            let links = index.all_links()?;
+            Ok(graph::around(&names, &links, path, depth.clamp(1, 2)))
+        }))
+    }
+
     /// The notes that link to the one at `path`, asked before it is deleted.
     pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
         Ok(match self.backlinks(path)? {
@@ -521,6 +535,7 @@ mod tests {
                 value(engine.rename_note(&path, &new_path, |_| {}))
             }
             Call::TakeRenameReport {} => value(engine.take_rename_report()),
+            Call::Graph { path, depth } => value(engine.graph(&path, depth)),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }

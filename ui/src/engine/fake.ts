@@ -229,6 +229,38 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
           .map(({ target }) => resolveLink(notes(), path, target))
           .filter((to) => !seen.has(to.path.toLowerCase()) && !!seen.add(to.path.toLowerCase()));
       }),
+    graph: ({ path, depth }) =>
+      counted(() => {
+        const all = notes();
+        const places = new Map<string, { path: string; missing: boolean }>();
+        const links = new Map<string, [string, string]>();
+        for (const from of all)
+          for (const { target } of findLinks(files.get(from)!)) {
+            const to = resolveLink(all, from, target);
+            const [near, far] = [from.toLowerCase(), to.path.toLowerCase()];
+            if (to.status === "attachment" || near === far) continue;
+            places.set(near, { path: from, missing: false });
+            if (!places.has(far)) places.set(far, { path: to.path, missing: to.status === "missing" });
+            links.set(JSON.stringify([near, far]), [near, far]);
+          }
+        const centre = path.toLowerCase();
+        if (!places.has(centre)) places.set(centre, { path, missing: find(path) === undefined });
+        const steps = new Map([[centre, 0]]);
+        for (let step = 1; step <= Math.min(Math.max(depth, 1), 2); step++)
+          for (const [from, to] of [...links.values()])
+            for (const [near, far] of [[from, to], [to, from]] as const)
+              if (steps.get(near) === step - 1 && !steps.has(far)) steps.set(far, step);
+        const nodes = [...steps].map(([key, step]) => {
+          const place = places.get(key)!;
+          return { path: place.path, name: place.path.split("/").pop()!.slice(0, -3), step, missing: place.missing };
+        });
+        nodes.sort((a, b) => a.step - b.step || byName(a.name, b.name) || byName(a.path, b.path));
+        const edges = [...links.values()]
+          .filter(([from, to]) => steps.has(from) && steps.has(to))
+          .sort(([a, b], [c, d]) => (a === c ? (b < d ? -1 : 1) : a < c ? -1 : 1))
+          .map(([from, to]) => ({ from: places.get(from)!.path, to: places.get(to)!.path }));
+        return { nodes, edges };
+      }),
     delete_preview: ({ path }) => {
       const links = handlers.backlinks!({ path });
       return links.state === "ready" ? { state: "ready", value: [...new Set(links.value.map((link) => link.path))] } : links;

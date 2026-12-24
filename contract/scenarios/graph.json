@@ -1,0 +1,77 @@
+{
+  "name": "graph",
+  "phase": 2,
+  "folder": {
+    "files": {
+      "Hub.md": "[[Beta]] [[alpha]] [[Nope]] [[Hub]] ![[pic.png]]",
+      "alpha.md": "plain",
+      "Beta.md": "[[Gamma]] [[Alpha]]",
+      "Gamma.md": "[[Delta]]",
+      "Delta.md": "the end",
+      "work/In.md": "[[Hub]] and [[hub#Part]]",
+      "Lone.md": "no links"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "graph", "args": { "path": "Hub.md", "depth": 1 } },
+        "ok": {
+          "state": "ready",
+          "value": {
+            "nodes": [
+              { "path": "Hub.md", "name": "Hub", "step": 0, "missing": false },
+              { "path": "alpha.md", "name": "alpha", "step": 1, "missing": false },
+              { "path": "Beta.md", "name": "Beta", "step": 1, "missing": false },
+              { "path": "work/In.md", "name": "In", "step": 1, "missing": false },
+              { "path": "Nope.md", "name": "Nope", "step": 1, "missing": true }
+            ],
+            "edges": [
+              { "from": "Beta.md", "to": "alpha.md" },
+              { "from": "Hub.md", "to": "alpha.md" },
+              { "from": "Hub.md", "to": "Beta.md" },
+              { "from": "Hub.md", "to": "Nope.md" },
+              { "from": "work/In.md", "to": "Hub.md" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "graph", "args": { "path": "Hub.md", "depth": 9 } },
+        "ok": {
+          "state": "ready",
+          "value": {
+            "nodes": [
+              { "path": "Hub.md", "step": 0 },
+              { "path": "alpha.md", "step": 1 },
+              { "path": "Beta.md", "step": 1 },
+              { "path": "work/In.md", "step": 1 },
+              { "path": "Nope.md", "step": 1 },
+              { "path": "Gamma.md", "step": 2 }
+            ],
+            "edges": [
+              { "from": "Beta.md", "to": "alpha.md" },
+              { "from": "Beta.md", "to": "Gamma.md" },
+              { "from": "Hub.md", "to": "alpha.md" },
+              { "from": "Hub.md", "to": "Beta.md" },
+              { "from": "Hub.md", "to": "Nope.md" },
+              { "from": "work/In.md", "to": "Hub.md" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "graph", "args": { "path": "Lone.md", "depth": 2 } },
+        "ok": { "state": "ready", "value": { "nodes": [{ "path": "Lone.md", "name": "Lone", "step": 0, "missing": false }], "edges": [] } }
+      }
+    },
+    { "call": { "request": { "command": "rebuild_index", "args": {} } } },
+    { "call": { "request": { "command": "graph", "args": { "path": "Hub.md", "depth": 1 } }, "ok": { "state": "counting" } } }
+  ]
+}

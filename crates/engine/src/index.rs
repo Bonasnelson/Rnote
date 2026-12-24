@@ -391,6 +391,16 @@ impl Index {
         Ok(results)
     }
 
+    /// Every link of the folder, as the note and the target it writes.
+    pub fn all_links(&self) -> rusqlite::Result<Vec<(String, String)>> {
+        let Some(db) = &self.db else {
+            return Ok(Vec::new());
+        };
+        db.prepare_cached("SELECT DISTINCT path, target FROM link")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+    }
+
     /// The targets written in one note, in order.
     pub fn targets(&self, path: &str) -> rusqlite::Result<Vec<String>> {
         let Some(db) = &self.db else {

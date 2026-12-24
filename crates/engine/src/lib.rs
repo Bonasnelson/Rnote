@@ -4,6 +4,7 @@ pub mod contract;
 pub mod engine;
 mod excerpt;
 pub mod folder;
+mod graph;
 mod index;
 mod links;
 pub mod names;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { EngineError } from "../../../contract/types/EngineError";
 import type { Events } from "../../../contract/types/Events";
 import type { Scenario } from "../../../contract/types/Scenario";
-import type { Command } from "./engine";
 import { createFake } from "./fake";
 
 const scenarios = Object.values(
@@ -80,9 +79,6 @@ describe("switches", () => {
     await expect(save).rejects.toEqual({ kind: "read_only" });
   });
 
-  it.each(["graph"] as Command[])("says %s is not available yet", async (command) => {
-    await expect(createFake({}).call(command, {} as never)).rejects.toEqual({ kind: "not_available_yet" });
-  });
 });
 
 it("refuses names Windows or links cannot use", async () => {

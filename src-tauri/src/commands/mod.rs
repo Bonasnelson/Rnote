@@ -260,10 +260,8 @@ async fn outgoing_links(
 }
 
 #[tauri::command]
-async fn graph(path: String, depth: u8) -> Result<Counted<Graph>, EngineError> {
-    let _ = path;
-    let _ = depth;
-    Err(EngineError::NotAvailableYet)
+async fn graph(app: AppHandle, path: String, depth: u8) -> Result<Counted<Graph>, EngineError> {
+    lock(&engine(&app)?).graph(&path, depth)
 }
 
 #[tauri::command]
