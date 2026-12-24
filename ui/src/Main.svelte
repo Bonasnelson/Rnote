@@ -286,6 +286,8 @@
   let preview = $state<Preview>();
   /** The engine renders only with a folder open. */
   const canPreview = $derived(!!active?.note && library.status === "ready");
+  /** What the tab on screen holds, saved or not. */
+  const textOf = (at: string) => (isDraft(at) ? (drafts.text(draftId(at)) ?? "") : isTheirs(at) ? active!.note!.text : saver.text(at));
   const previewed = $derived.by(() => {
     // What can change the text of the note on screen, or where its links lead.
     void saves;
@@ -293,8 +295,7 @@
     void readTags;
     const at = tabs.active;
     if (!previewing || !canPreview || !at || !active?.note) return;
-    const text = isDraft(at) ? (drafts.text(draftId(at)) ?? "") : isTheirs(at) ? active.note.text : saver.text(at);
-    return { path: linkFrom(at), text };
+    return { path: linkFrom(at), text: textOf(at) };
   });
 
   async function togglePreview() {
@@ -302,6 +303,20 @@
     previewing = !previewing;
     await tick();
     (previewing ? preview : editor)?.focus();
+  }
+
+  /** The engine asks where to save the page. */
+  async function exportHtml() {
+    if (!canPreview) return;
+    const at = tabs.active!;
+    try {
+      // A draft has no file yet; its name still names the page.
+      const path = isDraft(at) ? `${noteName(at)}.md` : realPath(at);
+      const written = (await engine.call("export_html", { path, text: textOf(at) })) as string | null;
+      if (written) refuse(at, `Exported to ${written}`, false);
+    } catch (error) {
+      refuse(at, `Not exported. ${reason(error)}`);
+    }
   }
 
   /** An editing command leaves the preview, then acts on the note. */
@@ -963,6 +978,7 @@
     { label: "Find", icon: icons.search, gap: true, keys: "Ctrl+F", run: () => edit((to) => void to.openFind(false)) },
     { label: "Replace", icon: icons.replace, keys: "Ctrl+H", run: () => edit((to) => void to.openFind(true)) },
     { label: "Preview", icon: icons.eye, keys: "Ctrl+E", get current() { return previewing; }, run: () => void togglePreview() },
+    { label: "Export as HTML", icon: icons.exportPage, run: () => void exportHtml() },
     { label: "Next tab", icon: icons.next, gap: true, keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", icon: icons.previous, keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", icon: icons.dismiss, keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
@@ -1250,7 +1266,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (counted || (c.label !== "Links and graph" && c.label !== "Whole graph")) && (canPreview || c.label !== "Preview"))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (counted || (c.label !== "Links and graph" && c.label !== "Whole graph")) && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if switching}
   <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />
