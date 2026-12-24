@@ -9,10 +9,10 @@ export type Card = { path: string; name: string; modified: number };
 /** The card text read so far, with the write time it was read at. */
 export type Texts = ReadonlyMap<string, { modified: number; text: string }>;
 
-/** `folder` is "" for every note. */
-export const cards = (entries: readonly Entry[], folder: string): Card[] =>
+/** `folder` is "" for every note; `only`, when given, leaves no others. */
+export const cards = (entries: readonly Entry[], folder: string, only?: ReadonlySet<string>): Card[] =>
   entries
-    .filter((e) => e.kind === "note" && (!folder || e.path.startsWith(`${folder}/`)))
+    .filter((e) => e.kind === "note" && (!folder || e.path.startsWith(`${folder}/`)) && (!only || only.has(e.path)))
     .map((e) => ({ path: e.path, name: title(e.path), modified: e.modified ?? 0 }))
     .sort((a, b) => b.modified - a.modified || names.compare(a.name, b.name));
 

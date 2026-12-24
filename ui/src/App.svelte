@@ -4,7 +4,7 @@
   import type { Engine } from "./engine/engine";
   import Main from "./Main.svelte";
   import { applyTheme } from "./settings/theme";
-  import { nameOf, sameFolder, startFolder, type Look, type Recent, type Shell, type Tab } from "./start/shell";
+  import { nameOf, sameFolder, startFolder, type Look, type Recent, type Shell, type Tab, type TagColor } from "./start/shell";
 
   let { engine, shell }: { engine: Engine; shell: Shell } = $props();
 
@@ -27,14 +27,21 @@
     void shell.saveLook(next).catch((error) => console.warn(error));
   }
 
+  let tagColors = $state.raw<Record<string, TagColor>>({});
+  function ontagcolor(name: string, color: TagColor) {
+    tagColors = { ...tagColors, [name.toLowerCase()]: color };
+    void shell.setTagColor(name, color).catch((error) => console.warn(error));
+  }
+
   async function show(path: string | null) {
     await draftsRead;
     showing = { path };
   }
   // svelte-ignore state_referenced_locally
   shell.load().then(
-    ({ theme, zoom, folders: found }) => {
+    ({ theme, zoom, folders: found, tagColors: colors }) => {
       look = { theme, zoom };
+      tagColors = colors;
       folders = found;
       void show(startFolder(found));
     },
@@ -105,6 +112,8 @@
       onchoose={choose}
       {look}
       {onlook}
+      {tagColors}
+      {ontagcolor}
     />
   {/key}
 {/if}

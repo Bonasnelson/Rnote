@@ -12,6 +12,12 @@ colors:
   onAccent: { light: "oklch(1 0 0)",  dark: "oklch(0.19 0.004 250)" }
   error:    { light: "oklch(0.50 0.17 27)",    dark: "oklch(0.75 0.13 25)" }
   warning:  { light: "oklch(0.50 0.10 70)",    dark: "oklch(0.80 0.11 80)" }
+  tagBlue:     { light: "oklch(0.46 0.09 250)", dark: "oklch(0.85 0.07 250)", washLight: "oklch(0.955 0.022 250)", washDark: "oklch(0.32 0.045 250)" }
+  tagGreen:     { light: "oklch(0.46 0.09 150)", dark: "oklch(0.85 0.07 150)", washLight: "oklch(0.955 0.022 150)", washDark: "oklch(0.32 0.045 150)" }
+  tagOrange:     { light: "oklch(0.46 0.09 60)", dark: "oklch(0.85 0.07 60)", washLight: "oklch(0.955 0.022 60)", washDark: "oklch(0.32 0.045 60)" }
+  tagRed:     { light: "oklch(0.46 0.09 25)", dark: "oklch(0.85 0.07 25)", washLight: "oklch(0.955 0.022 25)", washDark: "oklch(0.32 0.045 25)" }
+  tagPink:     { light: "oklch(0.46 0.09 350)", dark: "oklch(0.85 0.07 350)", washLight: "oklch(0.955 0.022 350)", washDark: "oklch(0.32 0.045 350)" }
+  tagPurple:     { light: "oklch(0.46 0.09 300)", dark: "oklch(0.85 0.07 300)", washLight: "oklch(0.955 0.022 300)", washDark: "oklch(0.32 0.045 300)" }
 typography:
   note-body: { fontFamily: "Segoe UI", fontSize: 18px, fontWeight: 400, lineHeight: 1.6 }
   note-h1:   { fontFamily: "Segoe UI", fontSize: 31px, fontWeight: 700, lineHeight: 1.25 }
@@ -24,6 +30,7 @@ typography:
 spacing: { xs: 4px, sm: 8px, md: 16px, lg: 24px, xl: 32px, 2xl: 48px }
 rounded: { sm: 4px, md: 8px }
 components:
+  chip: { height: 24px, rounded: "{rounded.sm}", font: "{typography.ui-small}", text: "tag colour on its wash", removeTarget: 24px }
   button-primary: { backgroundColor: "{colors.accent}", textColor: "{colors.onAccent}", rounded: "{rounded.sm}", height: 32px }
   button: { backgroundColor: "{colors.surface}", textColor: "{colors.text}", border: "{colors.edge}", rounded: "{rounded.sm}", height: 32px }
   row: { height: 28px, rounded: "{rounded.sm}" }
@@ -47,6 +54,7 @@ The one memorable thing: Markdown marks hang left of the text edge, so words ali
 White and light grey with one blue accent (`#0b72bd` in the light theme) for links, the caret, focus, the current note and the one primary button. Follows the Windows theme.
 Measured contrast, both themes: text, muted, accent, error and warning are at least 4.58:1 on surface, panel and wash. `edge` is at least 3.34:1 on surface and panel and is used for graph lines and control outlines. `border` is only a divider and never carries meaning.
 Errors and warnings always have words and an icon, not colour alone.
+Tags take one of six colours (blue, green, orange, red, pink, purple), the only colours besides the accent, error and warning. A tag always shows its name, so the colour is never the only mark. Measured contrast: tag text on its own wash is at least 6.04:1 light and 7.96:1 dark; a tag dot is at least 6.19:1 light and 8.34:1 dark on surface, panel and wash.
 
 ## Typography
 Segoe UI for notes and the interface, so the app reads like Windows. Monospace appears only in code spans and code blocks.
@@ -77,6 +85,8 @@ Note title: above the note, its file name in the `note-h2` size on one line, sta
 Note cards: a column on `panel` beside the sidebar, one card per note, newest first. A card is on `surface` with a 1px `border`, 4px radius, 88px high, 8px apart: the file name on one line with the date beside it in `muted` (the time for today), then two lines of plain text from the start of the note in `muted`. The open note's card is `wash` with an `accent` title; keyboard focus is the 2px accent outline. An empty list says "No notes yet." Cards are the one place with boxes around entries.
 
 Formatting toolbar: one row on `panel` above the note and its problem bar, with a `border` line below; 32px icon buttons without outlines, `surface` on hover; Heading and List open a menu and carry a chevron. It wraps in narrow windows and is hidden with no note open. Each screen has at most one primary button; beside the sidebar's "Create", other buttons on the page are plain.
+
+Tags: a chip is the tag's name in its colour on its wash, 24px high (18px on a card), cut with an ellipsis and shown whole in a tooltip. Under the note title a chip carries a remove button, followed by a plain "Add tag" button; the row wraps. A card with tags shows one line of text, two chips and "+N" for the rest. In the sidebar, "Tags" lists a dot, the name and the count per tag.
 
 ## Do's and Don'ts
 - Do keep the margin as annotations on the page: no cards, no boxes around entries.

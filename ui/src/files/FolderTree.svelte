@@ -7,8 +7,8 @@
 
   let { library, folder, expanded = $bindable(), onpick }: {
     library: Library;
-    /** The folder whose cards show; "" is "All notes". */
-    folder: string;
+    /** The folder whose cards show; "" is "All notes", undefined none, as while a tag is chosen. */
+    folder?: string;
     expanded: Set<string>;
     onpick: (path: string) => void;
   } = $props();
@@ -103,7 +103,7 @@
 </div>
 
 <style>
-  .files { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sm); height: 100%; }
+  .files { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--sm); min-height: 0; }
   p { margin: 0; }
   h2 span { margin-left: var(--xs); color: var(--muted); font-weight: 400; }
   h2 { max-width: 100%; margin: 0; padding: 0 var(--xs); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

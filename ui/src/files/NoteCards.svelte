@@ -2,14 +2,22 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Engine } from "../engine/engine";
+  import type { TagColor } from "../start/shell";
+  import Chip from "../tags/Chip.svelte";
+  import { colorOf } from "../tags/tally";
   import { CARD, cards, move, wanted, when, type Texts } from "./cards";
   import type { Library } from "./library";
   import { shown } from "./tree";
 
-  let { engine, library, folder, current, selected = $bindable(), onopen }: {
+  let { engine, library, folder, only, tags, colors, current, selected = $bindable(), onopen }: {
     engine: Engine;
     library: Library;
     folder: string;
+    /** The notes of the chosen tag; then they show instead of a folder's. */
+    only?: ReadonlySet<string>;
+    /** Each note's tags, by its path. */
+    tags: ReadonlyMap<string, string[]>;
+    colors: Record<string, TagColor>;
     current?: string;
     selected: string;
     onopen: (path: string) => void;
@@ -20,7 +28,7 @@
   let height = $state(0);
   let texts = $state.raw<Texts>(new Map());
 
-  const all = $derived(cards(library.entries, folder));
+  const all = $derived(cards(library.entries, folder, only));
   const at = $derived(all.findIndex((card) => card.path === selected));
   const range = $derived(shown(all.length, top, height, CARD));
   const visible = $derived(all.slice(range.start, range.end));
@@ -41,9 +49,10 @@
     if (paths.length) void read(paths, asked).catch((error) => console.warn(error));
   });
 
-  // Another folder starts at its top.
+  // Another folder or tag starts at its top; new counts of the same one do not.
+  const shows = $derived(only ? [...only].join("\n") : folder);
   $effect(() => {
-    void folder;
+    void shows;
     if (scroller) scroller.scrollTop = 0;
   });
 
@@ -86,10 +95,11 @@
       <div class="all" style:height="{all.length * CARD}px">
         {#each visible as card, i (card.path)}
           {const index = $derived(range.start + i)}
+          {const mine = $derived(tags.get(card.path) ?? [])}
           <!-- svelte-ignore a11y_click_events_have_key_events (the list takes the keys) -->
           <div
             id="card-{index}"
-            class={["card", { selected: index === at, current: card.path === current }]}
+            class={["card", { selected: index === at, current: card.path === current, tagged: mine.length > 0 }]}
             role="option"
             tabindex="-1"
             aria-posinset={index + 1}
@@ -109,6 +119,12 @@
               <span class="date">{when(card.modified)}</span>
             </div>
             <div class="text">{texts.get(card.path)?.text}</div>
+            {#if mine.length}
+              <div class="chips">
+                {#each mine.slice(0, 2) as name (name)}<Chip {name} color={colorOf(colors, name)} />{/each}
+                {#if mine.length > 2}<span class="more">+{mine.length - 2}</span>{/if}
+              </div>
+            {/if}
           </div>
         {/each}
       </div>
@@ -150,4 +166,9 @@
     color: var(--muted);
     overflow-wrap: anywhere;
   }
+  /* The card keeps its height: one line of text makes room for the chips. */
+  .tagged .text { -webkit-line-clamp: 1; line-clamp: 1; }
+  .chips { display: flex; align-items: center; gap: var(--xs); margin-top: var(--xs); overflow: hidden; }
+  .chips :global(.chip) { min-width: 0; height: 18px; }
+  .more { flex: none; color: var(--muted); font-size: 12px; }
 </style>

@@ -37,7 +37,7 @@
   }
   .name { display: flex; align-items: center; gap: var(--sm); padding: var(--xs); font-size: 15px; font-weight: 600; }
   .name :global(svg) { width: 20px; height: 20px; fill: var(--accent); }
-  .panel { flex: 1; min-height: 0; overflow: auto; }
+  .panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
   button { display: flex; flex: none; align-items: center; justify-content: center; gap: var(--sm); }
   button :global(svg) { width: 16px; height: 16px; fill: currentColor; }
 </style>

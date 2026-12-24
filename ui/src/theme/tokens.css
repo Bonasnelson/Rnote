@@ -14,6 +14,20 @@
   --error: light-dark(oklch(0.50 0.17 27), oklch(0.75 0.13 25));
   --warning: light-dark(oklch(0.50 0.10 70), oklch(0.80 0.11 80));
 
+  /* A tag is one of these six: text and dot, and the chip behind the text. */
+  --tag-blue: light-dark(oklch(0.46 0.09 250), oklch(0.85 0.07 250));
+  --tag-blue-wash: light-dark(oklch(0.955 0.022 250), oklch(0.32 0.045 250));
+  --tag-green: light-dark(oklch(0.46 0.09 150), oklch(0.85 0.07 150));
+  --tag-green-wash: light-dark(oklch(0.955 0.022 150), oklch(0.32 0.045 150));
+  --tag-orange: light-dark(oklch(0.46 0.09 60), oklch(0.85 0.07 60));
+  --tag-orange-wash: light-dark(oklch(0.955 0.022 60), oklch(0.32 0.045 60));
+  --tag-red: light-dark(oklch(0.46 0.09 25), oklch(0.85 0.07 25));
+  --tag-red-wash: light-dark(oklch(0.955 0.022 25), oklch(0.32 0.045 25));
+  --tag-pink: light-dark(oklch(0.46 0.09 350), oklch(0.85 0.07 350));
+  --tag-pink-wash: light-dark(oklch(0.955 0.022 350), oklch(0.32 0.045 350));
+  --tag-purple: light-dark(oklch(0.46 0.09 300), oklch(0.85 0.07 300));
+  --tag-purple-wash: light-dark(oklch(0.955 0.022 300), oklch(0.32 0.045 300));
+
   --shadow: 0 4px 16px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5));
 
   --scrim: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5));

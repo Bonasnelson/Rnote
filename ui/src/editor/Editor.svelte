@@ -1,5 +1,6 @@
 <script lang="ts">
   import { isolateHistory, redo, undo } from "@codemirror/commands";
+  import type { Text } from "@codemirror/state";
   import { EditorView } from "@codemirror/view";
   import { onMount, untrack } from "svelte";
   import type { Counted } from "../../../contract/types/Counted";
@@ -8,10 +9,12 @@
   import { applyFormat, type Format } from "./format";
   import { askAgain, headingLine, linking, wikilinks, type Followed } from "./links";
   import { noteShelf } from "./state";
+  import { readTags } from "../engine/tags";
+  import { addTag, removeTag } from "./tags";
   import { zoomed } from "./zoom";
 
   // No path while there is nothing to show: the view keeps the last note until there is.
-  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit, resolve, onfollow, linked, targets }: {
+  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit, resolve, onfollow, linked, targets, ontags }: {
     path?: string;
     text?: string;
     caret?: number;
@@ -26,11 +29,18 @@
     linked: number;
     /** The notes a link written in the note at `path` can point to. */
     targets: (path: string) => Promise<Targets>;
+    /** The tags written in the note on screen, after every change of its text. */
+    ontags: (found: { tags: string[]; editable: boolean }) => void;
   } = $props();
+
+  // Only the front matter is read, and that is looked for in the first 200 lines.
+  const report = (doc: Text) => ontags(readTags(doc.sliceString(0, doc.line(Math.min(doc.lines, 200)).to)));
 
   const shelf = noteShelf([
     EditorView.updateListener.of((update) => {
-      if (update.docChanged && shelf.current !== undefined) onedit(shelf.current, update.state.doc);
+      if (!update.docChanged || shelf.current === undefined) return;
+      onedit(shelf.current, update.state.doc);
+      report(update.state.doc);
     }),
     linking({ ask: (links) => resolve(shelf.current!, links), follow: (link) => onfollow(link) }),
     linkCompletion(() => targets(shelf.current!)),
@@ -53,6 +63,7 @@
       const next = shelf.show(at, text, leaving, caret, readOnly);
       if (!next) return;
       view!.setState(next.state);
+      report(next.state.doc);
       if (next.scroll) view!.dispatch({ effects: next.scroll });
     });
   });
@@ -98,6 +109,7 @@
     const scroll = view.scrollSnapshot();
     view.setState(state);
     view.dispatch({ effects: scroll });
+    report(state.doc);
   }
   /** Replaces the text on screen so that one undo brings the old text back. */
   export function replace(next: string) {
@@ -113,6 +125,12 @@
     applyFormat(view, what);
     view.focus();
   };
+  export function tag(how: "add" | "remove", name: string) {
+    const spec = view && (how === "add" ? addTag : removeTag)(view.state, name);
+    if (spec) view!.dispatch(spec);
+    // Where one Ctrl+Z takes it back.
+    view?.focus();
+  }
   export const rename = (from: string, to: string) => shelf.rename(from, to);
   export const zoomBy = (how: "in" | "out" | "reset") => onzoom(zoomed(zoom, how));
 

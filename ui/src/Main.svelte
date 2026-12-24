@@ -3,6 +3,7 @@
   import type { EngineError } from "../../contract/types/EngineError";
   import type { IndexState } from "../../contract/types/IndexState";
   import type { Note } from "../../contract/types/Note";
+  import type { NoteTags } from "../../contract/types/NoteTags";
   import type { PendingRecovery } from "../../contract/types/PendingRecovery";
   import type { Recovered } from "../../contract/types/Recovered";
   import Ask from "./dialogs/Ask.svelte";
@@ -11,6 +12,9 @@
   import Editor from "./editor/Editor.svelte";
   import type { Followed } from "./editor/links";
   import Toolbar from "./editor/Toolbar.svelte";
+  import List from "./tags/List.svelte";
+  import Row from "./tags/Row.svelte";
+  import { stillThere, tagged, tally } from "./tags/tally";
   import type { Engine } from "./engine/engine";
   import { folderShown } from "./files/cards";
   import FolderTree from "./files/FolderTree.svelte";
@@ -28,13 +32,13 @@
   import { bar, theirsBar, type Answer, type Bar as Notice } from "./problems/bars";
   import { createSaver } from "./save/saver";
   import Settings from "./settings/Settings.svelte";
-  import type { Look, Recent, Saved, Tab } from "./start/shell";
+  import type { Look, Recent, Saved, Tab, TagColor } from "./start/shell";
   import { close, cycle, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
   import Status from "./status/Status.svelte";
   import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
 
-  let { engine, path, drafts, finish, pickSave, onsave, folders, pending, onready, restore, onkeep, onchoose, onforget, look, onlook }: {
+  let { engine, path, drafts, finish, pickSave, onsave, folders, pending, onready, restore, onkeep, onchoose, onforget, look, onlook, tagColors, ontagcolor }: {
     engine: Engine;
     /** Null when there is no folder to open. */
     path: string | null;
@@ -56,6 +60,8 @@
     onchoose: (ready: () => Promise<boolean>, picked?: string) => void;
     look: Look;
     onlook: (look: Look) => void;
+    tagColors: Record<string, TagColor>;
+    ontagcolor: (name: string, color: TagColor) => void;
   } = $props();
 
   let library = $state.raw<Library>({ path: "", status: "reading", reason: "", entries: [] });
@@ -128,6 +134,7 @@
 
   let layout: Layout;
   let editor = $state<Editor>();
+  let noteTags = $state.raw<{ tags: string[]; editable: boolean }>({ tags: [], editable: true });
   type Doc = { note?: Note; problem?: string; slow?: boolean; caret?: number };
   let tabs = $state.raw<Tabs>(none);
   /** What is known about each open tab. */
@@ -314,6 +321,32 @@
     if (counted && at) untrack(() => void countLinks(at));
   });
 
+  /** The tags of every note, as far as they are indexed. */
+  let noted = $state.raw<NoteTags[]>([]);
+  let tagFetches = 0;
+  async function countTags() {
+    const turn = ++tagFetches;
+    try {
+      const found = await engine.call("note_tags", {});
+      // While counting again, what was shown stays.
+      if (turn === tagFetches && found.state === "ready") noted = found.value;
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+  const tags = $derived(tally(noted));
+  const tagsOf = $derived(new Map(noted.map((note) => [note.path, note.tags])));
+  /** The tag whose notes the cards show, by its name in lower case; "" for none. */
+  let chosenTag = $state("");
+  $effect(() => {
+    if (chosenTag !== stillThere(chosenTag, tags)) chosenTag = "";
+  });
+  const onlyTagged = $derived(chosenTag ? new Set(tagged(noted, chosenTag)) : undefined);
+  $effect(() => {
+    void linked;
+    if (counted) untrack(() => void countTags());
+  });
+
   async function openAt(at: string, line: number) {
     await openNote(at);
     if (tabs.active === at && docs.get(at)?.note) editor?.goToLine(line);
@@ -373,6 +406,7 @@
     expanded = new Set([...expanded, ...parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("/"))]);
     selected = file;
     if (folder && !file.startsWith(`${folder}/`)) picked = "";
+    chosenTag = "";
     return file;
   }
 
@@ -748,6 +782,17 @@
     {#if active?.note}
       {const name = $derived(noteName(tabs.active!))}
       <h1 class="title" style:--zoom={look.zoom} title={name}>{name}</h1>
+      <Row
+        tags={noteTags.tags}
+        editable={noteTags.editable}
+        {locked}
+        known={tags.map((tag) => tag.name)}
+        colors={tagColors}
+        zoom={look.zoom}
+        onadd={(tag) => editor?.tag("add", tag)}
+        onremove={(tag) => editor?.tag("remove", tag)}
+        oncolor={ontagcolor}
+      />
     {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
     <div class={["open", { away: !active?.note }]}>
@@ -764,6 +809,7 @@
         onfollow={follow}
         {linked}
         {targets}
+        ontags={(found) => (noteTags = found)}
       />
     </div>
   </div>
@@ -787,7 +833,22 @@
           {onforget}
         />
       {:else}
-        <FolderTree {library} {folder} bind:expanded onpick={(at) => (picked = at)} />
+        <FolderTree
+          {library}
+          folder={chosenTag ? undefined : folder}
+          bind:expanded
+          onpick={(at) => {
+            picked = at;
+            chosenTag = "";
+          }}
+        />
+        <List
+          {tags}
+          colors={tagColors}
+          chosen={chosenTag}
+          skipped={index?.state === "ready" ? index.skipped : 0}
+          onpick={(key) => (chosenTag = key)}
+        />
       {/if}
     </Sidebar>
     {#if library.status !== "none" && library.status !== "unreadable"}
@@ -796,7 +857,10 @@
         <NoteCards
           {engine}
           {library}
-          {folder}
+          folder={chosenTag ? "" : folder}
+          only={onlyTagged}
+          tags={tagsOf}
+          colors={tagColors}
           current={tabs.active && !isDraft(tabs.active) ? tabs.active : undefined}
           bind:selected
           onopen={openNote}
