@@ -55,3 +55,11 @@
 - Alternatives: in-memory search, rejected because startup would read every note.
 - Consequences: index rebuild and query escaping have to be handled.
 - Evidence: `docs/architecture/technical-architecture.md`
+
+## 8. Redesign after the owner's mockup
+- Date: 2026-12-23. Status: Accepted by the user
+- Context: the owner wants a light window with a sidebar, note cards and a right panel.
+- Decision: copy the look and layout in steps, keeping files local, Markdown marks visible, links and graph in the right panel, and a formatting toolbar.
+- Alternatives: accounts, members and shared workspaces (they need a server); a formatted view (needs another editor).
+- Consequences: the earlier design direction and "No toolbar" in `DESIGN.md` are replaced as each step lands.
+- Evidence: `docs/specs/2026-12-23-redesign.md`
