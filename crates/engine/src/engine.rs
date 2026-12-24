@@ -11,7 +11,7 @@ use crate::{
     note, recovery,
     recovery::Recovery,
     recycle::recycle,
-    rename, render,
+    rename, render, single,
     watch::{Watch, notifier},
     write,
 };
@@ -364,7 +364,6 @@ impl Engine {
         }))
     }
 
-    /// The notes that link to the one at `path`, asked before it is deleted.
     /// Wiki links are read as written in the note at `path`.
     pub fn render(&mut self, path: &str, text: &str) -> Answer<String> {
         let open = self.open()?;
@@ -410,6 +409,32 @@ impl Engine {
         image::save(&self.open()?.folder, data)
     }
 
+    /// Takes the file the user chose in the dialog.
+    pub fn open_file(&mut self, chosen: &Path) -> Answer<Chosen> {
+        let real = fs::canonicalize(chosen).map_err(io_error)?;
+        if let Some(open) = &self.open
+            && let Ok(inside) = real.strip_prefix(open.folder.root())
+        {
+            let parts: Vec<_> = inside.iter().map(|part| part.to_string_lossy()).collect();
+            let path = parts.join("/");
+            if open.folder.note_path(&path).is_ok() {
+                return Ok(Chosen::Note { path });
+            }
+        }
+        let path = single::pick(&self.data, &real)?;
+        Ok(Chosen::File { path })
+    }
+
+    pub fn read_file(&mut self, path: &str) -> Answer<Note> {
+        single::read(&self.data, path)
+    }
+
+    pub fn save_file(&mut self, path: &str, text: &str, base: &str, edit: u32) -> Answer<Saved> {
+        let _ = edit;
+        single::save(&self.data, path, text, base)
+    }
+
+    /// The notes that link to the one at `path`, asked before it is deleted.
     pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
         Ok(match self.backlinks(path)? {
             Counted::Ready { value } => {
@@ -595,6 +620,13 @@ mod tests {
             Call::FullGraph {} => value(engine.full_graph()),
             Call::Render { path, text } => value(engine.render(&path, &text)),
             Call::SaveImage { data } => value(engine.save_image(&data)),
+            Call::ReadFile { path } => value(engine.read_file(&path)),
+            Call::SaveFile {
+                path,
+                text,
+                base_version,
+                edit,
+            } => value(engine.save_file(&path, &text, &base_version, edit)),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }
@@ -703,7 +735,6 @@ mod tests {
         assert!(ran >= 12, "only {ran} scenarios ran");
     }
 
-    /// A moved folder raises no notification, so this is how it is noticed.
     #[test]
     fn the_whole_graph_holds_every_note_once_and_marks_missing_ones() {
         let notes = TestDir::new("engine-whole-notes");
@@ -797,6 +828,7 @@ mod tests {
         engine.write_export(&page, &away.0.join("copy.md")).unwrap();
     }
 
+    /// A moved folder raises no notification, so this is how it is noticed.
     #[test]
     fn rescan_of_an_unreachable_folder_still_asks_for_a_scan() {
         let outer = TestDir::new("engine-moved");

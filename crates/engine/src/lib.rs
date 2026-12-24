@@ -17,6 +17,7 @@ mod rename;
 mod rename_tests;
 mod render;
 mod search;
+mod single;
 mod tags;
 pub mod watch;
 pub mod write;

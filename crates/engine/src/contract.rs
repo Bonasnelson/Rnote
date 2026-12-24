@@ -96,6 +96,15 @@ pub struct Note {
     pub read_only: Option<ReadOnlyReason>,
 }
 
+/// What the user chose in the file dialog: a note of the open folder, by its
+/// path in it, or a file elsewhere, by its full path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Chosen {
+    Note { path: String },
+    File { path: String },
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct Saved {
     pub version: String,
@@ -348,6 +357,18 @@ pub enum Call {
     SaveImage {
         data: String,
     },
+    /// Asks for a file in a dialog. Only a file chosen this way can be read or
+    /// saved by its full path.
+    OpenFile {},
+    ReadFile {
+        path: String,
+    },
+    SaveFile {
+        path: String,
+        text: String,
+        base_version: String,
+        edit: u32,
+    },
     NoteNames {},
     NoteTags {},
     Search {
@@ -391,6 +412,11 @@ pub struct Results {
     pub export_html: Option<String>,
     /// The picture's path in the folder.
     pub save_image: String,
+    /// None if the user cancelled.
+    pub open_file: Option<Chosen>,
+    /// Like `read_note`, with the full path.
+    pub read_file: Note,
+    pub save_file: Saved,
     pub note_names: Vec<NoteName>,
     /// Every note that has a tag, by path.
     pub note_tags: Counted<Vec<NoteTags>>,

@@ -129,19 +129,25 @@ fn read_bytes(file: &Path) -> Result<Vec<u8>, EngineError> {
 
 /// The path of the file `name` beside the note at `path`.
 fn sibling(path: &str, name: &str) -> String {
-    match path.rsplit_once('/') {
-        Some((directory, _)) => format!("{directory}/{name}"),
+    // A file outside the folder is called by its full Windows path.
+    match path.rfind(['/', '\\']) {
+        Some(at) => format!("{}{name}", &path[..=at]),
         None => name.to_owned(),
     }
 }
 
 pub fn read(folder: &Folder, path: &str) -> Result<Note, EngineError> {
-    let file = folder.note_path(path)?;
-    let bytes = read_bytes(&file)?;
+    read_at(&folder.note_path(path)?, path)
+}
+
+/// Reads `file`, which the caller has checked, as the note the interface calls
+/// `path`.
+pub(crate) fn read_at(file: &Path, path: &str) -> Result<Note, EngineError> {
+    let bytes = read_bytes(file)?;
     let (text, read_only) = match decode(&bytes) {
         Some((_, text)) => (
             text,
-            is_read_only(&file)?.then_some(ReadOnlyReason::Attribute),
+            is_read_only(file)?.then_some(ReadOnlyReason::Attribute),
         ),
         None => (
             String::from_utf8_lossy(&bytes).into_owned(),
@@ -163,8 +169,17 @@ pub fn save(
     text: &str,
     base_version: &str,
 ) -> Result<Saved, EngineError> {
-    let file = folder.note_path(path)?;
-    let bytes = read_bytes(&file)?;
+    save_at(&folder.note_path(path)?, path, text, base_version)
+}
+
+/// `save` for a file the caller has checked.
+pub(crate) fn save_at(
+    file: &Path,
+    path: &str,
+    text: &str,
+    base_version: &str,
+) -> Result<Saved, EngineError> {
+    let bytes = read_bytes(file)?;
     let current = version(&bytes);
     if current != base_version {
         return Err(EngineError::Conflict {
@@ -172,7 +187,7 @@ pub fn save(
             their_copy: None,
         });
     }
-    let read_only = is_read_only(&file)?;
+    let read_only = is_read_only(file)?;
     let Some((encoding, old)) = decode(&bytes).filter(|_| !read_only) else {
         return Err(EngineError::ReadOnly);
     };
@@ -181,7 +196,7 @@ pub fn save(
         return Ok(Saved { version: current });
     }
     let saved = version(&new);
-    match write::replace(&file, &new, &current).map_err(io_error)? {
+    match write::replace(file, &new, &current).map_err(io_error)? {
         None => Ok(Saved { version: saved }),
         Some(name) => Err(EngineError::Conflict {
             version: saved,

@@ -3,6 +3,7 @@
 
 use rnotes_engine::{contract::*, engine::Engine};
 use std::{
+    path::PathBuf,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         mpsc::{self, Receiver, RecvTimeoutError},
@@ -11,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow, Wry, ipc::Invoke};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// One lock for all commands and scans, so writes never overlap.
 type Shared = Arc<Mutex<Engine>>;
@@ -43,6 +44,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         render,
         export_html,
         save_image,
+        open_file,
+        read_file,
+        save_file,
         note_names,
         note_tags,
         search,
@@ -285,6 +289,45 @@ async fn save_image(app: AppHandle, data: String) -> Result<String, EngineError>
 }
 
 #[tauri::command]
+async fn open_file(app: AppHandle, window: WebviewWindow) -> Result<Option<Chosen>, EngineError> {
+    let engine = engine(&app)?;
+    // The engine is not locked while the dialog waits, so saving goes on.
+    let chosen = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("Markdown and text", &["md", "markdown", "txt"])
+        .blocking_pick_file();
+    let Some(chosen) = chosen else {
+        return Ok(None);
+    };
+    lock(&engine).open_file(&on_disk(chosen)?).map(Some)
+}
+
+#[tauri::command]
+async fn read_file(app: AppHandle, path: String) -> Result<Note, EngineError> {
+    lock(&engine(&app)?).read_file(&path)
+}
+
+#[tauri::command]
+async fn save_file(
+    app: AppHandle,
+    path: String,
+    text: String,
+    base_version: String,
+    edit: u32,
+) -> Result<Saved, EngineError> {
+    lock(&engine(&app)?).save_file(&path, &text, &base_version, edit)
+}
+
+/// The path of what a file dialog answered with.
+fn on_disk(chosen: FilePath) -> Result<PathBuf, EngineError> {
+    chosen.into_path().map_err(|error| EngineError::Other {
+        message: error.to_string(),
+    })
+}
+
+#[tauri::command]
 async fn export_html(
     app: AppHandle,
     window: WebviewWindow,
@@ -305,9 +348,7 @@ async fn export_html(
     else {
         return Ok(None);
     };
-    let to = chosen.into_path().map_err(|error| EngineError::Other {
-        message: error.to_string(),
-    })?;
+    let to = on_disk(chosen)?;
     lock(&engine).write_export(&page, &to)?;
     Ok(Some(to.to_string_lossy().into_owned()))
 }

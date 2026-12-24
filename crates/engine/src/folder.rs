@@ -55,6 +55,15 @@ pub(crate) fn is_note(name: &str) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
 }
 
+/// A canonical path as people write it, without the `\\?\` Windows adds.
+pub(crate) fn plain(path: &Path) -> String {
+    let full = path.to_string_lossy();
+    match full.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => full.strip_prefix(r"\\?\").unwrap_or(&full).to_owned(),
+    }
+}
+
 pub struct Folder {
     /// Canonical, so in the `\\?\` form that takes paths over 260 characters.
     root: PathBuf,
@@ -78,11 +87,7 @@ impl Folder {
     }
 
     pub fn info(&self) -> FolderInfo {
-        let full = self.root.to_string_lossy();
-        let path = match full.strip_prefix(r"\\?\UNC\") {
-            Some(share) => format!(r"\\{share}"),
-            None => full.strip_prefix(r"\\?\").unwrap_or(&full).to_owned(),
-        };
+        let path = plain(&self.root);
         let name = match self.root.file_name() {
             Some(name) => name.to_string_lossy().into_owned(),
             None => path.clone(),

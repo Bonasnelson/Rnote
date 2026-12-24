@@ -5,7 +5,7 @@
 //! with before the next write and when the folder opens.
 
 use crate::{
-    folder::{Folder, is_hidden},
+    folder::{Folder, is_hidden, is_note},
     note::version,
 };
 use std::{
@@ -68,7 +68,13 @@ fn stem(note: &Path) -> String {
 }
 
 fn leftover(note: &Path, mark: &str) -> PathBuf {
-    note.with_file_name(format!(".{}{mark}", stem(note)))
+    // The folder's sweep takes a note's leftovers by its stem. Another file keeps
+    // its whole name and ends otherwise, so "a.txt" never shares one with "a.md".
+    let name = match note.file_name().and_then(|name| name.to_str()) {
+        Some(name) if !is_note(name) => format!(".{name}{mark}o"),
+        _ => format!(".{}{mark}", stem(note)),
+    };
+    note.with_file_name(name)
 }
 
 /// "X (label).md", then "X (label 2).md", with X cut if the name would be too long.
@@ -77,11 +83,12 @@ pub(crate) fn numbered_name(note: &Path, label: &str, number: u32) -> String {
         1 => format!(" ({label})"),
         _ => format!(" ({label} {number})"),
     };
+    let extension = note.extension().unwrap_or("md".as_ref()).to_string_lossy();
     let mut stem = stem(note);
-    while stem.encode_utf16().count() + suffix.len() > 252 {
+    while stem.encode_utf16().count() + suffix.len() + extension.len() > 254 {
         stem.pop();
     }
-    format!("{stem}{suffix}.md")
+    format!("{stem}{suffix}.{extension}")
 }
 
 /// Gives a leftover file a visible name beside its note.
@@ -97,7 +104,7 @@ fn keep(note: &Path, file: &Path, label: &str) -> io::Result<String> {
 }
 
 /// Deals with what an interrupted write of this note left behind.
-fn settle(note: &Path) -> io::Result<()> {
+pub(crate) fn settle(note: &Path) -> io::Result<()> {
     let (temp, backup) = (leftover(note, TEMP), leftover(note, BACKUP));
     if backup.try_exists()? {
         if note.try_exists()? {
@@ -523,5 +530,20 @@ mod tests {
         let long = format!("{}.md", "n".repeat(252));
         let copied = save_copy(&folder, &long, "mine").unwrap().path;
         assert_eq!(copied, format!("{} (my copy).md", "n".repeat(242)));
+    }
+
+    #[test]
+    fn a_text_file_shares_nothing_with_the_note_of_the_same_name() {
+        let dir = TestDir::new("write-text-file");
+        let (note, other) = (dir.0.join("a.md"), dir.0.join("a.txt"));
+        assert_ne!(leftover(&note, BACKUP), leftover(&other, BACKUP));
+        assert_eq!(numbered_name(&other, "their copy", 1), "a (their copy).txt");
+
+        // The sweep of the folder takes a note's leftovers only.
+        fs::write(leftover(&other, BACKUP), "other").unwrap();
+        sweep(&Folder::open(&dir.0).unwrap());
+        assert!(!note.exists());
+        settle(&other).unwrap();
+        assert_eq!(fs::read_to_string(&other).unwrap(), "other");
     }
 }
