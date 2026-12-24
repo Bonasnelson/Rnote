@@ -22,6 +22,8 @@ type Changed = Arc<dyn Fn() + Send + Sync>;
 
 struct Open {
     folder: Folder,
+    /// The path it was opened by, which is what a retry sends again.
+    asked: String,
     recovery: Recovery,
     watch: Watch,
     /// Held only for its notifications, which stop when it is dropped.
@@ -79,6 +81,11 @@ impl Engine {
     }
 
     pub fn open_folder(&mut self, path: &str) -> Answer<FolderInfo> {
+        // Another folder that fails to open must not leave the last one answering
+        // for it. A retry of the same one keeps it, so typing is still kept.
+        if self.open.as_ref().is_some_and(|open| open.asked != path) {
+            self.open = None;
+        }
         let folder = Folder::open(Path::new(path))?;
         write::sweep(&folder);
         let watch = Watch::new(&folder)?;
@@ -86,6 +93,7 @@ impl Engine {
         self.open = Some(Open {
             recovery: Recovery::new(&self.data, &folder),
             watch,
+            asked: path.to_owned(),
             _notifier: notifications(&self.changed, &folder),
             folder,
         });
@@ -371,6 +379,40 @@ mod tests {
             engine.scan(Instant::now())[..],
             [Event::FolderUnavailable(_)]
         ));
+    }
+
+    #[test]
+    fn another_folder_that_cannot_open_closes_the_one_before() {
+        let notes = TestDir::new("engine-switch-notes");
+        let data = TestDir::new("engine-switch-data");
+        notes.write("a.md", "one\n");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        engine.open_folder(notes.0.to_str().unwrap()).unwrap();
+
+        let missing = notes.0.join("missing");
+        assert!(engine.open_folder(missing.to_str().unwrap()).is_err());
+
+        assert!(matches!(
+            engine.list_entries(),
+            Err(EngineError::FolderUnavailable { .. })
+        ));
+    }
+
+    #[test]
+    fn retrying_a_lost_folder_still_keeps_typing() {
+        let outer = TestDir::new("engine-retry");
+        let data = TestDir::new("engine-retry-data");
+        outer.write("notes/a.md", "one\n");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        let notes = outer.0.join("notes");
+        let notes = notes.to_str().unwrap();
+        engine.open_folder(notes).unwrap();
+
+        fs::rename(notes, outer.0.join("away")).unwrap();
+        assert!(engine.open_folder(notes).is_err());
+
+        engine.keep_unsaved("a.md", "two\n", "v1", 1).unwrap();
+        assert_eq!(engine.list_recovery().unwrap().len(), 1);
     }
 
     #[test]
