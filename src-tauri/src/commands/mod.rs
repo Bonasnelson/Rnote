@@ -37,6 +37,10 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         history,
         read_history,
         keep_history,
+        canvases,
+        read_canvas,
+        create_canvas,
+        save_canvas,
         rename_preview,
         rename_note,
         delete_preview,
@@ -239,6 +243,31 @@ async fn read_history(
 #[tauri::command]
 async fn keep_history(app: AppHandle, path: String) -> Result<(), EngineError> {
     lock(&engine(&app)?).keep_history(&path)
+}
+
+#[tauri::command]
+async fn canvases(app: AppHandle) -> Result<Vec<String>, EngineError> {
+    lock(&engine(&app)?).canvases()
+}
+
+#[tauri::command]
+async fn read_canvas(app: AppHandle, path: String) -> Result<Note, EngineError> {
+    lock(&engine(&app)?).read_canvas(&path)
+}
+
+#[tauri::command]
+async fn create_canvas(app: AppHandle, path: String) -> Result<NoteVersion, EngineError> {
+    lock(&engine(&app)?).create_canvas(&path)
+}
+
+#[tauri::command]
+async fn save_canvas(
+    app: AppHandle,
+    path: String,
+    text: String,
+    base_version: String,
+) -> Result<Saved, EngineError> {
+    lock(&engine(&app)?).save_canvas(&path, &text, &base_version)
 }
 
 #[tauri::command]

@@ -84,6 +84,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
   const recovery = new Map<string, Recovery>();
   // Earlier texts of each note, oldest first; the id is when it was kept.
   const kept = new Map<string, { id: number; text: string }[]>();
+  const boards = new Map<string, string>(); // canvases
   const keepCopy = (path: string, text: string) => {
     const copies = kept.get(path) ?? [];
     const newest = copies.at(-1);
@@ -325,6 +326,30 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       if (locked.has(found)) reject({ kind: "read_only" });
       keepCopy(found, files.get(found)!);
       return null;
+    },
+    canvases: () => [...boards.keys()].sort(),
+    read_canvas: ({ path }) => {
+      const text = boards.get(path) ?? reject({ kind: "not_found" });
+      return { path, text, version: versionOf(text), readOnly: null };
+    },
+    create_canvas: ({ path }) => {
+      if (boards.has(path)) reject({ kind: "already_exists" });
+      const text = '{"nodes":[],"edges":[]}\n';
+      boards.set(path, text);
+      return { path, version: versionOf(text) };
+    },
+    save_canvas: ({ path, text, baseVersion }) => {
+      const version = versionOf(boards.get(path) ?? reject({ kind: "not_found" }));
+      if (version !== baseVersion) reject({ kind: "conflict", version, theirCopy: null });
+      try {
+        const board = JSON.parse(text);
+        if (!board || Array.isArray(board) || typeof board !== "object") throw 0;
+        if (["nodes", "edges"].some((key) => key in board && !Array.isArray(board[key]))) throw 0;
+      } catch {
+        reject({ kind: "other", message: "not a canvas, or over 5 MB" });
+      }
+      boards.set(path, text);
+      return { version: versionOf(text) };
     },
     list_recovery: () => [...recovery.values()].map(({ path, text, baseVersion }) => ({ path, text, baseVersion })),
     discard_recovery: ({ path }) => {

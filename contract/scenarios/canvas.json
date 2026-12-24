@@ -1,0 +1,52 @@
+{
+  "name": "canvas",
+  "phase": 4,
+  "folder": { "files": { "a.md": "one" } },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    { "call": { "request": { "command": "canvases", "args": {} }, "ok": [] } },
+    {
+      "call": {
+        "request": { "command": "create_canvas", "args": { "path": "plan.canvas" } },
+        "capture": { "v1": "version" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "create_canvas", "args": { "path": "plan.canvas" } },
+        "error": { "kind": "already_exists" }
+      }
+    },
+    { "call": { "request": { "command": "canvases", "args": {} }, "ok": ["plan.canvas"] } },
+    {
+      "call": {
+        "request": { "command": "read_canvas", "args": { "path": "plan.canvas" } },
+        "ok": { "text": "{\"nodes\":[],\"edges\":[]}\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_canvas", "args": { "path": "plan.canvas", "text": "{\"nodes\":{}}", "baseVersion": "$v1" } },
+        "error": { "kind": "other" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_canvas", "args": { "path": "plan.canvas", "text": "{\"nodes\":[]}", "baseVersion": "$v1" } }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_canvas", "args": { "path": "plan.canvas", "text": "{}", "baseVersion": "$v1" } },
+        "error": { "kind": "conflict" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_canvas", "args": { "path": "plan.canvas" } },
+        "ok": { "text": "{\"nodes\":[]}" }
+      }
+    }
+  ]
+}

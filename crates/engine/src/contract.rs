@@ -524,6 +524,21 @@ pub enum Call {
     KeepHistory {
         path: String,
     },
+    /// The paths of the folder's canvases (`*.canvas`, JSON Canvas 1.0).
+    Canvases {},
+    ReadCanvas {
+        path: String,
+    },
+    /// A new empty board, never over an existing file.
+    CreateCanvas {
+        path: String,
+    },
+    /// `text` is the whole file.
+    SaveCanvas {
+        path: String,
+        text: String,
+        base_version: String,
+    },
     RenamePreview {
         path: String,
         new_path: String,
@@ -657,6 +672,10 @@ pub struct Results {
     pub history: Vec<HistoryEntry>,
     pub read_history: HistoryText,
     pub keep_history: (),
+    pub canvases: Vec<String>,
+    pub read_canvas: Note,
+    pub create_canvas: NoteVersion,
+    pub save_canvas: Saved,
     /// The other notes whose links will be rewritten.
     pub rename_preview: Counted<Vec<String>>,
     pub rename_note: Renamed,

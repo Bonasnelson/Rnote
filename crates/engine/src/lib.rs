@@ -1,5 +1,6 @@
 //! Files, parsing, index, search, links and graph data. No Tauri here.
 
+mod canvas;
 pub mod clip;
 pub mod contract;
 mod date;

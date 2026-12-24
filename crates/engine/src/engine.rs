@@ -2,6 +2,7 @@
 //! the contract scenarios both go through here.
 
 use crate::{
+    canvas,
     contract::*,
     folder::{Folder, io_error, is_note, unavailable},
     graph,
@@ -299,6 +300,22 @@ impl Engine {
                 .keep(path, &note.text, crate::history::now())
                 .map_err(io_error)
         })
+    }
+
+    pub fn canvases(&mut self) -> Answer<Vec<String>> {
+        self.within(|open| canvas::list(&open.folder))
+    }
+
+    pub fn read_canvas(&mut self, path: &str) -> Answer<Note> {
+        self.within(|open| canvas::read(&open.folder, path))
+    }
+
+    pub fn create_canvas(&mut self, path: &str) -> Answer<NoteVersion> {
+        self.within(|open| canvas::create(&open.folder, path))
+    }
+
+    pub fn save_canvas(&mut self, path: &str, text: &str, base: &str) -> Answer<Saved> {
+        self.within(|open| canvas::save(&open.folder, path, text, base))
     }
 
     /// The events due at `now`.
@@ -792,6 +809,14 @@ mod tests {
             Call::History { path } => value(engine.history(&path)),
             Call::ReadHistory { path, id } => value(engine.read_history(&path, &id)),
             Call::KeepHistory { path } => value(engine.keep_history(&path)),
+            Call::Canvases {} => value(engine.canvases()),
+            Call::ReadCanvas { path } => value(engine.read_canvas(&path)),
+            Call::CreateCanvas { path } => value(engine.create_canvas(&path)),
+            Call::SaveCanvas {
+                path,
+                text,
+                base_version,
+            } => value(engine.save_canvas(&path, &text, &base_version)),
             Call::ResolveLinks { from, targets } => value(engine.resolve_links(&from, &targets)),
             Call::Backlinks { path } => value(engine.backlinks(&path)),
             Call::OutgoingLinks { path } => value(engine.outgoing_links(&path)),
