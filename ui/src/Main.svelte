@@ -14,6 +14,7 @@
   import { draftId, draftName, draftTab, isDraft, saveTarget, writeDraft, type createDrafts } from "./drafts/drafts";
   import Editor from "./editor/Editor.svelte";
   import type { Followed } from "./editor/links";
+  import { base64 } from "./editor/picture";
   import Preview from "./editor/Preview.svelte";
   import Toolbar from "./editor/Toolbar.svelte";
   import List from "./tags/List.svelte";
@@ -466,6 +467,21 @@
   function refuse(at: string, text: string, failure = true) {
     refused = { at, text, failure };
     return undefined;
+  }
+
+  /** A pasted picture goes into the folder's attachments; the note gets its path. */
+  async function savePicture(picture: File) {
+    const at = tabs.active!;
+    if (library.status !== "ready") {
+      refuse(at, "To paste a picture, first save the note into a folder (Ctrl+S).", false);
+      return null;
+    }
+    try {
+      return (await engine.call("save_image", { data: await base64(picture) })) as string;
+    } catch (error) {
+      refuse(at, `Picture not pasted. ${reason(error)}`);
+      return null;
+    }
   }
 
   /** A draft has no file, so its links are read from the top folder. */
@@ -1074,6 +1090,7 @@
         {linked}
         {targets}
         waits={(at) => held.has(at)}
+        onpicture={savePicture}
         ontags={(found) => (readTags = { of: shownId, ...found })}
       />
       </div>

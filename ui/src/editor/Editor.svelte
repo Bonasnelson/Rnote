@@ -15,11 +15,12 @@ import { finder, setFind, type Query } from "./find";
   import { noteShelf } from "./state";
   import { readTags } from "../engine/tags";
   import { base, out, time } from "../theme/motion";
+  import { pictureIn } from "./picture";
   import { addTag, removeTag } from "./tags";
   import { zoomed } from "./zoom";
 
   // No path while there is nothing to show: the view keeps the last note until there is.
-  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit, resolve, onfollow, linked, targets, ontags, waits }: {
+  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit, resolve, onfollow, linked, targets, ontags, waits, onpicture }: {
     path?: string;
     text?: string;
     caret?: number;
@@ -38,6 +39,8 @@ import { finder, setFind, type Query } from "./find";
     ontags: (found: { tags: string[]; editable: boolean }) => void;
     /** True while the note at `path` is being renamed or deleted: typing in it waits. */
     waits: (path: string) => boolean;
+    /** Saves a pasted picture and answers its path from the top folder, or null when it was refused. */
+    onpicture: (picture: File) => Promise<string | null>;
   } = $props();
 
   // Only the front matter is read, and that is looked for in the first 200 lines.
@@ -57,6 +60,15 @@ import { finder, setFind, type Query } from "./find";
       if (!update.docChanged || shelf.current === undefined) return;
       onedit(shelf.current, update.state.doc);
       report(update.state.doc);
+    }),
+    EditorView.domEventHandlers({
+      paste(event, view) {
+        const picture = pictureIn(event.clipboardData);
+        if (!picture || view.state.readOnly) return false;
+        event.preventDefault();
+        void insert(shelf.current!, picture);
+        return true;
+      },
     }),
     linking({ ask: (links) => resolve(shelf.current!, links), follow: (link) => onfollow(link) }),
     linkCompletion(() => targets(shelf.current!)),
@@ -95,6 +107,13 @@ import { finder, setFind, type Query } from "./find";
     void linked;
     untrack(() => view?.dispatch({ effects: askAgain.of(null) }));
   });
+
+  async function insert(at: string, picture: File) {
+    const saved = await onpicture(picture);
+    // shortcut: a tab switch during the save leaves the file without a link; carry it over if saves get slow.
+    if (saved === null || !view || shelf.current !== at) return;
+    view.dispatch(view.state.replaceSelection(`![](${saved})`), { userEvent: "input.paste", scrollIntoView: true });
+  }
 
   export const focus = () => view?.focus();
 
