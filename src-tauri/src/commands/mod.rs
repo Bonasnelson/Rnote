@@ -1,6 +1,8 @@
 //! Thin adapter from contract calls to the engine.
 //! Commands are async so they run off the window's main thread.
 
+mod ai;
+mod ai_key;
 mod clipper;
 mod fetch;
 mod media;
@@ -59,6 +61,12 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         attach,
         save_recording,
         clip_page,
+        ai_settings,
+        ai_configure,
+        ai_models,
+        ai_edit,
+        ai_suggest,
+        ai_ask,
         open_file,
         read_file,
         save_file,
@@ -451,6 +459,46 @@ async fn clip_page(
     whole_page: bool,
 ) -> Result<NoteVersion, EngineError> {
     clipper::clip(app, url, whole_page).await
+}
+
+#[tauri::command]
+async fn ai_settings(app: AppHandle) -> Result<AiSettings, EngineError> {
+    ai::settings(&app)
+}
+
+#[tauri::command]
+async fn ai_configure(
+    app: AppHandle,
+    provider: AiProvider,
+    local_model: String,
+    cloud_model: String,
+    key: Option<String>,
+) -> Result<AiSettings, EngineError> {
+    ai::configure(&app, provider, &local_model, &cloud_model, key)
+}
+
+#[tauri::command]
+async fn ai_models() -> Result<Vec<String>, EngineError> {
+    ai::models().await
+}
+
+#[tauri::command]
+async fn ai_edit(app: AppHandle, action: AiAction, text: String) -> Result<AiText, EngineError> {
+    ai::edit(app, action, text).await
+}
+
+#[tauri::command]
+async fn ai_suggest(
+    app: AppHandle,
+    path: String,
+    text: String,
+) -> Result<AiSuggestions, EngineError> {
+    ai::suggest(app, path, text).await
+}
+
+#[tauri::command]
+async fn ai_ask(app: AppHandle, question: String) -> Result<AiAnswer, EngineError> {
+    ai::answer(app, question).await
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 //! Files, parsing, index, search, links and graph data. No Tauri here.
 
+pub mod assist;
 mod automation;
 mod canvas;
 pub mod clip;

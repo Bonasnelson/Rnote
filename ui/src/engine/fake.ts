@@ -82,6 +82,13 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     times.set(path, Date.now());
   };
   const recovery = new Map<string, Recovery>();
+  // The fake calls no model: it answers from the files it holds.
+  const ai = { provider: "off" as "off" | "local" | "cloud", localModel: "", cloudModel: "", hasKey: false };
+  const aiOn = () => {
+    const off = (message: string) => reject({ kind: "other", message });
+    if (ai.provider === "off") off("AI is turned off. Turn it on in the AI settings.");
+    if (ai.provider === "cloud" && !ai.hasKey) off("Add your Claude API key in the AI settings.");
+  };
   // Earlier texts of each note, oldest first; the id is when it was kept.
   const kept = new Map<string, { id: number; text: string }[]>();
   const boards = new Map<string, string>(); // canvases
@@ -304,6 +311,36 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       let name = `${host}.md`;
       for (let n = 2; find(name) !== undefined; n++) name = `${host} ${n}.md`;
       return add(name, `---\nsource: '${url.trim()}'\n---\n\nClipped page.\n`);
+    },
+    ai_settings: () => ({ ...ai }),
+    ai_configure: ({ provider, localModel, cloudModel, key }) => {
+      Object.assign(ai, { provider, localModel, cloudModel });
+      if (key !== null) ai.hasKey = key.trim() !== "";
+      return { ...ai };
+    },
+    ai_models: () => ["llama3.2"],
+    ai_edit: ({ action, text }) => {
+      aiOn();
+      return { text: action === "summarise" ? `Summary: ${text.trim().split("\n")[0]}` : text.trim() };
+    },
+    ai_suggest: ({ path, text }) => {
+      aiOn();
+      const lower = text.toLowerCase();
+      const links = [...files.keys()]
+        .filter((other) => other !== path && other.toLowerCase().endsWith(".md"))
+        .map((other) => other.split("/").pop()!.slice(0, -3))
+        .filter((name) => !lower.includes(`[[${name.toLowerCase()}`));
+      return { links: links.slice(0, 5), tags: ["idea"] };
+    },
+    ai_ask: ({ question }) => {
+      aiOn();
+      const words = question.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3);
+      const sources = [...files]
+        .filter(([path, text]) => path.endsWith(".md") && words.some((word) => text.toLowerCase().includes(word)))
+        .map(([path]) => path)
+        .slice(0, 8);
+      if (sources.length === 0) return { answer: "No note uses the words of this question.", sources };
+      return { answer: `From your notes: ${sources.map((path) => `[[${path.slice(0, -3)}]]`).join(", ")}`, sources };
     },
     // The fake opens no dialog and copies nothing.
     attach: ({ paths }) => (paths.length ? paths : ["file.pdf"]).map((path) => `attachments/${path.split(/[\\/]/).pop()}`),

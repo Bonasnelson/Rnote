@@ -163,6 +163,19 @@ impl Engine {
         self.within(|open| Ok(open.folder.excerpts(paths)))
     }
 
+    /// The texts of the notes that can be read, without taking them as held by
+    /// the window.
+    pub fn texts(&mut self, paths: &[String]) -> Answer<Vec<(String, String)>> {
+        self.within(|open| {
+            Ok((paths.iter())
+                .filter_map(|path| {
+                    let note = note::read(&open.folder, path).ok()?;
+                    Some((path.clone(), note.text))
+                })
+                .collect())
+        })
+    }
+
     pub fn note_names(&mut self) -> Answer<Vec<NoteName>> {
         self.within(|open| open.folder.note_names())
     }

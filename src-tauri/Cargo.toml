@@ -22,3 +22,5 @@ base64 = "0.23.1"
 webview2-com = "0.39.1"
 # The version webview2-com is built on; needed to reach its settings interface.
 windows-core = "0.62"
+# Already built in through Tauri; used to keep the AI key in Credential Manager.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }

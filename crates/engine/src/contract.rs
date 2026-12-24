@@ -588,6 +588,57 @@ pub struct Progress {
     pub total: u32,
 }
 
+/// Where the optional AI runs. Off until the user chooses.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum AiProvider {
+    #[default]
+    Off,
+    /// Ollama on this PC.
+    Local,
+    /// Claude, with the user's own key.
+    Cloud,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AiSettings {
+    pub provider: AiProvider,
+    /// Empty: the first model Ollama has.
+    pub local_model: String,
+    /// Empty: the app's usual model.
+    pub cloud_model: String,
+    /// The key itself is never answered.
+    pub has_key: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum AiAction {
+    Summarise,
+    Rewrite,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct AiText {
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct AiSuggestions {
+    /// Link targets of notes that exist and are not linked yet.
+    pub links: Vec<String>,
+    /// Tags the note does not have, without "#".
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct AiAnswer {
+    pub answer: String,
+    /// The paths of the notes used.
+    pub sources: Vec<String>,
+}
+
 /// Every command and its arguments.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(
@@ -707,6 +758,29 @@ pub enum Call {
     ClipPage {
         url: String,
         whole_page: bool,
+    },
+    AiSettings {},
+    /// `key` none keeps the key there is, and empty removes it.
+    AiConfigure {
+        provider: AiProvider,
+        local_model: String,
+        cloud_model: String,
+        key: Option<String>,
+    },
+    /// The models Ollama has on this PC.
+    AiModels {},
+    /// Answers new text for a selection; nothing is changed.
+    AiEdit {
+        action: AiAction,
+        text: String,
+    },
+    /// `text` is the note as it is in the window.
+    AiSuggest {
+        path: String,
+        text: String,
+    },
+    AiAsk {
+        question: String,
     },
     /// Copies files into "attachments"; with none given, asks for them.
     Attach {
@@ -837,6 +911,12 @@ pub struct Results {
     pub attach: Vec<String>,
     pub save_recording: String,
     pub clip_page: NoteVersion,
+    pub ai_settings: AiSettings,
+    pub ai_configure: AiSettings,
+    pub ai_models: Vec<String>,
+    pub ai_edit: AiText,
+    pub ai_suggest: AiSuggestions,
+    pub ai_ask: AiAnswer,
     /// None if the user cancelled.
     pub open_file: Option<Chosen>,
     pub read_file: OpenedFile,
