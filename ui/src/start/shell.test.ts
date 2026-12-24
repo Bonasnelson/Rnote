@@ -21,6 +21,14 @@ it("open_tabs_are_kept_for_each_folder", async () => {
   expect((await shell.load()).folders[0]).toMatchObject({ tabs: [{ path: "a.md", cursor: 4 }], active: "a.md" });
 });
 
+it("a_tag_colour_is_kept_by_name_in_any_case", async () => {
+  const shell = fakeShell("C:\\Notes");
+  expect((await shell.load()).tagColors).toEqual({});
+  await shell.setTagColor("Work", "green");
+  await shell.setTagColor("WORK", "red");
+  expect((await shell.load()).tagColors).toEqual({ work: "red" });
+});
+
 it("drafts_are_kept", async () => {
   const shell = fakeShell("C:\\Notes");
   expect(await shell.loadDrafts()).toEqual([]);

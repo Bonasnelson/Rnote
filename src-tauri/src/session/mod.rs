@@ -6,7 +6,7 @@ mod store;
 
 use drafts::{Draft, Drafts};
 use std::sync::atomic::{AtomicBool, Ordering};
-use store::{Place, Session, Store, Tab, Theme};
+use store::{Place, Session, Store, Tab, TagColor, Theme};
 use tauri::{
     App, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow,
     Window, WindowEvent, Wry, ipc::Invoke,
@@ -72,6 +72,11 @@ fn session_save_look(
 }
 
 #[tauri::command(async)]
+fn session_tag_color(store: State<'_, Store>, name: String, color: TagColor) -> Result<(), String> {
+    store.change(|data| data.set_tag_color(&name, color))
+}
+
+#[tauri::command(async)]
 fn session_load_drafts(files: State<'_, Drafts>) -> Result<Vec<Draft>, String> {
     files.load()
 }
@@ -98,6 +103,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         session_forget_folder,
         session_save_tabs,
         session_save_look,
+        session_tag_color,
         session_load_drafts,
         session_save_drafts,
         session_hold_close,

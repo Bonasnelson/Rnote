@@ -1,6 +1,7 @@
 //! What the shell remembers between runs, in one small JSON file.
 //! Losing the file loses no note text, so a damaged one gives defaults.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -20,6 +21,18 @@ pub enum Theme {
     Windows,
     Light,
     Dark,
+}
+
+/// The colours `DESIGN.md` allows for a tag.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum TagColor {
+    Blue,
+    Green,
+    Orange,
+    Red,
+    Pink,
+    Purple,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -68,6 +81,8 @@ pub struct Data {
     /// Recent folders, newest first.
     pub folders: Vec<Folder>,
     pub window: Option<Place>,
+    /// Keyed by the tag's name in lower case: `Work` and `work` are one tag.
+    pub tag_colors: BTreeMap<String, TagColor>,
 }
 
 impl Default for Data {
@@ -77,6 +92,7 @@ impl Default for Data {
             zoom: 1.0,
             folders: Vec::new(),
             window: None,
+            tag_colors: BTreeMap::new(),
         }
     }
 }
@@ -112,6 +128,10 @@ impl Data {
         self.theme = theme;
         self.zoom = zoom.clamp(0.7, 2.0);
     }
+
+    pub fn set_tag_color(&mut self, name: &str, color: TagColor) {
+        self.tag_colors.insert(name.to_lowercase(), color);
+    }
 }
 
 #[derive(Serialize)]
@@ -127,6 +147,8 @@ pub struct Session {
     pub theme: Theme,
     pub zoom: f64,
     pub folders: Vec<Recent>,
+    #[serde(rename = "tagColors")]
+    pub tag_colors: BTreeMap<String, TagColor>,
 }
 
 pub struct Store {
@@ -165,6 +187,7 @@ impl Store {
             theme: data.theme,
             zoom: data.zoom,
             folders: folders.collect(),
+            tag_colors: data.tag_colors,
         }
     }
 

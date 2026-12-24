@@ -116,3 +116,48 @@ fn window_off_every_screen_is_ignored() {
     assert!(!at(100, 1030).reachable(&screens));
     assert!(!at(5000, 5000).reachable(&screens));
 }
+
+#[test]
+fn settings_from_before_tag_colours_keep_folders_and_tabs() {
+    let file = dir("before-colours").join("session.json");
+    std::fs::write(
+        &file,
+        r#"{"theme":"dark","zoom":1.2,"folders":[{"path":"C:\\Notes","tabs":[{"path":"a.md","cursor":3}],"active":"a.md"}],"window":null}"#,
+    )
+    .unwrap();
+    let data = Store::open(file).data();
+    assert_eq!((data.theme, data.zoom), (Theme::Dark, 1.2));
+    assert_eq!(data.folders[0].path, "C:\\Notes");
+    assert_eq!(data.folders[0].tabs, vec![tab("a.md", 3)]);
+    assert!(data.tag_colors.is_empty());
+}
+
+#[test]
+fn a_tag_colour_is_saved_by_name_in_any_case() {
+    let file = dir("colours").join("session.json");
+    let store = Store::open(file.clone());
+    store
+        .change(|d| d.set_tag_color("Work", TagColor::Green))
+        .unwrap();
+    store
+        .change(|d| d.set_tag_color("Ideas", TagColor::Pink))
+        .unwrap();
+    store
+        .change(|d| d.set_tag_color("WORK", TagColor::Red))
+        .unwrap();
+    let again = Store::open(file);
+    let seen = serde_json::to_value(again.view()).unwrap();
+    assert_eq!(
+        seen["tagColors"],
+        serde_json::json!({"ideas": "pink", "work": "red"})
+    );
+}
+
+#[test]
+fn an_unknown_tag_colour_is_refused() {
+    assert_eq!(
+        serde_json::from_str::<TagColor>("\"purple\"").unwrap(),
+        TagColor::Purple
+    );
+    assert!(serde_json::from_str::<TagColor>("\"teal\"").is_err());
+}
