@@ -296,6 +296,14 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       return { version: versionOf(text) };
     },
     create_note: ({ path, text }) => add(path, text ?? ""),
+    // The fake downloads nothing: the note names the address it was given.
+    clip_page: ({ url }) => {
+      const host = /^https?:\/\/([^/?#:]+)/i.exec(url.trim())?.[1];
+      if (!host) return reject({ kind: "other", message: "Only http and https addresses can be clipped." });
+      let name = `${host}.md`;
+      for (let n = 2; find(name) !== undefined; n++) name = `${host} ${n}.md`;
+      return add(name, `---\nsource: '${url.trim()}'\n---\n\nClipped page.\n`);
+    },
     save_copy: ({ path, text }) => {
       const stem = inside(path).replace(/\.md$/i, "");
       let n = 1;

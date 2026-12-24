@@ -468,6 +468,11 @@ impl Engine {
         image::save(&self.open()?.folder, data)
     }
 
+    /// The open folder, to tell whether it is still the same one later.
+    pub fn folder_root(&mut self) -> Answer<PathBuf> {
+        Ok(self.open()?.folder.root().to_owned())
+    }
+
     /// Takes the file the user chose in the dialog.
     pub fn open_file(&mut self, chosen: &Path) -> Answer<Chosen> {
         let real = fs::canonicalize(chosen).map_err(io_error)?;

@@ -1,10 +1,12 @@
 //! A web page as a note. No network here: the caller downloads the page.
 
+use std::collections::HashMap;
+
 use dom_smoothie::{Readability, dom_query::Document};
 use htmd::HtmlToMarkdown;
 use url::Url;
 
-use crate::contract::EngineError;
+use crate::{contract::EngineError, names::check_name};
 
 const MOST_VALUE: usize = 500;
 /// The parser takes time by the square of the depth; real pages stay far below.
@@ -15,14 +17,18 @@ const STACK: usize = 32 << 20;
 pub struct Clip {
     pub title: String,
     pub text: String,
+    /// The web addresses of the pictures the note still points to.
+    pub pictures: Vec<String>,
 }
 
-/// `address` is where `html` came from, `captured` today's date.
+/// `address` is where `html` came from, `captured` today's date, and `local` the
+/// pictures already kept in the folder, by their web address.
 pub fn note(
     html: &str,
     address: &str,
     whole_page: bool,
     captured: &str,
+    local: &HashMap<String, String>,
 ) -> Result<Clip, EngineError> {
     if too_deep(html) {
         return Err(refused("This page is too deeply nested to read."));
@@ -31,7 +37,9 @@ pub fn note(
     std::thread::scope(|scope| {
         std::thread::Builder::new()
             .stack_size(STACK)
-            .spawn_scoped(scope, || convert(html, address, whole_page, captured))
+            .spawn_scoped(scope, || {
+                convert(html, address, whole_page, captured, local)
+            })
             .map_err(|_| unreadable())?
             .join()
             .map_err(|_| unreadable())?
@@ -43,6 +51,7 @@ fn convert(
     address: &str,
     whole_page: bool,
     captured: &str,
+    local: &HashMap<String, String>,
 ) -> Result<Clip, EngineError> {
     let base = Url::parse(address).map_err(|_| refused("This is not a web address."))?;
     let mut reader = Readability::new(html, Some(base.as_str()), None)
@@ -51,12 +60,14 @@ fn convert(
     let about = reader.get_article_metadata(reader.parse_json_ld());
     let mut title = about.title;
     let mut body = String::new();
+    let mut pictures = Vec::new();
     if !whole_page && let Ok(article) = reader.parse() {
-        body = markdown(&article.content, &base)?;
+        body = markdown(&article.content, &base, local, &mut pictures)?;
         title = article.title;
     }
     if body.is_empty() {
-        body = markdown(html, &base)?;
+        pictures.clear();
+        body = markdown(html, &base, local, &mut pictures)?;
     }
     if body.is_empty() {
         return Err(refused("There is nothing to clip on this page."));
@@ -81,11 +92,51 @@ fn convert(
     if title.is_empty() {
         title = base.host_str().unwrap_or("Web page").to_owned();
     }
-    Ok(Clip { title, text })
+    Ok(Clip {
+        title,
+        text,
+        pictures,
+    })
+}
+
+/// A free-to-try file name for a clipped page; `number` counts the tries.
+pub fn file_name(title: &str, number: u32) -> String {
+    let safe: String = title
+        .chars()
+        // The last four would break a `[[link]]` to the note.
+        .map(|c| {
+            if "<>:\"/\\|?*[]#^".contains(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let short: String = one_line(&safe).chars().take(100).collect();
+    let mut name = short.trim_matches(['.', ' ']);
+    if check_name(name).is_err() {
+        name = "Web page";
+    }
+    match number {
+        1 => format!("{name}.md"),
+        _ => format!("{name} {number}.md"),
+    }
+}
+
+/// The date on this computer, as `2026-12-24`.
+pub fn today() -> String {
+    // SAFETY: takes no input and fills a plain struct.
+    let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    format!("{:04}-{:02}-{:02}", now.wYear, now.wMonth, now.wDay)
 }
 
 /// Links and pictures become full web addresses; any other target is dropped.
-fn markdown(html: &str, base: &Url) -> Result<String, EngineError> {
+fn markdown(
+    html: &str,
+    base: &Url,
+    local: &HashMap<String, String>,
+    pictures: &mut Vec<String>,
+) -> Result<String, EngineError> {
     let page = Document::from(html);
     let base = page
         .select("base[href]")
@@ -106,7 +157,15 @@ fn markdown(html: &str, base: &Url) -> Result<String, EngineError> {
             matches!(url.scheme(), "http" | "https").then_some(url)
         });
         match address {
-            Some(url) => picture.set_attr("src", url.as_str()),
+            Some(url) => match local.get(url.as_str()) {
+                Some(kept) => picture.set_attr("src", kept),
+                None => {
+                    picture.set_attr("src", url.as_str());
+                    if !pictures.iter().any(|other| other == url.as_str()) {
+                        pictures.push(url.into());
+                    }
+                }
+            },
             None => picture.remove_from_parent(),
         }
     }
@@ -199,8 +258,12 @@ mod tests {
 
     const ADDRESS: &str = "https://example.org/blog/post.html";
 
+    fn try_note(html: &str, whole_page: bool) -> Result<Clip, EngineError> {
+        note(html, ADDRESS, whole_page, "2026-12-24", &HashMap::new())
+    }
+
     fn clip(html: &str, whole_page: bool) -> Clip {
-        note(html, ADDRESS, whole_page, "2026-12-24").unwrap()
+        try_note(html, whole_page).unwrap()
     }
 
     fn property(text: &str, key: &str) -> Option<String> {
@@ -261,6 +324,31 @@ mod tests {
                 "{text}"
             );
         }
+    }
+
+    #[test]
+    fn lists_the_pictures_and_points_to_the_ones_kept() {
+        let web = "https://example.org/pictures/heron.jpg";
+        assert_eq!(clip(&article(), false).pictures, [web]);
+        let local = HashMap::from([(web.to_owned(), "attachments/heron.jpg".to_owned())]);
+        let kept = note(&article(), ADDRESS, false, "2026-12-24", &local).unwrap();
+        assert!(
+            kept.text.contains("](attachments/heron.jpg)"),
+            "{}",
+            kept.text
+        );
+        assert!(kept.pictures.is_empty());
+    }
+
+    #[test]
+    fn a_title_becomes_a_safe_file_name() {
+        assert_eq!(file_name("Herons: a [guide] #1?", 1), "Herons a guide 1.md");
+        assert_eq!(file_name("..\\..\\up", 2), "up 2.md");
+        for empty in ["", "...", "CON", "///"] {
+            assert_eq!(file_name(empty, 1), "Web page.md", "{empty}");
+        }
+        assert!(file_name(&"a".repeat(400), 1).len() <= 103);
+        assert_eq!(today().len(), 10);
     }
 
     #[test]
@@ -331,7 +419,7 @@ mod tests {
     #[test]
     fn an_empty_page_is_no_note() {
         let html = "<html><body><script>build()</script></body></html>";
-        assert!(note(html, ADDRESS, false, "2026-12-24").is_err());
+        assert!(try_note(html, false).is_err());
     }
 
     #[test]
@@ -345,7 +433,7 @@ mod tests {
             )
         };
         for whole_page in [false, true] {
-            assert!(note(&nested("div", 100_000), ADDRESS, whole_page, "2026-12-24").is_err());
+            assert!(try_note(&nested("div", 100_000), whole_page).is_err());
             assert!(
                 clip(&nested("div", MOST_DEPTH - 8), whole_page)
                     .text

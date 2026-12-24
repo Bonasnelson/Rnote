@@ -566,6 +566,11 @@ pub enum Call {
         text: String,
     },
     /// Keeps a pasted picture, given as base64, in "attachments".
+    /// Downloads a web page and keeps it as a new note.
+    ClipPage {
+        url: String,
+        whole_page: bool,
+    },
     SaveImage {
         data: String,
     },
@@ -669,6 +674,7 @@ pub struct Results {
     pub export_html: Option<String>,
     /// The picture's path in the folder.
     pub save_image: String,
+    pub clip_page: NoteVersion,
     /// None if the user cancelled.
     pub open_file: Option<Chosen>,
     pub read_file: OpenedFile,

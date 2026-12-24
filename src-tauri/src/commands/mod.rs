@@ -1,6 +1,9 @@
 //! Thin adapter from contract calls to the engine.
 //! Commands are async so they run off the window's main thread.
 
+mod clipper;
+mod fetch;
+
 use rnotes_engine::{contract::*, engine::Engine};
 use std::{
     path::PathBuf,
@@ -47,6 +50,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         render,
         export_html,
         save_image,
+        clip_page,
         open_file,
         read_file,
         save_file,
@@ -388,6 +392,15 @@ async fn render(app: AppHandle, path: String, text: String) -> Result<String, En
 #[tauri::command]
 async fn save_image(app: AppHandle, data: String) -> Result<String, EngineError> {
     lock(&engine(&app)?).save_image(&data)
+}
+
+#[tauri::command]
+async fn clip_page(
+    app: AppHandle,
+    url: String,
+    whole_page: bool,
+) -> Result<NoteVersion, EngineError> {
+    clipper::clip(app, url, whole_page).await
 }
 
 #[tauri::command]
