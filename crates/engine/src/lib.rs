@@ -2,6 +2,7 @@
 
 pub mod contract;
 pub mod engine;
+mod excerpt;
 pub mod folder;
 pub mod names;
 pub mod note;

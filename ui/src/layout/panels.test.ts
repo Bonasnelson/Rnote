@@ -5,8 +5,8 @@ const shown = (width: number, s = initial) => [docked(s, "list", width), docked(
 
 it("docks panels only where the column keeps its room", () => {
   expect(shown(720)).toEqual([false, false]);
-  expect(shown(899)).toEqual([false, false]);
-  expect(shown(900)).toEqual([true, false]);
+  expect(shown(999)).toEqual([false, false]);
+  expect(shown(1000)).toEqual([true, false]);
   expect(shown(1199)).toEqual([true, false]);
   expect(shown(1200)).toEqual([true, true]);
 });
@@ -25,7 +25,7 @@ it("opens a panel that cannot dock over the page, one at a time", () => {
 });
 
 it("drops the overlay once the window is wide enough to dock it", () => {
-  const over = toggle(initial, "margin", 1000);
-  expect(resize(over, 1100).over).toBe("margin");
+  const over = toggle(initial, "margin", 1100);
+  expect(resize(over, 1150).over).toBe("margin");
   expect(resize(over, 1200).over).toBe(null);
 });

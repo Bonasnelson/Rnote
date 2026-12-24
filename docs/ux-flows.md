@@ -5,7 +5,7 @@ Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. Approved
 ## Screens
 | Screen | Holds | Opens from |
 |---|---|---|
-| Main | tabs under the Windows title bar, file list, formatting toolbar, note, margin, status line | starting the app |
+| Main | tabs under the Windows title bar, folders, note cards, formatting toolbar, note under its title, margin, status line | starting the app |
 | No folder (in the file list's place) | "No folder open", "Open folder", recent folders, notices about folders | no usable folder |
 | Search (in the file list's place) | query, results | Ctrl+Shift+F |
 | Quick switcher (floating) | query, note names | Ctrl+P |
@@ -20,9 +20,9 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 
 **Opening a note:** every note opens in its own tab, and an open one is switched to. No back button is needed. Tabs shrink to 128px, then the strip scrolls and keeps the current tab in view. While tabs are out of view, a "More tabs" button at the end of the strip lists every open tab. Tabs with the same name add the folder, and a tooltip shows the full path. The tab menu has Rename, Delete, Close, Move left and Move right. A note that could not be saved, or waits for an answer, shows a warning icon on its tab, is named "not saved" to screen readers, and is counted in the status line ("2 notes not saved").
 
-**Search:** Ctrl+Shift+F puts search in the file list's place, opening the list (over the page below 900px) if it is closed. Results are grouped by note, with their matching lines, and stay while you open them. Arrows move, Enter opens. At most 50 notes, then "Showing the first 50". Esc inside search brings the file list back; Esc in the note leaves search open.
+**Search:** Ctrl+Shift+F puts search in the file list's place, opening the list (over the page below 1000px) if it is closed. Results are grouped by note, with their matching lines, and stay while you open them. Arrows move, Enter opens. At most 50 notes, then "Showing the first 50". Esc inside search brings the file list back; Esc in the note leaves search open.
 
-**File list:** folders first, then notes, by name. Right and Left open and close a folder. F2 and Delete act on notes only; folders are not renamed or deleted in the MVP.
+**File list:** the sidebar holds "All notes" and the folders that have notes, by name; Right and Left open and close a folder. Beside it is one card for each note of the chosen folder and those below it, newest first, with its name, date and first lines; arrows, Home and End move between cards and Enter opens. A folder left without notes gives way to "All notes". F2 and Delete act on notes only; folders are not renamed or deleted in the MVP.
 
 **Completion:** lists note names from the file list, so it works while indexing. Enter inserts `[[name]]`, with the folder path when the bare name would reach another note, and puts the caret after `]]`. Typing `|` or `#` closes the list.
 
@@ -38,7 +38,7 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 ## States
 | Area | Loading | Empty | Error |
 |---|---|---|---|
-| File list | "Reading folder…" | "This folder has no notes." Create | none; the note area says it |
+| File list | "Reading folder…" | Cards: "No notes yet." Create | none; the note area says it |
 | Notes folder lost | | | In the note area, above an open note: "Can't reach <path>. RNotes has deleted no note, and keeps what you type. <reason>" Try again, Choose another. No note counts as deleted; typing is kept as recovery text. |
 | No folder | | "No folder open" Open folder. Writing still works | A folder that cannot be read says why. A missing folder says why, with "Remove from list". Recovery text for it: "Unsaved text from <folder> is kept. It comes back when the folder opens." |
 | Restored tab | | | "“X” is no longer here." Close |
@@ -114,7 +114,7 @@ A name that cannot be used says why under the field: "A file name cannot contain
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+B / Ctrl+I / Ctrl+K | Bold / italic / link, in the note |
 | Ctrl+plus, minus, 0 | Zoom note text, column and gutter; remembered |
-| F6 / Shift+F6 | Move between tabs, file list, toolbar, problem bar, note, margin |
+| F6 / Shift+F6 | Move between tabs, folders, note cards, toolbar, problem bar, note, margin |
 | Ctrl+Shift+E | File list: open and focus; press again to close |
 | Ctrl+Shift+M | Margin: open and focus; press again to close |
 | F2 | Rename the note selected in the file list, or the current note |

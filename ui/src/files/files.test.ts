@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Entry } from "../../../contract/types/Entry";
 import { createFake } from "../engine/fake";
 import { createLibrary, emptyPage, folderProblem, type Library } from "./library";
+import { cards, folderShown, move, wanted, when } from "./cards";
 import { nameProblem } from "./problems";
 import { rows, shown, step } from "./tree";
 
@@ -19,18 +20,46 @@ it("bad_name_says_why", async () => {
   expect(await why("A.md")).toBe("“A” already exists.");
 });
 
-it("list_sorts_folders_first", () => {
-  const entries = [note("b.md"), note("A.md"), folder("z"), note("z/2.md"), note("z/10.md"), folder("z/in"), note("z/in/x.md")];
-  const names = (open: string[]) => rows(entries, new Set(open)).map((r) => `${r.depth}:${r.name}`);
-  expect(names([])).toEqual(["0:z", "0:A", "0:b"]);
-  expect(names(["z"])).toEqual(["0:z", "1:in", "1:2", "1:10", "0:A", "0:b"]);
+it("folder_rows_start_with_all_notes", () => {
+  const entries = [note("b.md"), folder("z"), note("z/2.md"), folder("z/in"), note("z/in/x.md"), folder("a10"), note("a10/n.md"), folder("a2"), note("a2/n.md")];
+  const names = (open: string[]) => rows(entries, new Set(open)).map((r) => `${r.depth}:${r.name} ${r.pos}/${r.size}`);
+  expect(names([])).toEqual(["0:All notes 1/4", "0:a2 2/4", "0:a10 3/4", "0:z 4/4"]);
+  expect(names(["z"])).toEqual(["0:All notes 1/4", "0:a2 2/4", "0:a10 3/4", "0:z 4/4", "1:in 1/1"]);
 });
 
 it("list_hides_folders_without_notes", () => {
   const entries = [folder("code"), folder("code/src"), folder("work"), folder("work/2026"), note("work/2026/plan.md")];
-  const all = rows(entries, new Set(["code", "work"]));
-  expect(all.map((r) => `${r.depth}:${r.name} ${r.pos}/${r.size}`)).toEqual(["0:work 1/1", "1:2026 1/1"]);
-  expect(rows([folder("code"), folder("code/src")], new Set())).toEqual([]);
+  expect(rows(entries, new Set(["work", "code"])).map((r) => r.path)).toEqual(["", "work", "work/2026"]);
+  expect(rows([folder("code")], new Set()).map((r) => r.path)).toEqual([""]);
+});
+
+const dated = (path: string, modified: number): Entry => ({ path, kind: "note", modified });
+
+it("cards_show_the_folder_and_below_newest_first", () => {
+  const entries = [folder("w"), dated("w/old.md", 1), dated("w/in/new.md", 3), dated("b.md", 2), dated("a.md", 2), dated("wx.md", 9)];
+  expect(cards(entries, "").map((c) => c.path)).toEqual(["wx.md", "w/in/new.md", "a.md", "b.md", "w/old.md"]);
+  expect(cards(entries, "w").map((c) => c.name)).toEqual(["new", "old"]);
+});
+
+it("card_dates_are_short", () => {
+  const now = new Date(2026, 11, 24, 15, 0);
+  const at = (year: number, month: number, day: number) => when(new Date(year, month, day, 9, 5).getTime(), now);
+  expect(at(2026, 11, 24)).toMatch(/9.05/);
+  expect(at(2026, 10, 3)).toContain("3");
+  expect(at(2026, 10, 3)).not.toMatch(/2026|9.05/);
+  expect(at(2025, 11, 24)).toContain("2025");
+});
+
+it("card_text_is_asked_for_new_and_changed_cards_only", () => {
+  const shownCards = cards([dated("a.md", 1), dated("b.md", 2), dated("c.md", 3)], "");
+  const have = new Map([["a.md", { modified: 1, text: "" }], ["b.md", { modified: 1, text: "old" }]]);
+  expect(wanted(shownCards, have)).toEqual(["c.md", "b.md"]);
+});
+
+it("arrows_move_between_cards", () => {
+  expect(["ArrowDown", "ArrowUp", "Home", "End", "Enter", "x"].map((key) => move(5, 2, key))).toEqual([3, 1, 0, 4, 2, null]);
+  expect([move(5, 4, "ArrowDown"), move(5, -1, "ArrowDown"), move(0, -1, "End")]).toEqual([4, 0, null]);
+  expect(shown(10_000, 96 * 5000, 600, 96)).toEqual({ start: 4995, end: 5012 });
 });
 
 it("large_list_renders_visible_rows_only", () => {
@@ -42,16 +71,17 @@ it("large_list_renders_visible_rows_only", () => {
 });
 
 it("arrows_move_and_fold", () => {
-  const entries = [folder("z"), note("z/in"), note("b.md")];
+  const entries = [folder("z"), folder("z/in"), note("z/in/a.md")];
   const shut = rows(entries, new Set());
   const open = rows(entries, new Set(["z"]));
   expect(step(shut, -1, "ArrowDown")).toEqual({ index: 0 });
-  expect(step(shut, 1, "ArrowDown")).toEqual({ index: 1 });
-  expect(step(shut, 0, "ArrowRight")).toEqual({ index: 0, toggle: true });
-  expect(step(open, 0, "ArrowRight")).toEqual({ index: 1 });
-  expect(step(open, 1, "ArrowLeft")).toEqual({ index: 0 });
-  expect(step(open, 0, "ArrowLeft")).toEqual({ index: 0, toggle: true });
-  expect(step(open, 2, "Enter")).toEqual({ index: 2, open: true });
+  expect(step(shut, 0, "ArrowDown")).toEqual({ index: 1 });
+  expect(step(shut, 1, "ArrowRight")).toEqual({ index: 1, toggle: true });
+  expect(step(open, 1, "ArrowRight")).toEqual({ index: 2 });
+  expect(step(open, 2, "ArrowLeft")).toEqual({ index: 1 });
+  expect(step(open, 1, "ArrowLeft")).toEqual({ index: 1, toggle: true });
+  expect(step(open, 1, "Enter")).toEqual({ index: 1, toggle: true });
+  expect(step(open, 0, "Enter")).toEqual({ index: 0 });
   expect(step(open, 0, "x")).toBeNull();
 });
 
@@ -88,8 +118,47 @@ describe("library", () => {
     await library.open(fake.folder);
     fake.write("new.md", "");
     await Promise.resolve();
-    expect(now.entries).toEqual([note("new.md")]);
+    expect(now.entries).toEqual([{ ...note("new.md"), modified: expect.any(Number) }]);
   });
+});
+
+it("a_changed_note_refreshes_the_list_at_most_every_2s", async () => {
+  vi.useFakeTimers({ now: 0 });
+  const fake = createFake({ "a.md": "" });
+  let now!: Library;
+  const library = createLibrary(fake, (state) => (now = state));
+  await library.open(fake.folder);
+  const at = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms - Date.now());
+    return now.entries[0]!.modified;
+  };
+
+  await at(1000);
+  fake.write("a.md", "one");
+  expect(await at(1000)).toBe(1000);
+  await at(1500);
+  fake.write("a.md", "two");
+  expect(await at(2999)).toBe(1000);
+  expect(await at(3000)).toBe(1500);
+  // A quiet stretch, and the next change shows at once again.
+  await at(9000);
+  fake.write("a.md", "three");
+  expect(await at(9000)).toBe(9000);
+  // Once closed, a change still waiting is not read.
+  await at(9500);
+  fake.write("a.md", "four");
+  library.close();
+  expect(await at(20000)).toBe(9000);
+  vi.useRealTimers();
+});
+
+it("a_folder_without_notes_is_no_longer_shown", () => {
+  const entries = [folder("x"), folder("xy"), note("xy/a.md"), folder("p"), folder("p/q"), note("p/q/b.md")];
+  expect(folderShown(entries, "xy")).toBe("xy");
+  expect(folderShown(entries, "p")).toBe("p");
+  expect(folderShown(entries, "x")).toBe("");
+  expect(folderShown(entries, "gone")).toBe("");
+  expect(folderShown(entries, "")).toBe("");
 });
 
 it("the_empty_page_says_what_is_wrong", () => {

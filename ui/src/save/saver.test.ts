@@ -25,7 +25,8 @@ async function setup({ deaf = false } = {}) {
       return fake.call(command, args);
     },
   };
-  const saver = createSaver(engine, { changed: () => {}, composing: () => typing });
+  let writes = 0;
+  const saver = createSaver(engine, { changed: () => {}, composing: () => typing, written: () => writes++ });
   const read = async (path: string) => (await fake.call("read_note", { path })).text;
   for (const path of ["a.md", "b.md"]) saver.opened(await fake.call("read_note", { path }));
   return {
@@ -33,6 +34,7 @@ async function setup({ deaf = false } = {}) {
     saver,
     sent,
     read,
+    writes: () => writes,
     kept: async () => (await fake.call("list_recovery", {})).map((copy) => copy.text),
     compose: (on: boolean) => (typing = on),
     hold() {
@@ -62,6 +64,23 @@ it("saves_after_idle_and_at_10s", async () => {
     await wait(500);
   }
   expect(sent).toEqual(["two\n", "line 19\n", "line 39\n"]);
+});
+
+it("says_when_it_has_written_a_file", async () => {
+  const { fake, saver, writes } = await setup();
+  fake.fail("save_note", { kind: "disk_full" });
+  saver.edited("a.md", "two\n");
+  await wait(1000);
+  expect(writes()).toBe(0);
+
+  fake.fail("save_note", null);
+  await saver.save("a.md");
+  expect(writes()).toBe(1);
+
+  fake.remove("a.md");
+  await wait(0);
+  await saver.saveAgain("a.md");
+  expect(writes()).toBe(2);
 });
 
 it("recovery_text_follows_typing_and_goes_when_saved", async () => {

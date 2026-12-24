@@ -25,7 +25,16 @@
 </div>
 
 <style>
-  .sidebar { display: flex; flex-direction: column; gap: var(--md); height: 100%; }
+  .sidebar {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--md);
+    width: min(220px, 40vw);
+    padding: var(--sm);
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
   .name { display: flex; align-items: center; gap: var(--sm); padding: var(--xs); font-size: 15px; font-weight: 600; }
   .name :global(svg) { width: 20px; height: 20px; fill: var(--accent); }
   .panel { flex: 1; min-height: 0; overflow: auto; }

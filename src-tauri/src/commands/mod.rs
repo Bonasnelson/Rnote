@@ -19,6 +19,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         open_folder,
         list_entries,
+        excerpts,
         rescan,
         pending_recovery,
         read_note,
@@ -110,6 +111,11 @@ async fn open_folder(app: AppHandle, path: String) -> Result<FolderInfo, EngineE
 #[tauri::command]
 async fn list_entries(app: AppHandle) -> Result<Vec<Entry>, EngineError> {
     lock(&engine(&app)?).list_entries()
+}
+
+#[tauri::command]
+async fn excerpts(app: AppHandle, paths: Vec<String>) -> Result<Vec<String>, EngineError> {
+    lock(&engine(&app)?).excerpts(&paths)
 }
 
 #[tauri::command]

@@ -25,7 +25,22 @@ export function createLibrary(engine: Engine, changed: (state: Library) => void)
     set({ entries, status: "ready", reason: "" });
   }
 
+  // A note's new text changes its card. Typing saves every second or so, so this is held back.
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  let again = false;
+  function touched() {
+    if (wait !== undefined) return void (again = true);
+    void list().catch(failed);
+    wait = setTimeout(() => {
+      wait = undefined;
+      const due = again;
+      again = false;
+      if (due) touched();
+    }, 2000);
+  }
+
   const stops = [
+    engine.on("note_changed", touched),
     engine.on("list_changed", () => void list().catch(failed)),
     engine.on("folder_unavailable", ({ message }) => set({ status: "lost", reason: message })),
   ];
@@ -46,7 +61,13 @@ export function createLibrary(engine: Engine, changed: (state: Library) => void)
       }
     },
     refresh: () => list().catch(failed),
-    close: () => stops.forEach((stop) => stop()),
+    /** A note's file was written, here or by another program. */
+    touched,
+    close() {
+      clearTimeout(wait);
+      again = false;
+      stops.forEach((stop) => stop());
+    },
   };
 }
 

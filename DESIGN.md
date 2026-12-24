@@ -54,11 +54,11 @@ Marks (`#`, `-`, `>`, numbers) hang in the gutter in `muted`. Inline marks (`**`
 H4 to H6 look like H3; their marks tell them apart. Code blocks use the code font on `panel`; tables and front matter use the code font, front matter in `muted`. Task boxes (`[ ]`) stay in the line in `muted` after the hanging `-`. Marks wider than the gutter are not hung: they stay in the line at the text edge.
 
 ## Layout
-Three areas: file list (220px), writing column (fills the rest of the window, 72px gutter on each side), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words ("Not saved yet" for an untitled note).
+Three areas: list panel (folders 220px, then note cards 300px), writing column (fills the rest of the window, 72px gutter on each side), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words ("Not saved yet" for an untitled note).
 - 1200px and wider: all three.
-- 900 to 1199px: the margin closes; the "Links and graph" status line button and a shortcut open it over the page.
-- Below 900px: the file list closes the same way, with a "Notes" button. Smallest window 720 x 480, or the screen's work area if smaller.
-Either panel can be closed at any width. The margin and its button appear only once links are counted. The file list sits in a sidebar on `surface`: "RNotes" with an icon at the top, the "Notepads" heading with the open folder's name beside it above the list, and the primary "Create" button (a new note, as Ctrl+N) at the bottom. There is no start screen: with no folder open, or one that cannot be read, the file list's place says so, with "Open folder" and the recent folders. The column never gets narrower than 480px before a panel closes.
+- 1000 to 1199px: the margin closes; the "Links and graph" status line button and a shortcut open it over the page.
+- Below 1000px: the list panel (folders and cards together) closes the same way, with a "Notes" button; in a narrow window over the page, the two share the width. Smallest window 720 x 480, or the screen's work area if smaller.
+Either panel can be closed at any width. The margin and its button appear only once links are counted. The folders sit in a sidebar on `surface`: "RNotes" with an icon at the top, the "Notepads" heading with the open folder's name beside it above the list, and the primary "Create" button (a new note, as Ctrl+N) at the bottom. The tree holds "All notes" and the folders that have notes; the selected one is the folder whose cards show. With no folder open there is no card column. There is no start screen: with no folder open, or one that cannot be read, the file list's place says so, with "Open folder" and the recent folders. The column never gets narrower than 480px before a panel closes.
 
 ## Elevation & Depth
 Flat. Areas differ by tone. One shadow only, for things that float: completion, quick switcher, dialogs, overlaid panels.
@@ -72,6 +72,10 @@ Flat. Areas differ by tone. One shadow only, for things that float: completion, 
 ## Components
 No component library. Disabled controls use `muted` text and a `border` outline. A tab or note needing attention shows a warning icon. The problem bar spans the column, with icon, words and buttons, no side stripe. The status line's "Menu" button opens the command list. Icons: Fluent UI System Icons, regular weight, always with a name for screen readers. Hit targets at least 24px.
 Graph: current note is a larger accent dot, neighbours are muted dots, a missing note is a dashed ring labelled "(missing)". Every neighbour has a text label; the current note is labelled too. The backlink and link lists carry the same information.
+Note title: above the note, its file name in the `note-h2` size on one line, starting where the text does. It is not edited there. A long name is cut and shown whole in a tooltip; an untitled note says "Untitled".
+
+Note cards: a column on `panel` beside the sidebar, one card per note, newest first. A card is on `surface` with a 1px `border`, 4px radius, 88px high, 8px apart: the file name on one line with the date beside it in `muted` (the time for today), then two lines of plain text from the start of the note in `muted`. The open note's card is `wash` with an `accent` title; keyboard focus is the 2px accent outline. An empty list says "No notes yet." Cards are the one place with boxes around entries.
+
 Formatting toolbar: one row on `panel` above the note and its problem bar, with a `border` line below; 32px icon buttons without outlines, `surface` on hover; Heading and List open a menu and carry a chevron. It wraps in narrow windows and is hidden with no note open. Each screen has at most one primary button; beside the sidebar's "Create", other buttons on the page are plain.
 
 ## Do's and Don'ts

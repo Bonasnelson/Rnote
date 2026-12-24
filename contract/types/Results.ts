@@ -18,7 +18,11 @@ import type { SearchResults } from "./SearchResults";
 /**
  * What each command answers. Every command can instead fail with `EngineError`.
  */
-export type Results = { open_folder: FolderInfo, list_entries: Array<Entry>, rescan: null, pending_recovery: Array<PendingRecovery>, read_note: Note, save_note: Saved, create_note: NoteVersion, save_copy: NoteVersion, keep_unsaved: null, list_recovery: Array<Recovered>, discard_recovery: null, 
+export type Results = { open_folder: FolderInfo, list_entries: Array<Entry>, 
+/**
+ * The first lines of each note asked for, as plain text; empty if it cannot be read.
+ */
+excerpts: Array<string>, rescan: null, pending_recovery: Array<PendingRecovery>, read_note: Note, save_note: Saved, create_note: NoteVersion, save_copy: NoteVersion, keep_unsaved: null, list_recovery: Array<Recovered>, discard_recovery: null, 
 /**
  * The other notes whose links will be rewritten.
  */

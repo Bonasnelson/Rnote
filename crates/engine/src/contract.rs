@@ -74,6 +74,10 @@ pub enum EntryKind {
 pub struct Entry {
     pub path: String,
     pub kind: EntryKind,
+    /// Notes only: when it was last written, in milliseconds since 1970.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub modified: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -251,6 +255,9 @@ pub enum Call {
         path: String,
     },
     ListEntries {},
+    Excerpts {
+        paths: Vec<String>,
+    },
     Rescan {},
     PendingRecovery {},
     ReadNote {
@@ -323,6 +330,8 @@ pub enum Call {
 pub struct Results {
     pub open_folder: FolderInfo,
     pub list_entries: Vec<Entry>,
+    /// The first lines of each note asked for, as plain text; empty if it cannot be read.
+    pub excerpts: Vec<String>,
     pub rescan: (),
     pub pending_recovery: Vec<PendingRecovery>,
     pub read_note: Note,

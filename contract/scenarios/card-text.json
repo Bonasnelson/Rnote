@@ -1,0 +1,18 @@
+{
+  "name": "card-text",
+  "phase": 1,
+  "folder": {
+    "files": {
+      "a.md": "---\ntags: x\n---\n# Title\n\n- [ ] one **two**"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    {
+      "call": {
+        "request": { "command": "excerpts", "args": { "paths": ["a.md", "gone.md"] } },
+        "ok": ["Title one two", ""]
+      }
+    }
+  ]
+}

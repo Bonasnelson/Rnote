@@ -104,7 +104,7 @@ Screen-by-screen needs: `docs/engine-needs.md`.
 | Group | Operations and results |
 |---|---|
 | Folder | open folder; list notes and subfolders; rescan (called when the window regains focus); "folder unavailable" state; recovery text waiting for folders that cannot be opened |
-| Read | text with `\n` line ends, version, read-only flag with reason |
+| Read | text with `\n` line ends, version, read-only flag with reason; the first lines of named notes as plain text, for their cards |
 | Write | save with base version and edit number, returns the new version; a conflict carries the version on disk. Create with optional text, making missing folders (fails if the file exists, so it also covers saving again after an outside delete). Save a copy picks a free name and returns it. |
 | Recovery | keep unsaved text with its edit number; list (path, text, base version) and discard |
 | Change | rename preview (notes that will change) and rename (case-only rename allowed; progress; result gives the new path, changed notes to re-read, failures with reasons); delete preview and delete; read and dismiss the report of a rename finished at start |
@@ -188,6 +188,19 @@ Typing, 3 runs for each note:
 | 5 MB | 3 to 4, 9 to 19, 54 ms | 2 in one run, up to 65 ms | 1 to 2 characters, up to 425 ms | 156 to 160, 242 to 257 MB |
 
 The target of at most 1 second of typing lost (rule 4) is met in these 9 kills. Opening from the file list, 3 runs: 1 MB in 34 to 39 ms, 5 MB in 92 to 107 ms.
+
+## Listing with card text, 2026-12-24
+5,000 generated notes of about 5 KB in 50 folders, release build, engine only (`listing_5000`). The files had just been written, so a listing after a restart is likely slower.
+
+| Listing | Time |
+|---|---|
+| Names only | 8 ms |
+| First, reading the start of every note | 401 to 445 ms (5 runs), over the 200 ms limit |
+| Second, from the cache | 9 ms |
+
+Since then the list reads no file and card text is asked for the cards on screen. Three runs: first listing 8 to 9 ms, second 7 ms, card text of 30 notes 8 to 9 ms.
+
+Start with the cards, same 5,000 notes: 667 to 1161 ms until the restored note is on screen (5 runs, not after a reboot; optimised build with the test data folder switched on).
 
 ## Operations
 Local builds with the MSVC tools (installed). No hosting, telemetry or running cost. The installer is unsigned, so Windows SmartScreen will warn. Updates are manual. The user's backup is their own copy of the notes folder.

@@ -29,3 +29,9 @@ it("f6_reaches_the_toolbar", () => {
   expect(nextZone(all, "problem", -1)).toBe("toolbar");
   expect(nextZone(["tabs", "toolbar", "note"], "note", -1)).toBe("toolbar");
 });
+
+it("f6_reaches_the_cards_after_the_folders", () => {
+  const all = ["toolbar", "cards", "list", "note"] as const;
+  expect(nextZone(all, "list", 1)).toBe("cards");
+  expect(nextZone(all, "cards", 1)).toBe("toolbar");
+});

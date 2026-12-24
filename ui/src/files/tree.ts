@@ -1,11 +1,12 @@
-// The file list as flat rows, so only the visible ones need drawing.
+// The folder tree as flat rows, so only the visible ones need drawing.
 import type { Entry } from "../../../contract/types/Entry";
 
 export const ROW = 28;
 
-export type Row = { path: string; name: string; kind: Entry["kind"]; depth: number; open: boolean; pos: number; size: number };
+/** `path` "" is the row "All notes". `folds`: it has folders to show. */
+export type Row = { path: string; name: string; depth: number; folds: boolean; open: boolean; pos: number; size: number };
 
-const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+export const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const leaf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export const title = (path: string) => leaf(path).replace(/\.md$/i, "");
 
@@ -14,23 +15,24 @@ export function rows(entries: readonly Entry[], open: ReadonlySet<string>): Row[
   const used = new Set<string>();
   for (const { path, kind } of entries)
     if (kind === "note") for (let i = path.indexOf("/"); i > 0; i = path.indexOf("/", i + 1)) used.add(path.slice(0, i));
-  const children = new Map<string, Entry[]>();
-  for (const entry of entries) {
-    if (entry.kind === "folder" && !used.has(entry.path)) continue;
-    const parent = entry.path.slice(0, Math.max(entry.path.lastIndexOf("/"), 0));
+  const children = new Map<string, string[]>();
+  for (const { path, kind } of entries) {
+    if (kind !== "folder" || !used.has(path)) continue;
+    const parent = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
     const list = children.get(parent);
-    if (list) list.push(entry);
-    else children.set(parent, [entry]);
+    if (list) list.push(path);
+    else children.set(parent, [path]);
   }
-  const out: Row[] = [];
+  const size = (children.get("")?.length ?? 0) + 1;
+  const out: Row[] = [{ path: "", name: "All notes", depth: 0, folds: false, open: false, pos: 1, size }];
   const walk = (parent: string, depth: number) => {
-    const sorted = (children.get(parent) ?? []).sort((a, b) =>
-      a.kind === b.kind ? names.compare(title(a.path), title(b.path)) : a.kind === "folder" ? -1 : 1,
-    );
-    sorted.forEach(({ path, kind }, i) => {
-      const expanded = kind === "folder" && open.has(path);
-      const name = kind === "note" ? title(path) : leaf(path);
-      out.push({ path, kind, depth, name, open: expanded, pos: i + 1, size: sorted.length });
+    const sorted = (children.get(parent) ?? []).sort((a, b) => names.compare(leaf(a), leaf(b)));
+    sorted.forEach((path, i) => {
+      const folds = children.has(path);
+      const expanded = folds && open.has(path);
+      // "All notes" counts as the first of the top rows.
+      const before = depth ? 0 : 1;
+      out.push({ path, name: leaf(path), depth, folds, open: expanded, pos: i + 1 + before, size: sorted.length + before });
       if (expanded) walk(path, depth + 1);
     });
   };
@@ -39,13 +41,13 @@ export function rows(entries: readonly Entry[], open: ReadonlySet<string>): Row[
 }
 
 /** The rows to draw for a list scrolled to `top` in a box `height` tall, with a few spare. */
-export function shown(total: number, top: number, height: number) {
-  const start = Math.max(0, Math.min(total, Math.floor(top / ROW)) - 5);
-  return { start, end: Math.min(total, Math.ceil((top + height) / ROW) + 5) };
+export function shown(total: number, top: number, height: number, row = ROW) {
+  const start = Math.max(0, Math.min(total, Math.floor(top / row)) - 5);
+  return { start, end: Math.min(total, Math.ceil((top + height) / row) + 5) };
 }
 
 /** What a key does on row `index` of the list; null if the list has no use for it. */
-export function step(all: readonly Row[], index: number, key: string): { index: number; toggle?: true; open?: true } | null {
+export function step(all: readonly Row[], index: number, key: string): { index: number; toggle?: true } | null {
   const last = all.length - 1;
   const row = all[index];
   const to = (i: number) => ({ index: Math.max(0, Math.min(last, i)) });
@@ -60,9 +62,9 @@ export function step(all: readonly Row[], index: number, key: string): { index: 
       return to(last);
   }
   if (!row) return null;
-  if (key === "Enter") return row.kind === "folder" ? { index, toggle: true } : { index, open: true };
+  if (key === "Enter") return row.folds ? { index, toggle: true } : { index };
   if (key === "ArrowRight") {
-    if (row.kind === "folder" && !row.open) return { index, toggle: true };
+    if (row.folds && !row.open) return { index, toggle: true };
     return all[index + 1]?.depth === row.depth + 1 ? to(index + 1) : to(index);
   }
   if (key === "ArrowLeft") {

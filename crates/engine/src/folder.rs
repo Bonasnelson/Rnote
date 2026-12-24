@@ -1,10 +1,15 @@
 //! The notes folder: what is in it and which paths stay inside it.
 
-use crate::contract::{EngineError, Entry, EntryKind, FolderInfo, NoteName};
+use crate::{
+    contract::{EngineError, Entry, EntryKind, FolderInfo, NoteName},
+    excerpt::{HEAD, excerpt},
+};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, Metadata},
-    io,
+    cell::RefCell,
+    collections::HashMap,
+    fs::{self, File, Metadata},
+    io::{self, Read},
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
 };
@@ -31,6 +36,11 @@ pub(crate) fn is_hidden(metadata: &Metadata) -> bool {
     metadata.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0
 }
 
+/// A Windows file time counts 100 ns steps from 1601.
+fn unix_millis(file_time: u64) -> i64 {
+    (file_time / 10_000) as i64 - 11_644_473_600_000
+}
+
 fn is_note(name: &str) -> bool {
     Path::new(name)
         .extension()
@@ -40,6 +50,8 @@ fn is_note(name: &str) -> bool {
 pub struct Folder {
     /// Canonical, so in the `\\?\` form that takes paths over 260 characters.
     root: PathBuf,
+    /// Excerpts by path, with the size and write time they were read at.
+    excerpts: RefCell<HashMap<String, (u64, u64, String)>>,
 }
 
 impl Folder {
@@ -47,7 +59,10 @@ impl Folder {
         let root = fs::canonicalize(path).map_err(unavailable)?;
         // Also fails for a file and for a folder that may not be read.
         fs::read_dir(&root).map_err(unavailable)?;
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            excerpts: RefCell::default(),
+        })
     }
 
     pub(crate) fn root(&self) -> &Path {
@@ -81,12 +96,60 @@ impl Folder {
     /// junctions and symbolic links are left out.
     pub fn list(&self) -> Result<Vec<Entry>, EngineError> {
         let mut entries = Vec::new();
-        walk(&self.root, "", &mut |path, kind, _| {
-            entries.push(Entry { path, kind });
+        walk(&self.root, "", &mut |path, kind, metadata| {
+            let note = kind == EntryKind::Note;
+            entries.push(Entry {
+                modified: note.then(|| unix_millis(metadata.last_write_time())),
+                path,
+                kind,
+            });
         })
         .map_err(unavailable)?;
         entries.sort_by_cached_key(|entry| entry.path.to_lowercase());
         Ok(entries)
+    }
+
+    /// The first lines of each note, one for each path asked. Empty for a path
+    /// that leads outside the folder or cannot be read.
+    pub fn excerpts(&self, paths: &[String]) -> Vec<String> {
+        paths
+            .iter()
+            .map(|path| {
+                let found = self.note_path(path).and_then(|full| {
+                    let metadata = fs::metadata(&full).map_err(io_error)?;
+                    Ok(self.excerpt_of(path, &full, &metadata))
+                });
+                found.unwrap_or_default()
+            })
+            .collect()
+    }
+
+    /// Read again only when the size or write time changed.
+    fn excerpt_of(&self, path: &str, full: &Path, metadata: &Metadata) -> String {
+        // Reading an online-only cloud file would download it.
+        const OFFLINE: u32 = 0x1000;
+        const RECALL_ON_OPEN: u32 = 0x40000;
+        const RECALL_ON_DATA_ACCESS: u32 = 0x400000;
+        if metadata.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0 {
+            return String::new();
+        }
+        let seen = (metadata.file_size(), metadata.last_write_time());
+        if let Some((size, written, text)) = self.excerpts.borrow().get(path)
+            && (*size, *written) == seen
+        {
+            return text.clone();
+        }
+        let mut head = Vec::new();
+        let read = File::open(full).and_then(|file| file.take(HEAD as u64).read_to_end(&mut head));
+        // A file another program holds is tried again next time.
+        if read.is_err() {
+            return String::new();
+        }
+        let text = excerpt(&head);
+        self.excerpts
+            .borrow_mut()
+            .insert(path.to_owned(), (seen.0, seen.1, text.clone()));
+        text
     }
 
     /// Every note with the name it is linked by, in the order of `list`.
@@ -211,6 +274,58 @@ mod tests {
             .into_iter()
             .map(|e| (e.path, e.kind))
             .collect()
+    }
+
+    #[test]
+    fn card_text_is_read_only_when_asked() {
+        let dir = TestDir::new("cards");
+        let note = dir.write("a.md", "# One");
+        let away = dir.write("sub/b.md", "not to be read");
+        run("attrib", &["+o".as_ref(), away.as_ref()]);
+        dir.write("z.md", &format!("{}late", " ".repeat(HEAD)));
+        let folder = Folder::open(&dir.0).unwrap();
+        let list = folder.list().unwrap();
+        assert!(list[0].modified.unwrap() > 1_700_000_000_000);
+        assert_eq!(list[1].modified, None);
+
+        let asked = ["a.md", "sub/b.md", "z.md", "gone.md", "../a.md", "sub"].map(String::from);
+        assert_eq!(folder.excerpts(&asked), ["One", "", "", "", "", ""]);
+
+        // Same size and time: the file is not read again.
+        let one = |folder: &Folder| folder.excerpts(&asked[..1]).remove(0);
+        let written = fs::metadata(&note).unwrap().modified().unwrap();
+        fs::write(&note, "# Two").unwrap();
+        let file = File::options().write(true).open(&note).unwrap();
+        file.set_modified(written).unwrap();
+        drop(file);
+        assert_eq!(one(&folder), "One");
+        fs::write(&note, "# Three").unwrap();
+        assert_eq!(one(&folder), "Three");
+    }
+
+    #[test]
+    #[ignore = "measurement: run in release with --nocapture"]
+    fn listing_5000() {
+        let dir = TestDir::new("listing");
+        let text = format!("# Title\n\n{}", "Some words in a line.\n".repeat(230));
+        for i in 0..5000 {
+            dir.write(&format!("f{}/note {i}.md", i % 50), &text);
+        }
+        let folder = Folder::open(&dir.0).unwrap();
+        for run in ["first", "second"] {
+            let start = std::time::Instant::now();
+            let list = folder.list().unwrap();
+            println!(
+                "{run} listing: {:?}, {} entries",
+                start.elapsed(),
+                list.len()
+            );
+        }
+        let screen: Vec<String> = (0..30).map(|i| format!("f{i}/note {i}.md")).collect();
+        let start = std::time::Instant::now();
+        let texts = folder.excerpts(&screen);
+        println!("card text listing: {:?}, 30 notes", start.elapsed());
+        assert!(texts.iter().all(|text| !text.is_empty()));
     }
 
     #[test]

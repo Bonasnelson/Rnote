@@ -1,0 +1,131 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { nameOf } from "../start/shell";
+  import { icons } from "../theme/icons";
+  import type { Library } from "./library";
+  import { ROW, rows, shown, step } from "./tree";
+
+  let { library, folder, expanded = $bindable(), onpick }: {
+    library: Library;
+    /** The folder whose cards show; "" is "All notes". */
+    folder: string;
+    expanded: Set<string>;
+    onpick: (path: string) => void;
+  } = $props();
+
+  let scroller = $state<HTMLElement>();
+  let top = $state(0);
+  let height = $state(0);
+
+  const all = $derived(rows(library.entries, expanded));
+  const at = $derived(all.findIndex((row) => row.path === folder));
+  const range = $derived(shown(all.length, top, height));
+
+  function act({ index, toggle }: NonNullable<ReturnType<typeof step>>) {
+    const row = all[index];
+    if (!row) return;
+    onpick(row.path);
+    if (toggle) {
+      const next = new Set(expanded);
+      if (!next.delete(row.path)) next.add(row.path);
+      expanded = next;
+    }
+    if (!scroller) return;
+    if (index * ROW < scroller.scrollTop) scroller.scrollTop = index * ROW;
+    else if ((index + 1) * ROW > scroller.scrollTop + height) scroller.scrollTop = (index + 1) * ROW - height;
+  }
+
+  // Coming from the start screen, focus would be nowhere. With no note, "Create" takes it.
+  const claim = (element: HTMLElement) =>
+    untrack(() => {
+      if (document.activeElement === document.body && library.entries.some((e) => e.kind === "note")) element.focus();
+    });
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.shiftKey) return;
+    const result = step(all, at, event.key);
+    if (!result) return;
+    event.preventDefault();
+    act(result);
+  }
+</script>
+
+<div class="files">
+  <h2 title={library.path}>Notepads <span>{nameOf(library.path)}</span></h2>
+  {#if library.status === "reading"}
+    <p class="empty">Reading folder…</p>
+  <!-- A folder that cannot be read says so on the page, not here too. -->
+  {:else if library.status !== "unreadable"}
+    <div
+      class="tree"
+      role="tree"
+      aria-label="Folders"
+      tabindex="0"
+      {@attach claim}
+      aria-activedescendant={at >= range.start && at < range.end ? `row-${at}` : undefined}
+      bind:this={scroller}
+      bind:clientHeight={height}
+      onscroll={(event) => (top = event.currentTarget.scrollTop)}
+      {onkeydown}
+    >
+      <div class="all" style:height="{all.length * ROW}px">
+        {#each all.slice(range.start, range.end) as row, i (row.path)}
+          {const index = $derived(range.start + i)}
+          <!-- svelte-ignore a11y_click_events_have_key_events (the tree takes the keys) -->
+          <div
+            id="row-{index}"
+            class={["row", { current: index === at }]}
+            role="treeitem"
+            tabindex="-1"
+            aria-level={row.depth + 1}
+            aria-posinset={row.pos}
+            aria-setsize={row.size}
+            aria-expanded={row.folds ? row.open : undefined}
+            aria-selected={index === at}
+            title={row.name}
+            style:top="{index * ROW}px"
+            style:padding-left="{row.depth * 16 + 4}px"
+            onmousedown={(event) => event.preventDefault()}
+            onclick={() => {
+              scroller?.focus();
+              act({ index, toggle: row.folds || undefined });
+            }}
+          >
+            <span class="icon" aria-hidden="true">
+              {#if row.folds}{@html row.open ? icons.chevronDown : icons.chevronRight}{/if}
+            </span>
+            <span class="name">{row.name}</span>
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .files { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sm); height: 100%; }
+  p { margin: 0; }
+  h2 span { margin-left: var(--xs); color: var(--muted); font-weight: 400; }
+  h2 { max-width: 100%; margin: 0; padding: 0 var(--xs); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .empty { color: var(--muted); }
+  .tree { flex: 1; align-self: stretch; min-height: 0; overflow: auto; }
+  .tree:focus-visible { outline-offset: -2px; }
+  .all { position: relative; }
+  .row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--xs);
+    height: 28px;
+    padding-right: var(--sm);
+    border-radius: var(--radius-sm);
+  }
+  .row:hover { background: var(--panel); }
+  .row.current { background: var(--wash); color: var(--accent); font-weight: 650; }
+  .tree:focus-visible .row.current { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .icon { flex: none; display: flex; width: 16px; }
+  .icon :global(svg) { width: 16px; height: 16px; fill: currentColor; }
+  .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+</style>

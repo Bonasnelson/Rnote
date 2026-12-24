@@ -23,6 +23,7 @@
   const inside: Record<Zone, string> = {
     tabs: '[aria-selected="true"]',
     list: '[role="tree"]',
+    cards: '[role="listbox"]',
     toolbar: '[tabindex="0"]',
     problem: "button",
     note: ".cm-content",
@@ -121,7 +122,8 @@
   .tabs { background: var(--panel); }
   .body { position: relative; display: flex; flex: 1; min-height: 0; }
   nav, aside { flex: none; overflow: auto; background: var(--panel); }
-  .list { width: 220px; padding: var(--sm); border-right: 1px solid var(--border); background: var(--surface); }
+  /* The folders and the cards beside them, each with its own width. */
+  .list { display: flex; max-width: 100%; overflow: hidden; }
   .margin { width: 280px; padding: var(--md); background: var(--surface); }
   main { position: relative; z-index: 0; flex: 1; min-width: 0; overflow: auto; }
   nav:focus-visible, aside:focus-visible, main:focus-visible { outline-offset: -2px; }

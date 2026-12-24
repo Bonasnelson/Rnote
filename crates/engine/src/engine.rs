@@ -104,6 +104,10 @@ impl Engine {
         self.within(|open| open.folder.list())
     }
 
+    pub fn excerpts(&mut self, paths: &[String]) -> Answer<Vec<String>> {
+        self.within(|open| Ok(open.folder.excerpts(paths)))
+    }
+
     pub fn note_names(&mut self) -> Answer<Vec<NoteName>> {
         self.within(|open| open.folder.note_names())
     }
@@ -227,6 +231,7 @@ mod tests {
         match call {
             Call::OpenFolder { path } => value(engine.open_folder(&path)),
             Call::ListEntries {} => value(engine.list_entries()),
+            Call::Excerpts { paths } => value(engine.excerpts(&paths)),
             Call::ReadNote { path } => value(engine.read_note(&path)),
             Call::SaveNote {
                 path,

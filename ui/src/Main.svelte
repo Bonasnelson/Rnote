@@ -10,9 +10,11 @@
   import Editor from "./editor/Editor.svelte";
   import Toolbar from "./editor/Toolbar.svelte";
   import type { Engine } from "./engine/engine";
-  import FileList from "./files/FileList.svelte";
+  import { folderShown } from "./files/cards";
+  import FolderTree from "./files/FolderTree.svelte";
   import { createLibrary, emptyPage, folderProblem, type Library } from "./files/library";
   import NoFolder from "./files/NoFolder.svelte";
+  import NoteCards from "./files/NoteCards.svelte";
   import Sidebar from "./files/Sidebar.svelte";
   import { reason } from "./files/problems";
   import { title } from "./files/tree";
@@ -66,7 +68,7 @@
       update(at, { note: { ...note, path: at } });
       editor?.reload(at, note.text, !!note.readOnly);
     },
-    created: () => void lib.refresh(),
+    written: () => lib.touched(),
   });
   onMount(() => {
     void lib.open(path);
@@ -117,6 +119,9 @@
   const copies = new Map<string, Recovered>();
   /** Tabs are saved only once the saved ones are back, so they are never overwritten. */
   let restored = false;
+  /** The folder whose notes the cards show; "" is all of them. */
+  let picked = $state("");
+  const folder = $derived(folderShown(library.entries, picked));
   let selected = $state("");
   let expanded = $state.raw(new Set<string>());
   /** The button the menu opened from, while it is open. */
@@ -270,6 +275,7 @@
     const parts = file.split("/");
     expanded = new Set([...expanded, ...parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("/"))]);
     selected = file;
+    if (folder && !file.startsWith(`${folder}/`)) picked = "";
     return file;
   }
 
@@ -631,6 +637,10 @@
         <Bar name={noteName(tabs.active!)} bar={problem} onanswer={answer} />
       {/key}
     {/if}
+    {#if active?.note}
+      {const name = $derived(noteName(tabs.active!))}
+      <h1 class="title" style:--zoom={look.zoom} title={name}>{name}</h1>
+    {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
     <div class={["open", { away: !active?.note }]}>
       <Editor
@@ -664,15 +674,22 @@
           {onforget}
         />
       {:else}
-        <FileList
-          {library}
-          current={tabs.active && !isDraft(tabs.active) ? tabs.active : undefined}
-          bind:selected
-          bind:expanded
-          onopen={openNote}
-        />
+        <FolderTree {library} {folder} bind:expanded onpick={(at) => (picked = at)} />
       {/if}
     </Sidebar>
+    {#if library.status !== "none" && library.status !== "unreadable"}
+      <!-- Another folder's card text is not this one's. -->
+      {#key library.path}
+        <NoteCards
+          {engine}
+          {library}
+          {folder}
+          current={tabs.active && !isDraft(tabs.active) ? tabs.active : undefined}
+          bind:selected
+          onopen={openNote}
+        />
+      {/key}
+    {/if}
   {/snippet}
   {#snippet status()}
     <button aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>Menu</button>
@@ -703,6 +720,16 @@
   .page { position: absolute; inset: 0 0 auto; padding: var(--xl) 72px; }
   .buttons { display: flex; flex-wrap: wrap; gap: var(--sm); }
   .column { display: flex; flex-direction: column; height: 100%; }
+  /* Starts where the note's text does, at every zoom. */
+  .title {
+    flex: none;
+    margin: 0;
+    padding: var(--xl) calc(72px * var(--zoom)) 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 700 21px/1.3 var(--font-note);
+  }
   /* Two bars in a small window never squeeze the text away: the area scrolls instead. */
   .open { flex: 1; min-height: calc(var(--xxl) * 2); }
   .away { visibility: hidden; }

@@ -64,14 +64,14 @@ export function createSaver(
     changed,
     composing = () => false,
     reloaded = () => {},
-    created = () => {},
+    written = () => {},
   }: {
     changed: () => void;
     composing?: () => boolean;
     /** Another program changed a note with no unsaved edits: show what is on disk now. */
     reloaded?: (path: string, note: Disk) => void;
-    /** A removed note's file was written again, which the engine reports to nobody. */
-    created?: () => void;
+    /** A note's file was written, which the engine reports to nobody. */
+    written?: () => void;
   },
 ) {
   const notes = new Map<string, Note>();
@@ -105,12 +105,14 @@ export function createSaver(
     try {
       const done = await engine.call("save_note", { path, text: note.text.toString(), baseVersion: version, edit });
       Object.assign(note, { version: done.version, saved: edit, error: undefined, copyError: undefined });
+      written();
     } catch (thrown) {
       const error = thrown as EngineError;
       // Here the text did reach the file, and the other program's is beside it.
       if (error.kind === "conflict" && error.theirCopy) {
         const notice = { kind: "their_copy", copy: error.theirCopy } as const;
         Object.assign(note, { version: error.version, saved: edit, error: undefined, notice });
+        written();
       } else {
         if (error.kind === "conflict") Object.assign(note, { outside: "changed", theirs: error.version });
         else if (error.kind === "not_found") note.outside = "removed";
@@ -300,7 +302,7 @@ export function createSaver(
       try {
         const done = await engine.call("create_note", { path, text: note.text.toString() });
         Object.assign(note, calm, { version: done.version, saved: edit });
-        created();
+        written();
         if (dirty(note)) schedule(path, note);
         await engine.call("discard_recovery", { path });
       } catch (thrown) {

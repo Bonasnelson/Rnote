@@ -10,8 +10,8 @@ async function setup() {
   const fake = createFake({ "a.md": "one\n" });
   const listed: string[][] = [];
   // The engine reports no list change for the app's own writes, so the saver has to.
-  const created = async () => void listed.push((await fake.call("list_entries", {})).map((entry) => entry.path));
-  const saver = createSaver(fake, { changed: () => {}, created: () => void created() });
+  const written = async () => void listed.push((await fake.call("list_entries", {})).map((entry) => entry.path));
+  const saver = createSaver(fake, { changed: () => {}, written: () => void written() });
   saver.opened(await fake.call("read_note", { path: "a.md" }));
   const asked: Question[] = [];
   const copied: string[] = [];

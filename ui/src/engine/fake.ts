@@ -31,6 +31,13 @@ function nameError(name: string): NameError | null {
   return null;
 }
 
+/** A rough version of the engine's card text, enough for the interface. */
+function excerptOf(text: string): string {
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n(---|\.\.\.)\r?(\n|$)/, "");
+  const plain = body.replace(/^\s*(#+|>|[-*+]|\d+[.)])[ \t]+(\[[ xX]\][ \t]+)?/gm, "").replace(/\*\*|__|~~|`|\[\[|\]\]/g, "");
+  return [...plain.replace(/\s+/g, " ").trim()].slice(0, 160).join("");
+}
+
 function inside(path: string): string {
   if (/^([a-z]:|[\\/])/i.test(path) || path.split(/[\\/]/).includes("..")) reject({ kind: "outside_folder" });
   return path;
@@ -38,6 +45,12 @@ function inside(path: string): string {
 
 export function createFake(initial: Record<string, string>, folder = "C:\\Notes") {
   const files = new Map(Object.entries(initial));
+  // The first note was written now, each following one a day earlier.
+  const times = new Map(Object.keys(initial).map((path, i) => [path, Date.now() - i * 86_400_000]));
+  const put = (path: string, text: string) => {
+    files.set(path, text);
+    times.set(path, Date.now());
+  };
   const recovery = new Map<string, Recovery>();
   const locked = new Map<string, "encoding" | "attribute">();
   const forced = new Map<Command, EngineError>();
@@ -57,7 +70,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       if (reason) reject({ kind: "invalid_name", reason });
     }
     if (find(path) !== undefined) reject({ kind: "already_exists" });
-    files.set(path, text);
+    put(path, text);
     return { path, version: versionOf(text) };
   }
 
@@ -78,8 +91,13 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
         parts.slice(0, -1).forEach((_, i) => entries.set(parts.slice(0, i + 1).join("/"), "folder"));
         entries.set(path, "note");
       }
-      return [...entries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, kind]) => ({ path, kind }));
+      return [...entries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, kind]) => (kind === "note" ? { path, kind, modified: times.get(path)! } : { path, kind }));
     },
+    excerpts: ({ paths }) =>
+      paths.map((path) => {
+        const found = find(path);
+        return found === undefined ? "" : excerptOf(files.get(found)!);
+      }),
     rescan: () => null,
     pending_recovery: () => pending,
     read_note: ({ path }) => {
@@ -92,7 +110,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       if (locked.has(found)) reject({ kind: "read_only" });
       const version = versionOf(files.get(found)!);
       if (version !== baseVersion) reject({ kind: "conflict", version, theirCopy: null });
-      files.set(found, text);
+      put(found, text);
       if ((recovery.get(found)?.edit ?? Infinity) <= edit) recovery.delete(found);
       return { version: versionOf(text) };
     },
@@ -153,7 +171,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     /** Another program writes a file. */
     write(path: string, text: string) {
       const found = find(path);
-      files.set(found ?? path, text);
+      put(found ?? path, text);
       emit("note_changed", { path: found ?? path, version: versionOf(text) });
       if (found === undefined) emit("list_changed", null);
     },

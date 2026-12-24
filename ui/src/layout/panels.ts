@@ -2,7 +2,7 @@ export type Panel = "list" | "margin";
 export type Panels = { closed: Record<Panel, boolean>; over: Panel | null };
 
 // Narrower than this and the panel would squeeze the column, so it opens over the page.
-const dockFrom: Record<Panel, number> = { list: 900, margin: 1200 };
+const dockFrom: Record<Panel, number> = { list: 1000, margin: 1200 };
 
 export const initial: Panels = { closed: { list: false, margin: false }, over: null };
 
