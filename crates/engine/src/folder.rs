@@ -154,7 +154,8 @@ impl Folder {
         if read.is_err() {
             return String::new();
         }
-        let text = excerpt(&head);
+        let name = full.file_stem().unwrap_or_default();
+        let text = excerpt(&head, &name.to_string_lossy());
         self.excerpts
             .borrow_mut()
             .insert(path.to_owned(), (seen.0, seen.1, text.clone()));

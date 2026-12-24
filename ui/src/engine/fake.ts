@@ -39,9 +39,14 @@ function nameError(name: string): NameError | null {
 const frontMatter = /^---\r?\n[\s\S]*?\r?\n(---|\.\.\.)\r?(\n|$)/;
 
 /** A rough version of the engine's card text, enough for the interface. */
-function excerptOf(text: string): string {
-  const body = text.replace(frontMatter, "");
-  const plain = body.replace(/^\s*(#+|>|[-*+]|\d+[.)])[ \t]+(\[[ xX]\][ \t]+)?/gm, "").replace(/\*\*|__|~~|`|\[\[|\]\]/g, "");
+function excerptOf(text: string, path: string): string {
+  const name = path.split("/").pop()!.slice(0, -3).toLowerCase();
+  let body = text.replace(frontMatter, "").trimStart();
+  // The card shows the name above, so a title that repeats it is left out.
+  const title = body.match(/^#+[ \t]+(.*)/);
+  if (title && title[1]!.trim().toLowerCase() === name) body = body.slice(title[0].length);
+  body = body.replace(/^[ \t]*\|.*$/gm, "");
+  const plain = body.replace(/^\s*(#+|>|[-*+]|\d+[.)])[ \t]+(\[[ xX]\][ \t]+)?/gm, "").replace(/\*\*|__|~~|`|\[\[|\]\]/g, "").replace(/(?<![\p{L}\p{N}])([*_])(?=[^\s*_])(.*?[^\s*_])\1(?![\p{L}\p{N}])/gu, "$2");
   return [...plain.replace(/\s+/g, " ").trim()].slice(0, 160).join("");
 }
 
@@ -246,7 +251,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     excerpts: ({ paths }) =>
       paths.map((path) => {
         const found = find(path);
-        return found === undefined ? "" : excerptOf(files.get(found)!);
+        return found === undefined ? "" : excerptOf(files.get(found)!, found);
       }),
     rescan: () => null,
     pending_recovery: () => pending,

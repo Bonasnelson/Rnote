@@ -3,15 +3,16 @@
   "phase": 1,
   "folder": {
     "files": {
-      "a.md": "---\ntags: x\n---\n# Title\n\n- [ ] one **two**"
+      "a.md": "---\ntags: x\n---\n# Title\n\n- [ ] one **two**",
+      "b.md": "# B\n\n*three* _four_\n| five |"
     }
   },
   "steps": [
     { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
     {
       "call": {
-        "request": { "command": "excerpts", "args": { "paths": ["a.md", "gone.md"] } },
-        "ok": ["Title one two", ""]
+        "request": { "command": "excerpts", "args": { "paths": ["a.md", "gone.md", "b.md"] } },
+        "ok": ["Title one two", "", "three four"]
       }
     }
   ]
