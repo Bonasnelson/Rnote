@@ -26,8 +26,8 @@ Main journeys:
 
 | Stage | Features |
 |---|---|
-| MVP | Notes folder, tabs, Markdown editing, find and replace, autosave and crash recovery, warning on outside changes, `[[links]]` with completion, backlinks, full-text search, local graph, light and dark themes, link update on rename, quick switcher, create a note from a missing link, delete a note to the Recycle Bin |
-| V1 | Tags, rendered preview, full graph, single files outside a folder, image paste, spellcheck, HTML export |
+| MVP | Notes folder, tabs, Markdown editing, find and replace, autosave and crash recovery, warning on outside changes, `[[links]]` with completion, backlinks, full-text search, local graph, light and dark themes, link update on rename, quick switcher, create a note from a missing link, delete a note to the Recycle Bin, tags (brought forward from V1, 2026-12-24) |
+| V1 | Rendered preview, full graph, single files outside a folder, image paste, spellcheck, HTML export |
 | V2 | Opt-in AI, version history, canvas, table views |
 | Future | PDF annotation, web clipper, printing |
 | Not planned | Collaboration, sync, plugin marketplace, mobile |

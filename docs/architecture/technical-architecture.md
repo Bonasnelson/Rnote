@@ -64,10 +64,10 @@ The shared base creates `src-tauri` (`Cargo.toml`, entry point, command registra
 | Data | Where | Rule |
 |---|---|---|
 | Notes | the chosen folder, `.md` | The truth. Only the app's explicit operations change them. |
-| Index | `%LOCALAPPDATA%\RNotes\<folder id>\index\` | SQLite: notes, links, full text. Rebuilt if missing, damaged, from an older version, or on request. |
+| Index | `%LOCALAPPDATA%\RNotes\<folder id>\index\` | SQLite: notes, links, tags, full text. Rebuilt if missing, damaged, from an older version, or on request. |
 | Recovery copies | `%LOCALAPPDATA%\RNotes\<folder id>\recovery\` | Each records the folder path. Removed only after a successful save or the user's choice. |
 | Rename plan | `%LOCALAPPDATA%\RNotes\<folder id>\` | Removed when the rename is complete. |
-| Settings, session | `%APPDATA%\RNotes\` | Losing them loses no text. |
+| Settings, session | `%APPDATA%\RNotes\` | Holds the colour of each tag, by lowercased name. Losing them loses no text. |
 
 A note is identified by its path relative to the folder, and the folder by an ID made from its canonical path, so two folders never share data. Names compare without case, as Windows does.
 
@@ -95,6 +95,9 @@ Hidden folders and files and those starting with a dot (`.obsidian`, `.trash`, `
 
 Paths are relative to the notes folder, use `/`, and match without case. `[[/name]]` is the note in the top folder. A backlink quotes the line with the link, or a stretch of a long line around it. A bare name matches without case; if several notes match, the one in the linking note's folder wins, then the shortest path, then alphabetical order. When a bare name would not reach the intended note, completion and rename write the folder path. A rename also rewrites links that it would otherwise retarget, and the preview counts them. Links inside code are ignored. New names may not contain `# [ ] ^ |` or characters Windows forbids. The editor and the engine are tested against the same sample notes.
 
+### Tag rules
+The tags of a note are the `tags` entry of its front matter: `[a, b]`, a `- a` list, or one bare name, with or without quotes. Any other form is not read and never rewritten. The engine only reads them, into the index. The interface edits the text as one undo step and changes the `tags` entry only. `crates/engine/src/tags.rs` and `ui/src/engine/tags.ts` are held to the same answers by `contract/scenarios/tags.json`. Names match without case.
+
 ### Search rules
 Every word typed must appear in the note, also inside a longer word; text in double quotes is one phrase. Case and accents are ignored. Punctuation counts, so `c++` finds "c++". No other query syntax: each part is passed to SQLite as a quoted string with inner quotes doubled. Planned index: the FTS5 `trigram` tokenizer with `remove_diacritics` (<https://sqlite.org/fts5.html>; bundled SQLite is 3.55.0); words shorter than 3 characters do not match there, so they are checked by scanning. Size and speed are measured in phase 3. The engine finds the matching line and range in the note's text.
 
@@ -109,7 +112,7 @@ Screen-by-screen needs: `docs/engine-needs.md`.
 | Recovery | keep unsaved text with its edit number; list (path, text, base version) and discard |
 | Change | rename preview (notes that will change) and rename (case-only rename allowed; progress; result gives the new path, changed notes to re-read, failures with reasons); delete preview and delete; read and dismiss the report of a rename finished at start |
 | Links | resolve targets, also for unsaved text (a missing one gives the path it would create); backlinks with line; outgoing links; graph to depth 1 or 2 with name, step and missing flag |
-| Find | note names; full-text search with a limit, a "more" flag, line and match range |
+| Find | tags of every tagged note; note names; full-text search with a limit, a "more" flag, line and match range |
 | Index | state query: counting, ready, or failed with reason; rebuild. Link queries, resolve and previews answer "not counted yet" differently from zero or missing; search says when results are incomplete. Note names come from the file list, so they are known while counting. |
 | Events | note changed (with version), note deleted or moved, list changed, folder unavailable, indexing progress, rename progress. Sent after the index is updated; the app's own saves, renames and deletes raise no "changed" or "deleted". |
 

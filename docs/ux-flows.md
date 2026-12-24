@@ -5,7 +5,7 @@ Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. Approved
 ## Screens
 | Screen | Holds | Opens from |
 |---|---|---|
-| Main | tabs under the Windows title bar, folders, note cards, formatting toolbar, note under its title, margin, status line | starting the app |
+| Main | tabs under the Windows title bar, folders, note cards, formatting toolbar, note under its title and tags, margin, status line | starting the app |
 | No folder (in the file list's place) | "No folder open", "Open folder", recent folders, notices about folders | no usable folder |
 | Search (in the file list's place) | query, results | Ctrl+Shift+F |
 | Quick switcher (floating) | query, note names | Ctrl+P |
@@ -23,6 +23,8 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 **Search:** Ctrl+Shift+F puts search in the file list's place, opening the list (over the page below 1000px) if it is closed. Results are grouped by note, with their matching lines, and stay while you open them. Arrows move, Enter opens. At most 50 notes, then "Showing the first 50". Esc inside search brings the file list back; Esc in the note leaves search open.
 
 **File list:** the sidebar holds "All notes" and the folders that have notes, by name; Right and Left open and close a folder. Beside it is one card for each note of the chosen folder and those below it, newest first, with its name, date and first lines; arrows, Home and End move between cards and Enter opens. A folder left without notes gives way to "All notes". F2 and Delete act on notes only; folders are not renamed or deleted in the MVP.
+
+**Tags:** the note's tags sit under its title with "Add tag". Its box lists the tags of other notes, or takes a new name and one of six colours; Enter adds, Esc closes, and one Ctrl+Z undoes. Pressing a tag's name chooses its colour; × takes it off the note. A new name has no spaces (letters, digits, `-`, `_`, `/`, not only digits) and matches without case. Tags are the `tags` list in the note's front matter; a form the app does not understand is left alone and the row says to edit it in the note. A read-only note shows its tags and offers no change. Once a note has a tag, the sidebar lists "Tags" with a colour dot and count each. Choosing one shows its notes from every folder; "All notes" or a folder shows them all again, and a tag no note has any more gives way to "All notes". Cards show two chips and "+N". Notes that are online-only are counted as not checked. Tags cannot be renamed or deleted across notes.
 
 **Completion:** lists note names from the file list, so it works while indexing. Enter inserts `[[name]]`, with the folder path when the bare name would reach another note, and puts the caret after `]]`. Typing `|` or `#` closes the list. When no name matches, Enter on the line that says so closes the link.
 
