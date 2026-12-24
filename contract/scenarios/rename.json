@@ -1,0 +1,94 @@
+{
+  "name": "rename",
+  "phase": 3,
+  "folder": {
+    "files": {
+      "old.md": "I am [[old]]\n",
+      "a.md": "[[old]], ![[Old#Part|x]] and `[[old]]`; also [[plan]]\n",
+      "b.md": "see [[old|it]]\n",
+      "sub/c.md": "[[old]] beside [[plan]]\n",
+      "sub/plan.md": "another plan\n"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "rename_preview", "args": { "path": "old.md", "newPath": "a.md" } },
+        "error": { "kind": "already_exists" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "rename_preview", "args": { "path": "old.md", "newPath": "a?b.md" } },
+        "error": { "kind": "invalid_name", "reason": { "kind": "character", "character": "?" } }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "rename_preview", "args": { "path": "old.md", "newPath": "plan.md" } },
+        "ok": { "state": "ready", "value": ["a.md", "b.md", "old.md", "sub/c.md"] }
+      }
+    },
+    { "write": { "path": "b.md", "text": "see [[old|it]] again\n" } },
+    {
+      "call": {
+        "request": { "command": "rename_note", "args": { "path": "old.md", "newPath": "plan.md" } },
+        "ok": {
+          "path": "plan.md",
+          "updated": [{ "path": "a.md" }, { "path": "plan.md" }, { "path": "sub/c.md" }],
+          "failed": [{ "path": "b.md", "reason": { "kind": "conflict" } }]
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "plan.md" } },
+        "ok": { "text": "I am [[plan]]\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "a.md" } },
+        "ok": { "text": "[[plan]], ![[plan#Part|x]] and `[[old]]`; also [[sub/plan]]\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "sub/c.md" } },
+        "ok": { "text": "[[/plan]] beside [[plan]]\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "b.md" } },
+        "ok": { "text": "see [[old|it]] again\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "rename_note", "args": { "path": "old.md", "newPath": "x.md" } },
+        "error": { "kind": "not_found" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "rename_note", "args": { "path": "plan.md", "newPath": "Plan.md" } },
+        "ok": { "path": "Plan.md", "failed": [] }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "a.md" } },
+        "ok": { "text": "[[Plan]], ![[Plan#Part|x]] and `[[old]]`; also [[sub/plan]]\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "backlinks", "args": { "path": "Plan.md" } },
+        "ok": { "state": "ready", "value": [{ "path": "a.md" }, { "path": "a.md" }, { "path": "sub/c.md" }] }
+      }
+    }
+  ]
+}

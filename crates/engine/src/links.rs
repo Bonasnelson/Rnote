@@ -11,6 +11,8 @@ use crate::contract::{LinkStatus, MatchLine, Resolved};
 pub(crate) struct Link {
     /// As written, without the alias.
     pub target: String,
+    /// Where the note's name is written in the text, without heading or alias.
+    pub name: Range<usize>,
     pub at: MatchLine,
 }
 
@@ -46,14 +48,17 @@ pub(crate) fn find(text: &str) -> Vec<Link> {
             let target = match written.split_once('|') {
                 Some((target, _)) => target.strip_suffix('\\').unwrap_or(target),
                 None => written,
-            }
-            .trim();
+            };
+            let lead = start + open + 2 + target.len() - target.trim_start().len();
+            let target = target.trim();
             if target.is_empty() {
                 continue;
             }
+            let name = lead..lead + split(target).0.trim_end().len();
             let (text, begin, end) = quote(line, open, from);
             links.push(Link {
                 target: target.to_owned(),
+                name,
                 at: MatchLine {
                     line: number,
                     text,

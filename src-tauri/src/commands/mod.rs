@@ -199,19 +199,22 @@ async fn discard_recovery(app: AppHandle, path: String) -> Result<(), EngineErro
 
 #[tauri::command]
 async fn rename_preview(
+    app: AppHandle,
     path: String,
     new_path: String,
 ) -> Result<Counted<Vec<String>>, EngineError> {
-    let _ = path;
-    let _ = new_path;
-    Err(EngineError::NotAvailableYet)
+    lock(&engine(&app)?).rename_preview(&path, &new_path)
 }
 
 #[tauri::command]
-async fn rename_note(path: String, new_path: String) -> Result<Renamed, EngineError> {
-    let _ = path;
-    let _ = new_path;
-    Err(EngineError::NotAvailableYet)
+async fn rename_note(
+    app: AppHandle,
+    path: String,
+    new_path: String,
+) -> Result<Renamed, EngineError> {
+    lock(&engine(&app)?).rename_note(&path, &new_path, |progress| {
+        emit(&app, &Event::RenameProgress(progress));
+    })
 }
 
 #[tauri::command]
@@ -225,8 +228,8 @@ async fn delete_note(app: AppHandle, path: String) -> Result<(), EngineError> {
 }
 
 #[tauri::command]
-async fn take_rename_report() -> Result<Option<Renamed>, EngineError> {
-    Err(EngineError::NotAvailableYet)
+async fn take_rename_report(app: AppHandle) -> Result<Option<Renamed>, EngineError> {
+    lock(&engine(&app)?).take_rename_report()
 }
 
 #[tauri::command]

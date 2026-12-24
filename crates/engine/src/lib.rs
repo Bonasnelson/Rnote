@@ -10,6 +10,9 @@ pub mod names;
 pub mod note;
 pub mod recovery;
 mod recycle;
+mod rename;
+#[cfg(test)]
+mod rename_tests;
 mod search;
 mod tags;
 pub mod watch;

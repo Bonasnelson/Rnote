@@ -80,7 +80,7 @@ describe("switches", () => {
     await expect(save).rejects.toEqual({ kind: "read_only" });
   });
 
-  it.each(["rename_note", "graph"] as Command[])("says %s is not available yet", async (command) => {
+  it.each(["graph"] as Command[])("says %s is not available yet", async (command) => {
     await expect(createFake({}).call(command, {} as never)).rejects.toEqual({ kind: "not_available_yet" });
   });
 });

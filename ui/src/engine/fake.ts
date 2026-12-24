@@ -95,6 +95,51 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
   };
   const notes = () => [...files.keys()].filter((path) => /\.md$/i.test(path));
   const byName = (a: string, b: string) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+  /** The note and where a rename would put it, refused as the engine refuses it. */
+  function renaming(path: string, newPath: string): [string, string] {
+    const from = existing(path);
+    const parts = newPath.split("/");
+    const name = parts.pop()!;
+    const reason = nameError(name);
+    if (reason) reject({ kind: "invalid_name", reason });
+    const own = from.split("/").slice(0, -1).join("/");
+    if (!same(parts.join("/"), own)) reject({ kind: "other", message: "a rename keeps the note in its folder" });
+    const to = own ? `${own}/${name}` : name;
+    if (!same(from, to) && find(to) !== undefined) reject({ kind: "already_exists" });
+    return [from, to];
+  }
+
+  /** `text` with each link leading where it did, as crates/engine/src/rename.rs writes it. */
+  function relinked(note: string, text: string, from: string, to: string) {
+    const others = notes().filter((path) => !same(path, from) && !same(path, to));
+    const [before, after] = [[...others, from], [...others, to]];
+    const [wasAt, isAt] = same(note, from) || same(note, to) ? [from, to] : [note, note];
+    const lines = text.split("\n");
+    // From the end, so that the places of the links before stay right.
+    for (const { target, at } of findLinks(text).reverse()) {
+      const written = target.split("#")[0]!.trimEnd();
+      const was = resolveLink(before, wasAt, written);
+      if (!written || was.status !== "found") continue;
+      const moved = same(was.path, from);
+      const meant = moved ? to : was.path;
+      if (!moved && same(resolveLink(after, isAt, written).path, meant)) continue;
+      const stem = meant.slice(0, -3);
+      const name = stem.split("/").pop()!;
+      const short = !written.includes("/") && same(resolveLink(after, isAt, name).path, meant);
+      const next = (short ? name : stem.includes("/") ? stem : `/${stem}`) + (written.match(/\.md$/i)?.[0] ?? "");
+      const line = lines[at.line - 1]!;
+      const start = line.indexOf(written, at.start + 2);
+      lines[at.line - 1] = line.slice(0, start) + next + line.slice(start + written.length);
+    }
+    return lines.join("\n");
+  }
+
+  const linking = (from: string, to: string) =>
+    counted(() => (from === to ? [] : notes().sort(byName).filter((path) => relinked(path, files.get(path)!, from, to) !== files.get(path))));
+  /** The last rename asked about: what each of its notes held then. */
+  let previewed: { from: string; to: string; versions: Map<string, string> } | null = null;
 
   const handlers: Handlers = {
     open_folder: ({ path }) =>
@@ -129,6 +174,8 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       const version = versionOf(files.get(found)!);
       if (version !== baseVersion) reject({ kind: "conflict", version, theirCopy: null });
       put(found, text);
+      // The app's own change is not one a rename has to step round.
+      if (previewed?.versions.get(found) === baseVersion) previewed.versions.set(found, versionOf(text));
       if ((recovery.get(found)?.edit ?? Infinity) <= edit) recovery.delete(found);
       return { version: versionOf(text) };
     },
@@ -192,6 +239,49 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       recovery.delete(found);
       return null;
     },
+    rename_preview: ({ path, newPath }) => {
+      const [from, to] = renaming(path, newPath);
+      const found = linking(from, to);
+      if (found.state === "ready")
+        previewed = { from, to, versions: new Map(found.value.map((note) => [note, versionOf(files.get(note)!)])) };
+      return found;
+    },
+    rename_note: ({ path, newPath }) => {
+      const [from, to] = renaming(path, newPath);
+      if (from === to) return { path: to, updated: [], failed: [] };
+      const found = linking(from, to);
+      if (found.state !== "ready") return reject({ kind: "other", message: "links are still being counted" });
+      const asked = previewed?.from === from && previewed.to === to ? previewed.versions : null;
+      previewed = null;
+      const done: Results["rename_note"] = { path: to, updated: [], failed: [] };
+      const total = found.value.length;
+      emit("rename_progress", { done: 0, total });
+      if (from !== to) {
+        files.set(to, files.get(from)!);
+        times.set(to, times.get(from)!);
+        files.delete(from);
+        const reason = locked.get(from);
+        if (reason) locked.set(to, reason);
+      }
+      found.value.forEach((counted, i) => {
+        const note = counted === from ? to : counted;
+        const text = files.get(note)!;
+        const next = relinked(note, text, from, to);
+        const version = versionOf(text);
+        if (next !== text) {
+          if (version !== (asked?.get(counted) ?? version))
+            done.failed.push({ path: note, reason: { kind: "conflict", version, theirCopy: null } });
+          else if (locked.has(note)) done.failed.push({ path: note, reason: { kind: "read_only" } });
+          else {
+            put(note, next);
+            done.updated.push({ path: note, version: versionOf(next) });
+          }
+        }
+        emit("rename_progress", { done: i + 1, total });
+      });
+      return done;
+    },
+    take_rename_report: () => null,
     search: ({ query, limit }) => {
       if (index.state === "failed") reject({ kind: "other", message: index.reason });
       const found = notes()

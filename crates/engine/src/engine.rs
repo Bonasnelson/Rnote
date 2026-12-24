@@ -9,6 +9,7 @@ use crate::{
     note, recovery,
     recovery::Recovery,
     recycle::recycle,
+    rename,
     watch::{Watch, notifier},
     write,
 };
@@ -31,6 +32,10 @@ struct Open {
     recovery: Recovery,
     watch: Watch,
     index: Index,
+    /// The last rename asked about: what each of its notes held then.
+    previewed: Option<rename::Plan>,
+    /// Of a rename finished at this start, until the interface has taken it.
+    report: Option<Renamed>,
     /// Held only for its notifications, which stop when it is dropped.
     _notifier: Option<RecommendedWatcher>,
 }
@@ -104,13 +109,41 @@ impl Engine {
             recovery: Recovery::new(&self.data, &folder),
             watch,
             index,
+            previewed: None,
+            report: None,
             asked: path.to_owned(),
             _notifier: notifications(&self.changed, &folder),
             folder,
         });
+        self.finish_rename();
         // Wakes whoever scans, which also does the indexing.
         (self.changed)();
         Ok(info)
+    }
+
+    /// Finishes a rename the app did not get to the end of.
+    fn finish_rename(&mut self) {
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        let record = rename::record(&self.data, &open.folder);
+        let Some(plan) = rename::unfinished(&record) else {
+            return;
+        };
+        let from = plan.from.clone();
+        let done = rename::finish(
+            &open.folder,
+            &mut open.watch,
+            &mut open.index,
+            &record,
+            plan,
+            |_| {},
+        );
+        open.report = Some(done.unwrap_or_else(|reason| Renamed {
+            path: from.clone(),
+            updated: Vec::new(),
+            failed: vec![Failure { path: from, reason }],
+        }));
     }
 
     pub fn list_entries(&mut self) -> Answer<Vec<Entry>> {
@@ -168,6 +201,12 @@ impl Engine {
             if let Some(version) = written {
                 open.watch.holds(path, text, version);
                 open.index.read_again(&open.folder, path);
+                // The app's own change is not one a rename has to step round.
+                for note in open.previewed.iter_mut().flat_map(|plan| &mut plan.notes) {
+                    if note.path.to_lowercase() == path.to_lowercase() && note.version == base {
+                        note.version.clone_from(version);
+                    }
+                }
                 note_failure(open.recovery.saved(path, edit, text));
             }
             result
@@ -330,6 +369,81 @@ impl Engine {
         })
     }
 
+    /// The notes a rename would rewrite, asked before it.
+    pub fn rename_preview(&mut self, path: &str, new_path: &str) -> Answer<Counted<Vec<String>>> {
+        self.within(|open| {
+            let (from, to) = rename::check(&open.folder, path, new_path)?;
+            let linking = rename::linking(&open.folder, &open.watch, &open.index, &from, &to);
+            Ok(match linking {
+                Counted::Ready { value: notes } => {
+                    let value = notes.iter().map(|note| note.path.clone()).collect();
+                    open.previewed = Some(rename::Plan { from, to, notes });
+                    Counted::Ready { value }
+                }
+                Counted::Counting => Counted::Counting,
+                Counted::Failed { reason } => Counted::Failed { reason },
+            })
+        })
+    }
+
+    /// Renames a note and rewrites the links that lead to it. A note that is
+    /// read-only, or changed since it was counted, is named and left alone.
+    pub fn rename_note(
+        &mut self,
+        path: &str,
+        new_path: &str,
+        progress: impl FnMut(Progress),
+    ) -> Answer<Renamed> {
+        let data = self.data.clone();
+        self.within(|open| {
+            let (from, to) = rename::check(&open.folder, path, new_path)?;
+            if from == to {
+                return Ok(Renamed {
+                    path: to,
+                    updated: Vec::new(),
+                    failed: Vec::new(),
+                });
+            }
+            let linking = rename::linking(&open.folder, &open.watch, &open.index, &from, &to);
+            let mut notes = match linking {
+                Counted::Ready { value } => value,
+                Counted::Counting => {
+                    let message = "links are still being counted".to_owned();
+                    return Err(EngineError::Other { message });
+                }
+                Counted::Failed { reason } => {
+                    return Err(EngineError::Other { message: reason });
+                }
+            };
+            let previewed = open.previewed.take();
+            let previewed = previewed.filter(|plan| plan.from == from && plan.to == to);
+            for note in &mut notes {
+                let counted = previewed.iter().flat_map(|plan| &plan.notes);
+                if let Some(counted) = counted.into_iter().find(|old| old.path == note.path) {
+                    note.version.clone_from(&counted.version);
+                }
+                if note.path == from {
+                    note.path.clone_from(&to);
+                }
+            }
+            let plan = rename::Plan { from, to, notes };
+            let record = rename::record(&data, &open.folder);
+            rename::store(&record, &plan)?;
+            rename::finish(
+                &open.folder,
+                &mut open.watch,
+                &mut open.index,
+                &record,
+                plan,
+                progress,
+            )
+        })
+    }
+
+    pub fn take_rename_report(&mut self) -> Answer<Option<Renamed>> {
+        Ok(self.open()?.report.take())
+    }
+
     /// Every note that has a tag, with its tags.
     pub fn note_tags(&mut self) -> Answer<Counted<Vec<NoteTags>>> {
         let open = self.open()?;
@@ -400,6 +514,13 @@ mod tests {
             Call::Search { query, limit } => value(engine.search(&query, limit)),
             Call::DeletePreview { path } => value(engine.delete_preview(&path)),
             Call::DeleteNote { path } => value(engine.delete_note(&path)),
+            Call::RenamePreview { path, new_path } => {
+                value(engine.rename_preview(&path, &new_path))
+            }
+            Call::RenameNote { path, new_path } => {
+                value(engine.rename_note(&path, &new_path, |_| {}))
+            }
+            Call::TakeRenameReport {} => value(engine.take_rename_report()),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }

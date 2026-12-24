@@ -130,6 +130,28 @@ impl Watch {
         self.owed.retain(|note| note.path.to_lowercase() != key);
     }
 
+    /// Call when the app itself has renamed a note: no scan reports it.
+    pub fn moved(&mut self, from: &str, to: &str) {
+        let key = from.to_lowercase();
+        self.pending.remove(&key);
+        self.pending.remove(&to.to_lowercase());
+        if let Some(mut known) = self.known.remove(&key) {
+            known.seen.path = to.to_owned();
+            self.known.insert(to.to_lowercase(), known);
+        }
+    }
+
+    /// Call when the app has changed a note of its own accord. The interface is
+    /// given its text only if it already had it.
+    pub fn rewritten(&mut self, path: &str, text: &str, version: &str) {
+        if let Some(known) = self.known.get_mut(&path.to_lowercase()) {
+            known.version = Some(version.to_owned());
+            if known.text.is_some() {
+                known.text = Some(text.to_owned());
+            }
+        }
+    }
+
     /// Each note's path, size and write time, as last seen.
     pub(crate) fn notes(&self) -> impl Iterator<Item = (&str, u64, u64)> {
         self.known
