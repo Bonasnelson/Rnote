@@ -35,6 +35,7 @@
   import type { Look, Recent, Saved, Tab, TagColor } from "./start/shell";
   import { close, cycle, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
   import Status from "./status/Status.svelte";
+  import Switcher from "./switcher/Switcher.svelte";
   import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
 
@@ -155,6 +156,7 @@
   /** The button the menu opened from, while it is open. */
   let menu = $state.raw<HTMLElement>();
   let settings = $state(false);
+  let switching = $state(false);
 
   const failed = $derived.by(() => {
     void saves;
@@ -676,6 +678,7 @@
     { label: "New note", keys: "Ctrl+N", run: newDraft },
     { label: "Save now", keys: "Ctrl+S", run: saveNow },
     { label: "Open folder", keys: "Ctrl+Shift+O", run: () => choose() },
+    { label: "Go to note", keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
     // With no note on screen the view still holds the last one, out of sight.
     { label: "Undo", gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
     { label: "Redo", keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
@@ -889,6 +892,9 @@
 {/if}
 {#if menu}
   <Menu commands={counted ? commands : commands.filter((c) => c.label !== "Links")} anchor={menu} onclose={() => (menu = undefined)} />
+{/if}
+{#if switching}
+  <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />
 {/if}
 {#if settings}
   <Settings

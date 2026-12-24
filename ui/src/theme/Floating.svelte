@@ -2,10 +2,12 @@
   import { onMount, type Snippet } from "svelte";
 
   // A native modal dialog: Esc closes it and focus goes back where it was.
-  let { heading, anchor, onclose, children }: {
+  let { heading, anchor, wide = false, onclose, children }: {
     heading: string;
     /** The button to open at: above it, or below one in the top half. Without one the dialog is centred. */
     anchor?: HTMLElement;
+    /** The switcher's width; it hangs from the top, so it does not jump as its list changes. */
+    wide?: boolean;
     onclose: () => void;
     children: Snippet<[close: () => void]>;
   } = $props();
@@ -19,7 +21,7 @@
 
 <dialog
   bind:this={dialog}
-  class={{ anchored: at }}
+  class={{ anchored: at, wide }}
   style:--left={at && `${at.left}px`}
   style:--top={at && (below ? `${at.bottom + 4}px` : "auto")}
   style:--bottom={at && (below ? "auto" : `${innerHeight - at.top + 4}px`)}
@@ -43,6 +45,7 @@
     box-shadow: var(--shadow);
     animation: enter 200ms ease-out;
   }
+  .wide { width: min(480px, 100% - 32px); margin-top: var(--xxl); }
   .anchored {
     margin: 0;
     /* 416px is the widest dialog and the 16px left beside it. */
