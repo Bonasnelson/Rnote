@@ -16,7 +16,8 @@ use crate::{
 /// The most bytes of one picture, and of all the pictures of one page.
 const MOST_ONE: u64 = 10 * 1024 * 1024;
 const MOST_ALL: u64 = 30 * 1024 * 1024;
-const MOST_PASTED: usize = 20 * 1024 * 1024;
+/// A larger pasted picture would be kept but never shown on a page.
+const MOST_PASTED: usize = MOST_ONE as usize;
 
 /// The pictures of one page, read from the notes folder as they are met.
 pub(crate) struct Pictures<'a> {
@@ -61,7 +62,7 @@ pub(crate) fn save(folder: &Folder, data: &str) -> Result<String, EngineError> {
     let refused = |message: &str| EngineError::Other {
         message: message.to_owned(),
     };
-    let too_large = "A pasted picture can be at most 20 MB.";
+    let too_large = "A pasted picture can be at most 10 MB.";
     // Judged before decoding: base64 is a third longer than what it holds.
     if data.len() > MOST_PASTED / 3 * 4 + 4 {
         return Err(refused(too_large));
@@ -255,7 +256,7 @@ mod tests {
             assert!(save(&folder, refused).is_err(), "{refused}");
         }
         let mut large = PNG.to_vec();
-        large.resize(20 * 1024 * 1024 + 1, 0);
+        large.resize(10 * 1024 * 1024 + 1, 0);
         assert!(save(&folder, &STANDARD.encode(large)).is_err());
         assert!(!dir.0.join("attachments").exists());
 
