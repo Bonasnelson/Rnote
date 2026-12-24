@@ -33,6 +33,18 @@ This is a portfolio project in active development. It is not related to the
 
 ![The same window in the dark theme](images/notes-dark.png)
 
+## Planned
+
+Not built yet:
+
+- **Next:** a rendered preview, a graph of the whole folder, opening single files outside a folder,
+  pasting images, spellcheck and HTML export.
+- **Later:** version history, a canvas and table views.
+- **Someday:** PDF annotation, a web clipper and printing.
+
+Moving notes between folders, and renaming or deleting folders, are not possible in the app yet.
+Collaboration, sync, plugins and mobile are not planned.
+
 ## Run it
 
 You need Windows with [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and the
