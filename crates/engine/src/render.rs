@@ -1,6 +1,12 @@
 //! A note as HTML that is safe to show: nothing written in it runs or loads.
 
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TagEnd, html};
+use pulldown_latex::{
+    Parser as Latex, RenderConfig, Storage,
+    config::DisplayMode,
+    event::{Content, Event as Part},
+    push_mathml,
+};
 
 use crate::{
     contract::{LinkStatus, Resolved},
@@ -21,7 +27,8 @@ pub(crate) fn render(
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
-        | Options::ENABLE_WIKILINKS;
+        | Options::ENABLE_WIKILINKS
+        | Options::ENABLE_MATH;
     let mut events = Vec::new();
     // For each open link or image: the text that closes it (`None` for the
     // parser's own end of a link), where its label starts, and the address to
@@ -33,6 +40,8 @@ pub(crate) fn render(
             Event::Html(text) | Event::InlineHtml(text) => Event::Text(text),
             Event::Start(Tag::HtmlBlock) => Event::Html("<pre>".into()),
             Event::End(TagEnd::HtmlBlock) => Event::Html("</pre>\n".into()),
+            Event::InlineMath(source) => maths(&source, DisplayMode::Inline),
+            Event::DisplayMath(source) => maths(&source, DisplayMode::Block),
             Event::Start(Tag::Image {
                 link_type,
                 ref dest_url,
@@ -117,6 +126,53 @@ pub(crate) fn render(
     let mut page = String::new();
     html::push_html(&mut page, events.into_iter());
     page
+}
+
+/// A formula as MathML, or the written text if it cannot be drawn.
+fn maths(source: &str, mode: DisplayMode) -> Event<'static> {
+    let fence = if mode == DisplayMode::Block {
+        "$$"
+    } else {
+        "$"
+    };
+    // The length keeps a hostile formula from using up the stack or the time.
+    let drawn = (source.len() <= 4_000)
+        .then(|| {
+            std::panic::catch_unwind(|| mathml(source, mode))
+                .ok()
+                .flatten()
+        })
+        .flatten();
+    match drawn {
+        Some(drawn) => Event::InlineHtml(drawn.into()),
+        None => Event::Code(format!("{fence}{source}{fence}").into()),
+    }
+}
+
+fn mathml(source: &str, display_mode: DisplayMode) -> Option<String> {
+    let storage = Storage::new();
+    let parts: Vec<Part> = Latex::new(source, &storage)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    // The library writes operator names as they are, so only plain ones pass.
+    let plain = |name: &str| {
+        name.chars()
+            .all(|c| c.is_alphanumeric() || " -*.'".contains(c))
+    };
+    if parts
+        .iter()
+        .any(|part| matches!(part, Part::Content(Content::Function(name)) if !plain(name)))
+    {
+        return None;
+    }
+    let mut drawn = String::new();
+    let config = RenderConfig {
+        display_mode,
+        ..RenderConfig::default()
+    };
+    let parts = parts.into_iter().map(Ok::<_, std::convert::Infallible>);
+    push_mathml(&mut drawn, parts, config).ok()?;
+    Some(drawn)
 }
 
 /// What shows or plays a file in the preview.
@@ -220,6 +276,34 @@ mod tests {
         );
         let missing = page("![](gone.mp4) ![](https://example.org/a.mp4)");
         assert!(!missing.contains("<video"), "{missing}");
+    }
+
+    #[test]
+    fn maths_is_drawn() {
+        holds(
+            &page("so $x^2$ and\n\n$$\\frac{1}{2}$$"),
+            &["<msup>", "<mfrac>", "display=\"block\""],
+        );
+        assert_eq!(page("costs $5 and $10"), "<p>costs $5 and $10</p>\n");
+    }
+
+    #[test]
+    fn maths_that_is_broken_or_hostile_is_only_text() {
+        assert_eq!(page("$\\nothing$"), "<p><code>$\\nothing$</code></p>\n");
+        for source in [
+            "$\\operatorname{<img src=x onerror=alert(1)>}$",
+            "$\\operatorname{<mi onclick=alert(1)>}$",
+            "$\\operatorname{<!--}$",
+            "$\\nothing<script>alert(1)</script>$",
+            "$\\def\\a{\\a\\a}\\a$",
+            &format!("${}x{}$", "{".repeat(100_000), "}".repeat(100_000)),
+            &format!("${}x$", "\\sqrt".repeat(1_900)),
+        ] {
+            let shown = page(source);
+            for never in ["<img", "<script", "<!--", "<mi onclick", "<merror"] {
+                assert!(!shown.contains(never), "{never} is in {shown}");
+            }
+        }
     }
 
     fn holds(page: &str, parts: &[&str]) {
