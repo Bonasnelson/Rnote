@@ -18,7 +18,7 @@ use crate::{
 use notify::RecommendedWatcher;
 use std::{
     collections::HashSet,
-    fs,
+    fs, io,
     path::{Path, PathBuf},
     sync::Arc,
     time::Instant,
@@ -409,7 +409,13 @@ impl Engine {
                 message: "An export cannot be written over a note.".to_owned(),
             });
         }
-        write::overwrite(to, page.as_bytes()).map_err(io_error)
+        // The answer names the file, which the system's own message does not.
+        write::overwrite(to, page.as_bytes()).map_err(|error| match error.kind() {
+            io::ErrorKind::StorageFull => EngineError::DiskFull,
+            _ => EngineError::Other {
+                message: format!("{} could not be written. {error}", to.display()),
+            },
+        })
     }
 
     pub fn save_image(&mut self, data: &str) -> Answer<String> {
@@ -850,7 +856,10 @@ mod tests {
         let mut permissions = fs::metadata(&locked).unwrap().permissions();
         permissions.set_readonly(true);
         fs::set_permissions(&locked, permissions.clone()).unwrap();
-        assert!(engine.write_export(&page, &locked).is_err());
+        let Err(EngineError::Other { message }) = engine.write_export(&page, &locked) else {
+            panic!("a locked file was written");
+        };
+        assert!(message.contains("locked.html"), "{message}");
         assert_eq!(fs::read_to_string(&locked).unwrap(), "old");
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
