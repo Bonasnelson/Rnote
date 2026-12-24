@@ -41,7 +41,9 @@ describe("scenarios", () => {
           // Some commands answer plain text, which has no fields to match.
           if (typeof ok === "object") expect(result).toMatchObject(ok as object);
           else if (ok !== undefined) expect(result).toBe(ok);
-          for (const [name, field] of Object.entries(capture ?? {})) vars[name] = result[field as string]!;
+          // A dot goes down a level: "0.id" is the first one's id.
+          for (const [name, field] of Object.entries(capture ?? {}))
+            vars[name] = (field as string).split(".").reduce<any>((at, key) => at[key], result);
         }
       }
     }

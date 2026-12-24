@@ -81,6 +81,15 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     times.set(path, Date.now());
   };
   const recovery = new Map<string, Recovery>();
+  // Earlier texts of each note, oldest first; the id is when it was kept.
+  const kept = new Map<string, { id: number; text: string }[]>();
+  const keepCopy = (path: string, text: string) => {
+    const copies = kept.get(path) ?? [];
+    const newest = copies.at(-1);
+    if (newest?.text === text) return;
+    copies.push({ id: Math.max(Date.now(), (newest?.id ?? 0) + 1), text });
+    kept.set(path, copies.slice(-50));
+  };
   // Files outside the folder that the user chose, by full path; null once gone.
   const outside = new Map<string, string | null>();
   const outsideRecovery = new Map<string, Recovery>();
@@ -265,6 +274,11 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       if (locked.has(found)) reject({ kind: "read_only" });
       const version = versionOf(files.get(found)!);
       if (version !== baseVersion) reject({ kind: "conflict", version, theirCopy: null });
+      const old = files.get(found)!;
+      const newest = kept.get(found)?.at(-1)?.id;
+      // At most one copy in five minutes, unless the text is halved.
+      if (old !== text && (newest === undefined || Date.now() - newest >= 300_000 || text.length * 2 < old.length))
+        keepCopy(found, old);
       put(found, text);
       // The app's own change is not one a rename has to step round.
       if (previewed?.versions.get(found) === baseVersion) previewed.versions.set(found, versionOf(text));
@@ -280,6 +294,20 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       return add(name(), text);
     },
     keep_unsaved: ({ path, text, baseVersion, edit }) => keep(recovery, find(path) ?? path, { text, baseVersion, edit }),
+    history: ({ path }) =>
+      (kept.get(find(path) ?? path) ?? [])
+        .map(({ id, text }) => ({ id: String(id), keptAt: id, size: new TextEncoder().encode(text).length }))
+        .reverse(),
+    read_history: ({ path, id }) => {
+      const found = kept.get(find(path) ?? path)?.find((copy) => String(copy.id) === id);
+      return found ? { text: found.text } : reject({ kind: "not_found" });
+    },
+    keep_history: ({ path }) => {
+      const found = existing(path);
+      if (locked.has(found)) reject({ kind: "read_only" });
+      keepCopy(found, files.get(found)!);
+      return null;
+    },
     list_recovery: () => [...recovery.values()].map(({ path, text, baseVersion }) => ({ path, text, baseVersion })),
     discard_recovery: ({ path }) => {
       // A full path is a chosen file's.
@@ -403,6 +431,9 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
         files.set(to, files.get(from)!);
         times.set(to, times.get(from)!);
         files.delete(from);
+        const copies = kept.get(from);
+        if (copies) kept.set(to, copies);
+        kept.delete(from);
         const reason = locked.get(from);
         if (reason) locked.set(to, reason);
       }
@@ -416,6 +447,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
             done.failed.push({ path: note, reason: { kind: "conflict", version, theirCopy: null } });
           else if (locked.has(note)) done.failed.push({ path: note, reason: { kind: "read_only" } });
           else {
+            keepCopy(note, text);
             put(note, next);
             done.updated.push({ path: note, version: versionOf(next) });
           }

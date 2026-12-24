@@ -6,6 +6,7 @@ pub mod engine;
 mod excerpt;
 pub mod folder;
 mod graph;
+mod history;
 mod image;
 mod index;
 mod links;

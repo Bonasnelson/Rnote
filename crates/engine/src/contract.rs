@@ -110,6 +110,24 @@ pub struct Saved {
     pub version: String,
 }
 
+/// One kept earlier text of a note.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryEntry {
+    pub id: String,
+    /// In milliseconds since 1970.
+    #[ts(type = "number")]
+    pub kept_at: u64,
+    /// In bytes.
+    #[ts(type = "number")]
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct HistoryText {
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct NoteVersion {
     pub path: String,
@@ -378,6 +396,19 @@ pub enum Call {
     DiscardRecovery {
         path: String,
     },
+    /// The kept earlier texts of a note, newest first.
+    History {
+        path: String,
+    },
+    /// `id` is one that `history` answered.
+    ReadHistory {
+        path: String,
+        id: String,
+    },
+    /// Keeps the text now on disk, so that a restore can be undone later.
+    KeepHistory {
+        path: String,
+    },
     RenamePreview {
         path: String,
         new_path: String,
@@ -476,6 +507,9 @@ pub struct Results {
     pub keep_unsaved: (),
     pub list_recovery: Vec<Recovered>,
     pub discard_recovery: (),
+    pub history: Vec<HistoryEntry>,
+    pub read_history: HistoryText,
+    pub keep_history: (),
     /// The other notes whose links will be rewritten.
     pub rename_preview: Counted<Vec<String>>,
     pub rename_note: Renamed,

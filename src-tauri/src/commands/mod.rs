@@ -31,6 +31,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         keep_unsaved,
         list_recovery,
         discard_recovery,
+        history,
+        read_history,
+        keep_history,
         rename_preview,
         rename_note,
         delete_preview,
@@ -208,6 +211,25 @@ async fn list_recovery(app: AppHandle) -> Result<Vec<Recovered>, EngineError> {
 #[tauri::command]
 async fn discard_recovery(app: AppHandle, path: String) -> Result<(), EngineError> {
     lock(&engine(&app)?).discard_recovery(&path)
+}
+
+#[tauri::command]
+async fn history(app: AppHandle, path: String) -> Result<Vec<HistoryEntry>, EngineError> {
+    lock(&engine(&app)?).history(&path)
+}
+
+#[tauri::command]
+async fn read_history(
+    app: AppHandle,
+    path: String,
+    id: String,
+) -> Result<HistoryText, EngineError> {
+    lock(&engine(&app)?).read_history(&path, &id)
+}
+
+#[tauri::command]
+async fn keep_history(app: AppHandle, path: String) -> Result<(), EngineError> {
+    lock(&engine(&app)?).keep_history(&path)
 }
 
 #[tauri::command]

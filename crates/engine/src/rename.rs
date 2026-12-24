@@ -15,6 +15,7 @@ use crate::{
         Counted, EngineError, Failure, LinkStatus, NameError, NoteVersion, Progress, Renamed,
     },
     folder::{Folder, io_error},
+    history::History,
     index::Index,
     links::{self, Names, name_key},
     names::check_name,
@@ -270,6 +271,7 @@ fn rewrite_note(
     index: &mut Index,
     change: &Change,
     planned: &Planned,
+    history: &History,
 ) -> Result<Option<String>, EngineError> {
     let current = note::read(folder, &planned.path)?;
     let Some(text) = change.rewrite(&planned.path, &current.text) else {
@@ -281,6 +283,7 @@ fn rewrite_note(
             their_copy: None,
         });
     }
+    history.replacing(&planned.path, &current.text, &text);
     let saved = note::save(folder, &planned.path, &text, &current.version)?;
     watch.rewritten(&planned.path, &text, &saved.version);
     index.read_again(folder, &planned.path);
@@ -293,6 +296,7 @@ pub(crate) fn finish(
     folder: &Folder,
     watch: &mut Watch,
     index: &mut Index,
+    history: &History,
     record: &Path,
     mut plan: Plan,
     mut progress: impl FnMut(Progress),
@@ -308,11 +312,14 @@ pub(crate) fn finish(
     watch.moved(&plan.from, &plan.to);
     index.remove(&plan.from);
     index.read_again(folder, &plan.to);
+    if let Err(error) = history.moved(&plan.from, &plan.to) {
+        eprintln!("the earlier texts of a renamed note stayed behind: {error}");
+    }
 
     let change = Change::new(watch.notes().map(|note| note.0), &plan.from, &plan.to);
     let (mut updated, mut failed) = (Vec::new(), Vec::new());
     for (done, note) in notes.into_iter().enumerate() {
-        match rewrite_note(folder, watch, index, &change, &note) {
+        match rewrite_note(folder, watch, index, &change, &note, history) {
             Ok(version) => {
                 updated.extend(version.map(|version| NoteVersion {
                     path: note.path.clone(),

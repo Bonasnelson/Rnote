@@ -32,6 +32,7 @@ struct Open {
     /// The path it was opened by, which is what a retry sends again.
     asked: String,
     recovery: Recovery,
+    history: crate::history::History,
     watch: Watch,
     index: Index,
     /// The last rename asked about: what each of its notes held then.
@@ -112,6 +113,7 @@ impl Engine {
         index.sync(watch.notes());
         self.open = Some(Open {
             recovery: Recovery::new(&self.data, &folder),
+            history: crate::history::History::new(&self.data, &folder),
             watch,
             index,
             previewed: None,
@@ -140,6 +142,7 @@ impl Engine {
             &open.folder,
             &mut open.watch,
             &mut open.index,
+            &open.history,
             &record,
             plan,
             |_| {},
@@ -193,6 +196,14 @@ impl Engine {
 
     pub fn save_note(&mut self, path: &str, text: &str, base: &str, edit: u32) -> Answer<Saved> {
         self.within(|open| {
+            // Kept before it is replaced. A save that will be refused replaces nothing.
+            if let Ok(old) = note::read(&open.folder, path)
+                && old.version == base
+                && old.read_only.is_none()
+                && old.text != text
+            {
+                open.history.replacing(path, &old.text, text);
+            }
             let result = note::save(&open.folder, path, text, base);
             // The text is also in the note when another program's was kept beside it.
             let written = match &result {
@@ -253,6 +264,41 @@ impl Engine {
             return self.files.discard(path);
         }
         self.open()?.recovery.discard(path)
+    }
+
+    pub fn history(&mut self, path: &str) -> Answer<Vec<HistoryEntry>> {
+        self.within(|open| {
+            let kept = open.history.list(path).map_err(io_error)?;
+            Ok(kept
+                .into_iter()
+                .map(|(id, size)| HistoryEntry {
+                    id: id.to_string(),
+                    kept_at: id,
+                    size,
+                })
+                .collect())
+        })
+    }
+
+    pub fn read_history(&mut self, path: &str, id: &str) -> Answer<HistoryText> {
+        self.within(|open| {
+            let text = open.history.read(path, id).map_err(io_error)?;
+            Ok(HistoryText { text })
+        })
+    }
+
+    /// Unlike a save, this fails when the copy cannot be written: a restore must
+    /// not go on without it.
+    pub fn keep_history(&mut self, path: &str) -> Answer<()> {
+        self.within(|open| {
+            let note = note::read(&open.folder, path)?;
+            if note.read_only.is_some() {
+                return Err(EngineError::ReadOnly);
+            }
+            (open.history)
+                .keep(path, &note.text, crate::history::now())
+                .map_err(io_error)
+        })
     }
 
     /// The events due at `now`.
@@ -570,6 +616,7 @@ impl Engine {
                 &open.folder,
                 &mut open.watch,
                 &mut open.index,
+                &open.history,
                 &record,
                 plan,
                 progress,
@@ -663,6 +710,9 @@ mod tests {
             } => value(engine.keep_unsaved(&path, &text, &base_version, edit)),
             Call::ListRecovery {} => value(engine.list_recovery()),
             Call::DiscardRecovery { path } => value(engine.discard_recovery(&path)),
+            Call::History { path } => value(engine.history(&path)),
+            Call::ReadHistory { path, id } => value(engine.read_history(&path, &id)),
+            Call::KeepHistory { path } => value(engine.keep_history(&path)),
             Call::ResolveLinks { from, targets } => value(engine.resolve_links(&from, &targets)),
             Call::Backlinks { path } => value(engine.backlinks(&path)),
             Call::OutgoingLinks { path } => value(engine.outgoing_links(&path)),
@@ -767,8 +817,11 @@ mod tests {
                             if let Some(expected) = ok {
                                 assert!(matches(&expected, &got), "{at}: {got}");
                             }
+                            // A dot goes down a level: "0.id" is the first one's id.
                             for (key, field) in capture.unwrap_or_default() {
-                                captured.insert(key, got[field.as_str()].clone());
+                                let at = format!("/{}", field.replace('.', "/"));
+                                let found = got.pointer(&at).cloned().unwrap_or_default();
+                                captured.insert(key, found);
                             }
                         }
                         (got, _) => panic!("{at}: {got:?}"),

@@ -1,0 +1,62 @@
+{
+  "name": "history",
+  "phase": 4,
+  "folder": { "files": { "a.md": "one" } },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    { "call": { "request": { "command": "history", "args": { "path": "a.md" } }, "ok": [] } },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "a.md" } },
+        "capture": { "v1": "version" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_note", "args": { "path": "a.md", "text": "three", "baseVersion": "$v1", "edit": 1 } },
+        "capture": { "v2": "version" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "history", "args": { "path": "a.md" } },
+        "ok": [{ "size": 3 }],
+        "capture": { "first": "0.id" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_note", "args": { "path": "a.md", "text": "three more", "baseVersion": "$v2", "edit": 2 } }
+      }
+    },
+    { "call": { "request": { "command": "history", "args": { "path": "a.md" } }, "ok": [{ "size": 3 }] } },
+    { "call": { "request": { "command": "keep_history", "args": { "path": "a.md" } } } },
+    {
+      "call": {
+        "request": { "command": "history", "args": { "path": "a.md" } },
+        "ok": [{ "size": 10 }, { "size": 3 }]
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_history", "args": { "path": "a.md", "id": "$first" } },
+        "ok": { "text": "one" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_history", "args": { "path": "a.md", "id": "../a" } },
+        "error": { "kind": "not_found" }
+      }
+    },
+    { "call": { "request": { "command": "rename_preview", "args": { "path": "a.md", "newPath": "b.md" } } } },
+    { "call": { "request": { "command": "rename_note", "args": { "path": "a.md", "newPath": "b.md" } } } },
+    {
+      "call": {
+        "request": { "command": "history", "args": { "path": "b.md" } },
+        "ok": [{ "size": 10 }, { "size": 3 }]
+      }
+    }
+  ]
+}
