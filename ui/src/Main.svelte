@@ -682,6 +682,8 @@
     { label: "Bold", gap: true, keys: "Ctrl+B", run: () => active?.note && editor?.format("bold") },
     { label: "Italic", keys: "Ctrl+I", run: () => active?.note && editor?.format("italic") },
     { label: "Link", keys: "Ctrl+K", run: () => active?.note && editor?.format("link") },
+    { label: "Find", gap: true, keys: "Ctrl+F", run: () => active?.note && void editor?.openFind(false) },
+    { label: "Replace", keys: "Ctrl+H", run: () => active?.note && void editor?.openFind(true) },
     { label: "Next tab", gap: true, keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },

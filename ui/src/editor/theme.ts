@@ -51,6 +51,8 @@ export const theme = EditorView.theme({
   ".cm-wikilink": { textDecorationStyle: "dotted" },
   ".cm-found": { textDecorationStyle: "solid" },
   ".cm-missing": { textDecorationStyle: "dashed" },
+  ".cm-find": { outline: "1px solid var(--edge)" },
+  ".cm-find-now": { outline: "2px solid var(--accent)", background: "var(--wash)" },
   // The list of notes after `[[`. The two classes outrank the editor's own colours.
   ".cm-tooltip.cm-tooltip-autocomplete": {
     overflow: "hidden",

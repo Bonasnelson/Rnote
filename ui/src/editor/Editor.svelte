@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { isolateHistory, redo, undo } from "@codemirror/commands";
+  import { completionStatus } from "@codemirror/autocomplete";
+import { isolateHistory, redo, undo } from "@codemirror/commands";
   import type { Text } from "@codemirror/state";
   import { EditorView } from "@codemirror/view";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import type { Counted } from "../../../contract/types/Counted";
   import type { Resolved } from "../../../contract/types/Resolved";
   import { linkCompletion, type Targets } from "./complete";
+import Find from "./Find.svelte";
+import { finder, setFind, type Query } from "./find";
   import { applyFormat, type Format } from "./format";
   import { askAgain, headingLine, linking, wikilinks, type Followed } from "./links";
   import { noteShelf } from "./state";
@@ -36,8 +39,16 @@
   // Only the front matter is read, and that is looked for in the first 200 lines.
   const report = (doc: Text) => ontags(readTags(doc.sliceString(0, doc.line(Math.min(doc.lines, 200)).to)));
 
+  let finding = $state<"find" | "replace">();
+  let query = $state.raw<Query>({ text: "", caseSensitive: false });
+  /** Counts what the find bar has to look at again. */
+  let seen = $state(0);
+  let findBar = $state<Find>();
+
   const shelf = noteShelf([
+    finder,
     EditorView.updateListener.of((update) => {
+      if (finding && (update.docChanged || update.selectionSet || update.transactions.some((tr) => tr.effects.some((effect) => effect.is(setFind))))) seen++;
       if (!update.docChanged || shelf.current === undefined) return;
       onedit(shelf.current, update.state.doc);
       report(update.state.doc);
@@ -63,6 +74,7 @@
       const next = shelf.show(at, text, leaving, caret, readOnly);
       if (!next) return;
       view!.setState(next.state);
+      refind();
       report(next.state.doc);
       if (next.scroll) view!.dispatch({ effects: next.scroll });
     });
@@ -79,6 +91,34 @@
   });
 
   export const focus = () => view?.focus();
+
+  /** Marks the matches of the query, or none while the find bar is closed. */
+  const refind = () => view?.dispatch({ effects: setFind.of(finding ? query : null) });
+
+  export async function openFind(replace: boolean) {
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    const selected = view.state.sliceDoc(from, to);
+    if (selected && !selected.includes("\n")) query = { ...query, text: selected };
+    finding = replace ? "replace" : "find";
+    refind();
+    await tick();
+    findBar?.focus();
+  }
+
+  function closeFind() {
+    finding = undefined;
+    refind();
+    view?.focus();
+  }
+
+  /** Esc in the note closes the find bar, unless the list of links has it first. */
+  function escape(event: KeyboardEvent) {
+    if (!finding || !view || event.key !== "Escape" || view.composing || completionStatus(view.state)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeFind();
+  }
   /** Puts the caret on `line`, counted from 1, at the top of the view. */
   export function goToLine(line: number) {
     if (!view) return;
@@ -108,6 +148,7 @@
     if (!state) return;
     const scroll = view.scrollSnapshot();
     view.setState(state);
+    refind();
     view.dispatch({ effects: scroll });
     report(state.doc);
   }
@@ -145,8 +186,26 @@
 
 <svelte:window {onkeydown} />
 
-<div class="editor" style:--zoom={zoom} bind:this={host}></div>
+<div class="editor">
+  {#if finding && view}
+    <Find
+      bind:this={findBar}
+      {view}
+      {seen}
+      {query}
+      replacing={finding === "replace" && !readOnly}
+      onquery={(next) => {
+        query = next;
+        refind();
+      }}
+      onclose={closeFind}
+    />
+  {/if}
+  <!-- svelte-ignore a11y_no_static_element_interactions (only Esc, for the find bar above) -->
+  <div class="host" style:--zoom={zoom} bind:this={host} onkeydowncapture={escape}></div>
+</div>
 
 <style>
-  .editor { height: 100%; }
+  .editor { display: flex; flex-direction: column; height: 100%; }
+  .host { flex: 1; min-height: 0; }
 </style>
