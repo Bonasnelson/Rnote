@@ -35,7 +35,11 @@ delete_preview: Counted<Array<string>>, delete_note: null, take_rename_report: R
 /**
  * Where the page was written; none if the user cancelled.
  */
-export_html: string | null, note_names: Array<NoteName>, 
+export_html: string | null, 
+/**
+ * The picture's path in the folder.
+ */
+save_image: string, note_names: Array<NoteName>, 
 /**
  * Every note that has a tag, by path.
  */

@@ -344,6 +344,10 @@ pub enum Call {
         path: String,
         text: String,
     },
+    /// Keeps a pasted picture, given as base64, in "attachments".
+    SaveImage {
+        data: String,
+    },
     NoteNames {},
     NoteTags {},
     Search {
@@ -385,6 +389,8 @@ pub struct Results {
     pub render: String,
     /// Where the page was written; none if the user cancelled.
     pub export_html: Option<String>,
+    /// The picture's path in the folder.
+    pub save_image: String,
     pub note_names: Vec<NoteName>,
     /// Every note that has a tag, by path.
     pub note_tags: Counted<Vec<NoteTags>>,

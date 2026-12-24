@@ -1,14 +1,22 @@
 //! Pictures: what kind a file's bytes are, and reading those a page shows.
 
-use std::fs;
+use std::{
+    fs, io,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 
-use crate::folder::{Folder, is_online_only};
+use crate::{
+    contract::EngineError,
+    folder::{Folder, io_error, is_online_only},
+    write,
+};
 
 /// The most bytes of one picture, and of all the pictures of one page.
 const MOST_ONE: u64 = 10 * 1024 * 1024;
 const MOST_ALL: u64 = 30 * 1024 * 1024;
+const MOST_PASTED: usize = 20 * 1024 * 1024;
 
 /// The pictures of one page, read from the notes folder as they are met.
 pub(crate) struct Pictures<'a> {
@@ -44,6 +52,47 @@ impl<'a> Pictures<'a> {
         let (mime, _) = kind(&bytes)?;
         self.left = self.left.checked_sub(bytes.len() as u64)?;
         Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
+    }
+}
+
+/// Keeps a pasted picture, given as base64, among the attachments. Returns its
+/// path in the folder.
+pub(crate) fn save(folder: &Folder, data: &str) -> Result<String, EngineError> {
+    let refused = |message: &str| EngineError::Other {
+        message: message.to_owned(),
+    };
+    let too_large = "A pasted picture can be at most 20 MB.";
+    // Judged before decoding: base64 is a third longer than what it holds.
+    if data.len() > MOST_PASTED / 3 * 4 + 4 {
+        return Err(refused(too_large));
+    }
+    let bytes = STANDARD
+        .decode(data)
+        .map_err(|_| refused("The pasted picture could not be read."))?;
+    if bytes.len() > MOST_PASTED {
+        return Err(refused(too_large));
+    }
+    let (_, extension) =
+        kind(&bytes).ok_or_else(|| refused("Only PNG, JPEG, GIF and WebP can be pasted."))?;
+    let time = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis());
+    let mut number = 1;
+    loop {
+        let name = match number {
+            1 => format!("attachments/pasted-{time}.{extension}"),
+            _ => format!("attachments/pasted-{time}-{number}.{extension}"),
+        };
+        // Refuses a link leading outside the folder.
+        let file = folder.file_path(&name)?;
+        if let Some(parent) = file.parent() {
+            fs::create_dir_all(parent).map_err(io_error)?;
+        }
+        match write::create(&file, &bytes) {
+            Ok(()) => return Ok(name),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
+            Err(error) => return Err(io_error(error)),
+        }
     }
 }
 
@@ -196,6 +245,49 @@ mod tests {
         ] {
             assert_eq!(pictures.data(address), None, "{address}");
         }
+    }
+
+    #[test]
+    fn a_pasted_picture_is_kept_without_writing_over_another() {
+        let dir = TestDir::new("image-paste");
+        let folder = Folder::open(&dir.0).unwrap();
+        for refused in ["PHN2Zz48L3N2Zz4=", "aGVsbG8=", "!!!", ""] {
+            assert!(save(&folder, refused).is_err(), "{refused}");
+        }
+        let mut large = PNG.to_vec();
+        large.resize(20 * 1024 * 1024 + 1, 0);
+        assert!(save(&folder, &STANDARD.encode(large)).is_err());
+        assert!(!dir.0.join("attachments").exists());
+
+        let first = save(&folder, "iVBORw0KGgo=").unwrap();
+        let second = save(&folder, "iVBORw0KGgo=").unwrap();
+        let third = save(&folder, "/9j/4A==").unwrap();
+        assert!(first.starts_with("attachments/pasted-") && first.ends_with(".png"));
+        assert!(third.ends_with(".jpg"), "{third}");
+        assert_ne!(first, second);
+        assert_eq!(fs::read(dir.0.join(&first)).unwrap(), PNG);
+        assert_eq!(fs::read(dir.0.join(&second)).unwrap(), PNG);
+        assert_eq!(fs::read_dir(dir.0.join("attachments")).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn a_paste_never_leaves_the_folder() {
+        let dir = TestDir::new("image-paste-junction");
+        let outside = TestDir::new("image-paste-junction-outside");
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(dir.0.join("attachments"))
+            .arg(&outside.0)
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        let folder = Folder::open(&dir.0).unwrap();
+        assert!(matches!(
+            save(&folder, "iVBORw0KGgo="),
+            Err(EngineError::OutsideFolder)
+        ));
+        assert_eq!(fs::read_dir(&outside.0).unwrap().count(), 0);
+        fs::remove_dir(dir.0.join("attachments")).unwrap();
     }
 
     #[test]

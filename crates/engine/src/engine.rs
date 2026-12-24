@@ -5,7 +5,7 @@ use crate::{
     contract::*,
     folder::{Folder, io_error, is_note, unavailable},
     graph,
-    image::Pictures,
+    image::{self, Pictures},
     index::Index,
     links::{Names, name_key},
     note, recovery,
@@ -406,6 +406,10 @@ impl Engine {
         write::overwrite(to, page.as_bytes()).map_err(io_error)
     }
 
+    pub fn save_image(&mut self, data: &str) -> Answer<String> {
+        image::save(&self.open()?.folder, data)
+    }
+
     pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
         Ok(match self.backlinks(path)? {
             Counted::Ready { value } => {
@@ -590,6 +594,7 @@ mod tests {
             Call::Graph { path, depth } => value(engine.graph(&path, depth)),
             Call::FullGraph {} => value(engine.full_graph()),
             Call::Render { path, text } => value(engine.render(&path, &text)),
+            Call::SaveImage { data } => value(engine.save_image(&data)),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }
