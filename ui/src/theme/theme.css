@@ -1,7 +1,3 @@
-@import "@fontsource/source-serif-4/400.css";
-@import "@fontsource/source-serif-4/400-italic.css";
-@import "@fontsource/source-serif-4/700.css";
-@import "@fontsource/source-serif-4/700-italic.css";
 @import "./tokens.css";
 
 * { box-sizing: border-box; }

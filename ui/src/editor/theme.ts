@@ -15,7 +15,7 @@ export const theme = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--font-note)", lineHeight: "1.6" },
   ".cm-content": {
-    "--gutter": "calc(64px * var(--zoom, 1))",
+    "--gutter": "calc(72px * var(--zoom, 1))",
     padding: "var(--xl) 0",
     caretColor: "var(--accent)",
   },

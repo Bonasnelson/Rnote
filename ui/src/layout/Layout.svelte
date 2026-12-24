@@ -121,7 +121,7 @@
   .tabs { background: var(--panel); }
   .body { position: relative; display: flex; flex: 1; min-height: 0; }
   nav, aside { flex: none; overflow: auto; background: var(--panel); }
-  .list { width: 220px; padding: var(--sm); border-right: 1px solid var(--border); }
+  .list { width: 220px; padding: var(--sm); border-right: 1px solid var(--border); background: var(--surface); }
   .margin { width: 280px; padding: var(--md); background: var(--surface); }
   main { position: relative; z-index: 0; flex: 1; min-width: 0; overflow: auto; }
   nav:focus-visible, aside:focus-visible, main:focus-visible { outline-offset: -2px; }

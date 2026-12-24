@@ -5,13 +5,12 @@
   import type { Library } from "./library";
   import { ROW, rows, shown, step } from "./tree";
 
-  let { library, current, selected = $bindable(), expanded = $bindable(), onopen, onnew }: {
+  let { library, current, selected = $bindable(), expanded = $bindable(), onopen }: {
     library: Library;
     current?: string;
     selected: string;
     expanded: Set<string>;
     onopen: (path: string) => void;
-    onnew: () => void;
   } = $props();
 
   let scroller = $state<HTMLElement>();
@@ -53,14 +52,13 @@
 </script>
 
 <div class="files">
-  <h2 title={library.path}>{nameOf(library.path)}</h2>
+  <h2 title={library.path}>Notepads <span>{nameOf(library.path)}</span></h2>
   {#if library.status === "reading"}
     <p class="empty">Reading folder…</p>
   <!-- A folder that cannot be read says so on the page, not here too. -->
   {:else if library.status !== "unreadable"}
     {#if !all.length}
       <p class="empty">This folder has no notes.</p>
-      <button class="action" {@attach claim} onclick={onnew}>New note</button>
     {:else}
       <div
         class="tree"
@@ -114,6 +112,7 @@
 <style>
   .files { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sm); height: 100%; }
   p { margin: 0; }
+  h2 span { margin-left: var(--xs); color: var(--muted); font-weight: 400; }
   h2 { max-width: 100%; margin: 0; padding: 0 var(--xs); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .empty { color: var(--muted); }
   .tree { flex: 1; align-self: stretch; min-height: 0; overflow: auto; }
@@ -130,8 +129,8 @@
     padding-right: var(--sm);
     border-radius: var(--radius-sm);
   }
-  .row:hover { background: var(--surface); }
-  .row.current { background: var(--wash); font-weight: 650; }
+  .row:hover { background: var(--panel); }
+  .row.current { background: var(--wash); color: var(--accent); font-weight: 650; }
   .tree:focus-visible .row.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
   .icon { flex: none; display: flex; width: 16px; }
   .icon :global(svg) { width: 16px; height: 16px; fill: currentColor; }

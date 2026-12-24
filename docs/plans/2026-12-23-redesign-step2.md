@@ -23,25 +23,29 @@ Builds on the untitled-notes plan (`2026-12-23-untitled-notes.md`): a new note n
 - "All notes" and the note title above the page come with the cards in step 3. Tags, search and Trash appear only when they work.
 
 ## Tasks
-- [ ] 1. New colours
+- [x] 1. New colours
   Files: `ui/src/theme/tokens.css`, `DESIGN.md` (front matter, Colors and its measured contrast)
   Test: the existing `token_contrast` tests pass with the new values
   Verify: `npx vitest run ui/src/theme/token_contrast.test.ts` -> all pass; both themes checked on screen
+  Done: `npx vitest run ui/src/theme/token_contrast.test.ts` -> 4 passed; screen check recorded under task 3
 
-- [ ] 2. Segoe UI for notes
+- [x] 2. Segoe UI for notes
   Files: `ui/src/theme/tokens.css` (`--font-note: "Segoe UI", system-ui, sans-serif`), `ui/src/theme/theme.css` (drop the four font imports), `ui/src/editor/decorate.ts`, `ui/src/editor/theme.ts`, `ui/src/editor/editor.test.ts`, `package.json` (`npm uninstall @fontsource/source-serif-4`), `DESIGN.md` (Typography, Layout)
   Test: with these widths in `decorate.ts` (in em: `#` 0.59, `>` 0.68, `-` 0.40, `*` 0.42, `+` 0.68, `.` 0.22, `)` 0.30, space 0.27, tab 1.10, others 0.54), `hangs ###### six` fails at a 64px limit and passes at 72px
   Verify: `npx vitest run ui/src/editor/editor.test.ts` -> all pass; `npm run build` -> built; search for `Source Serif` and `source-serif` in `ui/`, `package.json` and `DESIGN.md` -> no match
+  Done: `hangs ###### six` failed at 64px, then `npx vitest run ui/src/editor ui/src/theme` -> 43 passed; build ok; no `Source Serif` left. The problem bar and page padding also moved to 72px
 
-- [ ] 3. Left sidebar
+- [x] 3. Left sidebar
   Files: `ui/src/files/Sidebar.svelte` (new: name, the panel, "Create"), `ui/src/files/FileList.svelte`, `ui/src/files/NoFolder.svelte`, `ui/src/layout/Layout.svelte` (sidebar on `surface`), `ui/src/theme/icons.ts`, `ui/src/Main.svelte` (the page's "New note" and "Try again" buttons become plain, so "Create" is the only blue button), `DESIGN.md` (Layout, Components: current row is `wash` with accent text, no side stripe), `docs/ux-flows.md`
   Test: none: markup and styling. The icon test covers the new icons
   Verify: `npm run check` -> 0 errors; in the browser, both themes, 1440x900, 720x480 and 360x640: "Create" and Ctrl+N open the same thing, Tab and F6 reach the tree and "Create", no sideways scroll, no console errors
+  Done: `npm run check` -> 210 files, 0 errors; browser 1440x900, 720x480, 360x640, both themes: Tab from the tree reaches "Create", F6 cycles the zones, marks hang in line, no sideways scroll, no console errors. A problem bar's first answer is still blue beside "Create"
 
 - [ ] 4. Whole check
   Files: `docs/requirements/PRD.md` only if it describes the look or the sidebar
   Test: the whole suite
   Verify: `npm test`, `npm run check`, `npm run build` -> pass; `npm run tauri dev` -> marks hang in line in the real window, and an open tab with unsaved text and the theme setting behave as before
+  So far: `npm test` -> 126 passed; `npm run check` -> 0 errors; `npm run build` -> built; in the desktop window headings, numbered and bulleted marks hang and their words align with the prose (x=292); Dark on a light system, an empty folder and a long folder name at 720x480 checked in the browser. Left: an unsaved tab and the theme setting in the desktop window.
 
 ## Review focus
 - `###### `, `99. `, `> > - ` and tab-indented items in Segoe UI -> the marks still hang and the words stay aligned; tested in task 2

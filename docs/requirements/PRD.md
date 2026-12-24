@@ -9,7 +9,7 @@ I want to point the app at a folder of Markdown files so my notes stay mine.
 - Opening a folder lists its `.md` files and the subfolders that hold one. Other files are not listed, nor are hidden or dot folders such as `.obsidian` and `.trash`.
 - The app opens ready to type, without asking for a folder.
 - A new note is "Untitled" until it is saved. Saving asks for the name and folder; the note is then a file in that folder and its title is the file name. Saving never replaces an existing file.
-- An empty folder says so and offers "New note".
+- An empty folder says so and offers "Create".
 - A folder that cannot be read says why and offers to open another. Writing still works.
 - The last folder reopens. With no folder open, recent folders are listed in the file list's place.
 - A folder that becomes unreachable says so, and its notes are not treated as deleted.

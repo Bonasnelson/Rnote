@@ -11,6 +11,8 @@ import strikethrough from "@fluentui/svg-icons/icons/text_strikethrough_16_regul
 import link from "@fluentui/svg-icons/icons/link_16_regular.svg?raw";
 import table from "@fluentui/svg-icons/icons/table_16_regular.svg?raw";
 import clearFormatting from "@fluentui/svg-icons/icons/text_clear_formatting_16_regular.svg?raw";
+import app from "@fluentui/svg-icons/icons/note_20_regular.svg?raw";
+import compose from "@fluentui/svg-icons/icons/compose_16_regular.svg?raw";
 
 export const icons = {
   chevronDown,
@@ -25,4 +27,6 @@ export const icons = {
   link,
   table,
   clearFormatting,
+  app,
+  compose,
 };

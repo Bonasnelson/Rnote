@@ -38,7 +38,7 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 ## States
 | Area | Loading | Empty | Error |
 |---|---|---|---|
-| File list | "Reading folder…" | "This folder has no notes." New note | none; the note area says it |
+| File list | "Reading folder…" | "This folder has no notes." Create | none; the note area says it |
 | Notes folder lost | | | In the note area, above an open note: "Can't reach <path>. RNotes has deleted no note, and keeps what you type. <reason>" Try again, Choose another. No note counts as deleted; typing is kept as recovery text. |
 | No folder | | "No folder open" Open folder. Writing still works | A folder that cannot be read says why. A missing folder says why, with "Remove from list". Recovery text for it: "Unsaved text from <folder> is kept. It comes back when the folder opens." |
 | Restored tab | | | "“X” is no longer here." Close |
@@ -50,7 +50,7 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 | Completion | none | "No note named “x”. Close with ]] and follow it to create it." | none |
 | Find bar | none | "No results" | none |
 
-The folder's name stands above the file list. Until links are counted there is no margin, "Links and graph" button or command.
+The open folder's name stands beside the "Notepads" heading. "Create" at the bottom of the sidebar makes a new note, with or without a folder. Until links are counted there is no margin, "Links and graph" button or command.
 
 While links are being counted, the app never shows "no links" or "0 notes". A link whose target is not known yet has a dotted underline, is not shown as missing, and cannot create a note.
 

@@ -13,6 +13,7 @@
   import FileList from "./files/FileList.svelte";
   import { createLibrary, emptyPage, folderProblem, type Library } from "./files/library";
   import NoFolder from "./files/NoFolder.svelte";
+  import Sidebar from "./files/Sidebar.svelte";
   import { reason } from "./files/problems";
   import { title } from "./files/tree";
   import { chord } from "./keys";
@@ -598,9 +599,9 @@
       {/if}
       <div class="buttons">
         {#if empty.fix === "new"}
-          <button class="action primary" onclick={newDraft}>New note</button>
+          <button class="action" onclick={newDraft}>New note</button>
         {:else if empty.fix === "retry"}
-          <button class="action primary" {@attach claim} onclick={() => lib.open(path)}>Try again</button>
+          <button class="action" {@attach claim} onclick={() => lib.open(path)}>Try again</button>
           <button class="action" onclick={() => choose()}>Choose another</button>
         {/if}
       </div>
@@ -652,25 +653,26 @@
   note={page}
 >
   {#snippet list()}
-    {#if library.status === "none" || library.status === "unreadable"}
-      <NoFolder
-        problem={folderProblem(library)}
-        {folders}
-        {pending}
-        onchoose={() => choose()}
-        onopen={choose}
-        {onforget}
-      />
-    {:else}
-      <FileList
-        {library}
-        current={tabs.active && !isDraft(tabs.active) ? tabs.active : undefined}
-        bind:selected
-        bind:expanded
-        onopen={openNote}
-        onnew={newDraft}
-      />
-    {/if}
+    <Sidebar focus={library.status === "ready" && !library.entries.some((e) => e.kind === "note")} oncreate={newDraft}>
+      {#if library.status === "none" || library.status === "unreadable"}
+        <NoFolder
+          problem={folderProblem(library)}
+          {folders}
+          {pending}
+          onchoose={() => choose()}
+          onopen={choose}
+          {onforget}
+        />
+      {:else}
+        <FileList
+          {library}
+          current={tabs.active && !isDraft(tabs.active) ? tabs.active : undefined}
+          bind:selected
+          bind:expanded
+          onopen={openNote}
+        />
+      {/if}
+    </Sidebar>
   {/snippet}
   {#snippet status()}
     <button aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>Menu</button>
@@ -698,7 +700,7 @@
 <style>
   .empty { margin: 0 0 var(--lg); color: var(--muted); }
   /* Where the first line of a note is. */
-  .page { position: absolute; inset: 0 0 auto; padding: var(--xl) 64px; }
+  .page { position: absolute; inset: 0 0 auto; padding: var(--xl) 72px; }
   .buttons { display: flex; flex-wrap: wrap; gap: var(--sm); }
   .column { display: flex; flex-direction: column; height: 100%; }
   /* Two bars in a small window never squeeze the text away: the area scrolls instead. */

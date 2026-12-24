@@ -5,12 +5,12 @@ import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewU
 
 type Span = { from: number; to: number };
 
-// Advance widths in em of the characters a line mark is made of, in Source Serif 4.
-const widths: Record<string, number> = { "#": 0.52, ">": 0.55, "-": 0.33, "*": 0.42, "+": 0.55, ".": 0.25, ")": 0.33, " ": 0.23, "\t": 0.92 };
+// Advance widths in em of the characters a line mark is made of, in Segoe UI.
+const widths: Record<string, number> = { "#": 0.59, ">": 0.68, "-": 0.4, "*": 0.42, "+": 0.68, ".": 0.22, ")": 0.3, " ": 0.27, "\t": 1.1 };
 
-/** Whether a line mark fits the 64px gutter at 18px text. Zoom scales both. */
+/** Whether a line mark fits the 72px gutter at 18px text. Zoom scales both. */
 // shortcut: estimates instead of measuring the DOM; revisit if the note font changes.
-const fitsGutter = (mark: string) => [...mark].reduce((em, c) => em + (widths[c] ?? 0.5), 0) * 18 <= 64;
+const fitsGutter = (mark: string) => [...mark].reduce((em, c) => em + (widths[c] ?? 0.54), 0) * 18 <= 72;
 
 /** The last position of YAML front matter, or -1. The parser does not know it. */
 export function frontMatterEnd(doc: Text): number {
