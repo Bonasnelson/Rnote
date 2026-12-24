@@ -353,6 +353,16 @@ impl Engine {
         }))
     }
 
+    pub fn full_graph(&mut self) -> Answer<Counted<Graph>> {
+        let open = self.open()?;
+        Ok(open.index.counted(|index| {
+            let names = Names::new(open.watch.notes().map(|note| note.0));
+            let links = index.all_links()?;
+            let notes = open.watch.notes().map(|note| note.0);
+            Ok(graph::whole(&names, &links, notes))
+        }))
+    }
+
     /// The notes that link to the one at `path`, asked before it is deleted.
     pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
         Ok(match self.backlinks(path)? {
@@ -536,6 +546,7 @@ mod tests {
             }
             Call::TakeRenameReport {} => value(engine.take_rename_report()),
             Call::Graph { path, depth } => value(engine.graph(&path, depth)),
+            Call::FullGraph {} => value(engine.full_graph()),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }
@@ -645,6 +656,48 @@ mod tests {
     }
 
     /// A moved folder raises no notification, so this is how it is noticed.
+    #[test]
+    fn the_whole_graph_holds_every_note_once_and_marks_missing_ones() {
+        let notes = TestDir::new("engine-whole-notes");
+        let data = TestDir::new("engine-whole-data");
+        notes.write("a.md", "[[b]] [[gone]] [[a]] ![[pic.png]]");
+        notes.write("b.md", "[[a]]");
+        notes.write("sub/alone.md", "no links");
+        notes.write("pic.png", "not really a picture");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        engine.open_folder(notes.0.to_str().unwrap()).unwrap();
+        assert!(matches!(engine.full_graph(), Ok(Counted::Counting)));
+        while engine.indexing() {
+            engine.index();
+        }
+        let Ok(Counted::Ready { value }) = engine.full_graph() else {
+            panic!("still counting");
+        };
+        let nodes: Vec<_> = value
+            .nodes
+            .iter()
+            .map(|node| (node.path.as_str(), node.missing))
+            .collect();
+        assert_eq!(
+            nodes,
+            [
+                ("a.md", false),
+                ("sub/alone.md", false),
+                ("b.md", false),
+                ("gone.md", true),
+            ]
+        );
+        let edges: Vec<_> = value
+            .edges
+            .iter()
+            .map(|edge| (edge.from.as_str(), edge.to.as_str()))
+            .collect();
+        assert_eq!(
+            edges,
+            [("a.md", "b.md"), ("a.md", "gone.md"), ("b.md", "a.md")]
+        );
+    }
+
     #[test]
     fn rescan_of_an_unreachable_folder_still_asks_for_a_scan() {
         let outer = TestDir::new("engine-moved");

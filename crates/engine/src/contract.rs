@@ -332,6 +332,8 @@ pub enum Call {
         path: String,
         depth: u8,
     },
+    /// The graph of the whole folder; every step in it is 0.
+    FullGraph {},
     NoteNames {},
     NoteTags {},
     Search {
@@ -369,6 +371,7 @@ pub struct Results {
     pub backlinks: Counted<Vec<Backlink>>,
     pub outgoing_links: Counted<Vec<Resolved>>,
     pub graph: Counted<Graph>,
+    pub full_graph: Counted<Graph>,
     pub note_names: Vec<NoteName>,
     /// Every note that has a tag, by path.
     pub note_tags: Counted<Vec<NoteTags>>,

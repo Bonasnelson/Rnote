@@ -8,22 +8,7 @@ use crate::links::{Names, bare};
 /// Every note within `depth` links of the one at `path`, in either direction,
 /// ordered by step and then name. `written` is each link as (note, target).
 pub(crate) fn around(names: &Names, written: &[(String, String)], path: &str, depth: u8) -> Graph {
-    // Every place a link names, by lowercased path: its path, and if it is missing.
-    let mut places = HashMap::new();
-    let mut links = HashSet::new();
-    for (from, target) in written {
-        let to = names.resolve(from, target);
-        let (near, far) = (from.to_lowercase(), to.path.to_lowercase());
-        if to.status == LinkStatus::Attachment || near == far {
-            continue;
-        }
-        places.insert(near.clone(), (from.clone(), false));
-        places
-            .entry(far.clone())
-            .or_insert((to.path, to.status == LinkStatus::Missing));
-        links.insert((near, far));
-    }
-
+    let (mut places, links) = linked(names, written);
     let centre = path.to_lowercase();
     places
         .entry(centre.clone())
@@ -40,7 +25,50 @@ pub(crate) fn around(names: &Names, written: &[(String, String)], path: &str, de
             .collect();
         steps.extend(reached.into_iter().map(|far| (far.clone(), step)));
     }
+    drawn(&places, &links, &steps)
+}
 
+/// Every note of the folder and every missing target, all at step 0.
+pub(crate) fn whole<'a>(
+    names: &Names,
+    written: &[(String, String)],
+    notes: impl Iterator<Item = &'a str>,
+) -> Graph {
+    let (mut places, links) = linked(names, written);
+    for note in notes {
+        places
+            .entry(note.to_lowercase())
+            .or_insert_with(|| (note.to_owned(), false));
+    }
+    let steps = places.keys().map(|key| (key.clone(), 0)).collect();
+    drawn(&places, &links, &steps)
+}
+
+/// Each place by lowercased path: its path, and if it is missing.
+type Places = HashMap<String, (String, bool)>;
+type Links = HashSet<(String, String)>;
+
+/// Every link between two notes, and the places those links name.
+fn linked(names: &Names, written: &[(String, String)]) -> (Places, Links) {
+    let mut places = HashMap::new();
+    let mut links = HashSet::new();
+    for (from, target) in written {
+        let to = names.resolve(from, target);
+        let (near, far) = (from.to_lowercase(), to.path.to_lowercase());
+        if to.status == LinkStatus::Attachment || near == far {
+            continue;
+        }
+        places.insert(near.clone(), (from.clone(), false));
+        places
+            .entry(far.clone())
+            .or_insert((to.path, to.status == LinkStatus::Missing));
+        links.insert((near, far));
+    }
+    (places, links)
+}
+
+/// The places with a step, and the links among them, in a settled order.
+fn drawn(places: &Places, links: &Links, steps: &HashMap<String, u8>) -> Graph {
     let mut nodes: Vec<GraphNode> = steps
         .iter()
         .map(|(key, &step)| {
