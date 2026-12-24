@@ -17,18 +17,21 @@ This is a portfolio project in active development. It is not related to the
   other programs are not overwritten without asking.
 - **Links.** `[[name]]`, `[[name|alias]]` and `[[name#heading]]`, with completion and a panel of
   links to and from the note. Ctrl+click follows a link and creates the note if it is missing.
+- **A graph beside the note**, showing the notes one or two links away.
+- **Search.** All notes at once: every word must appear, quotes make a phrase, and case and accents
+  are ignored.
+- **Find and replace** inside a note, and a quick switcher to jump to a note by name.
+- **Rename and delete.** Renaming a note updates the links to it, after showing how many change.
+  Deleted notes go to the Recycle Bin.
 - **Tags.** Six colours, a tag list with counts, and chips on the note cards. Tags are saved as
   `tags:` in the note's front matter, so they stay with the file.
 - **Light and dark**, following Windows or your own choice.
 
+![Search results across all notes](images/search.png)
+
 ![Adding a tag and choosing its colour](images/add-tag.png)
 
 ![The same window in the dark theme](images/notes-dark.png)
-
-## Not built yet
-
-Search, find and replace, renaming notes with link updates, deleting notes, a quick switcher
-and the link graph.
 
 ## Run it
 
@@ -54,11 +57,16 @@ cargo test
 |---|---|
 | Ctrl+N | New note |
 | Ctrl+S | Save now |
+| Ctrl+P | Go to note |
+| Ctrl+Shift+F | Search all notes |
+| Ctrl+F, Ctrl+H | Find, replace |
+| F2 | Rename note |
+| Ctrl+Shift+Delete (Delete in the note list) | Delete note |
 | Ctrl+Shift+O | Open a folder |
 | Ctrl+B, Ctrl+I, Ctrl+K | Bold, italic, link |
 | Ctrl+Tab, Ctrl+W | Next tab, close tab |
 | Ctrl+Shift+E | File list |
-| Ctrl+Shift+M | Links panel |
+| Ctrl+Shift+M | Links and graph |
 | F6 | Next area |
 | Ctrl+plus, Ctrl+minus, Ctrl+0 | Zoom |
 | Ctrl+, | Settings |
