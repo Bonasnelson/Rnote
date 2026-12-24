@@ -4,7 +4,9 @@
   import type { Engine } from "./engine/engine";
   import Main from "./Main.svelte";
   import { applyTheme } from "./settings/theme";
+  import Threads from "./theme/Threads.svelte";
   import { nameOf, sameFolder, startFolder, type Look, type Recent, type Shell, type Tab, type TagColor } from "./start/shell";
+  import WindowButtons from "./window/Buttons.svelte";
 
   let { engine, shell }: { engine: Engine; shell: Shell } = $props();
 
@@ -19,7 +21,7 @@
   // svelte-ignore state_referenced_locally
   const draftsRead = drafts.load().catch((error) => console.warn(error));
 
-  let look = $state.raw<Look>({ theme: "windows", zoom: 1 });
+  let look = $state.raw<Look>({ theme: "dark", zoom: 1 });
   $effect(() => applyTheme(look.theme, document.documentElement));
   function onlook(next: Look) {
     look = next;
@@ -93,6 +95,9 @@
     shell.saveTabs(path, tabs, active).catch((error) => console.warn(error));
 </script>
 
+<Threads />
+<!-- Outside the keyed block, so the buttons stay when another folder is opened. -->
+<div class="frame"><WindowButtons frame={shell.frame} /></div>
 {#if showing}
   {#key showing}
     <Main
@@ -117,3 +122,7 @@
     />
   {/key}
 {/if}
+
+<style>
+  .frame { position: fixed; top: 0; right: 0; z-index: 2; }
+</style>

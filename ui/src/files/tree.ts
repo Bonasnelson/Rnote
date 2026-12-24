@@ -40,6 +40,12 @@ export function rows(entries: readonly Entry[], open: ReadonlySet<string>): Row[
   return out;
 }
 
+/** An element id for each path. It stays with its path, so one on its way out is never taken for another. */
+export function idsFor(prefix: string) {
+  const given = new Map<string, string>();
+  return (path: string) => given.get(path) ?? given.set(path, `${prefix}-${given.size}`).get(path)!;
+}
+
 /** The rows to draw for a list scrolled to `top` in a box `height` tall, with a few spare. */
 export function shown(total: number, top: number, height: number, row = ROW) {
   const start = Math.max(0, Math.min(total, Math.floor(top / row)) - 5);

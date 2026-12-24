@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Entry } from "../../../contract/types/Entry";
 import { createFake } from "../engine/fake";
 import { createLibrary, emptyPage, folderProblem, type Library } from "./library";
-import { cards, folderShown, move, wanted, when } from "./cards";
+import { CARD, cards, folderShown, grouped, HEADING, move, topOf, wanted, when } from "./cards";
 import { nameProblem } from "./problems";
 import { rows, shown, step } from "./tree";
 
@@ -48,6 +48,57 @@ it("card_dates_are_short", () => {
   expect(at(2026, 10, 3)).toContain("3");
   expect(at(2026, 10, 3)).not.toMatch(/2026|9.05/);
   expect(at(2025, 11, 24)).toContain("2025");
+});
+
+describe("groups of cards", () => {
+  /** The names and card counts of the groups, for notes written at these times. */
+  const groups = (now: Date, ...times: Date[]) =>
+    grouped(cards(times.map((at, i) => dated(`${i}.md`, at.getTime())), ""), now).map((group) => `${group.name} ${group.from}-${group.to}`);
+
+  it("change_at_midnight", () => {
+    const now = new Date(2026, 11, 24, 0, 1);
+    expect(groups(now, new Date(2026, 11, 24, 0, 0), new Date(2026, 11, 23, 23, 59, 59), new Date(2026, 11, 23, 0, 0), new Date(2026, 11, 22, 23, 59))).toEqual([
+      "Today 0-1",
+      "Yesterday 1-3",
+      "Previous 7 days 3-4",
+    ]);
+  });
+
+  it("cross_a_month_and_a_year", () => {
+    const now = new Date(2027, 0, 1, 9, 0);
+    expect(groups(now, new Date(2026, 11, 31, 8, 0), new Date(2026, 11, 25, 0, 0), new Date(2026, 11, 24, 23, 59), new Date(2026, 0, 1, 9, 0))).toEqual([
+      "Yesterday 0-1",
+      "Previous 7 days 1-2",
+      "Older 2-4",
+    ]);
+    expect(groups(new Date(2026, 2, 1, 9, 0), new Date(2026, 1, 28, 9, 0), new Date(2026, 1, 22, 0, 0), new Date(2026, 1, 21, 9, 0))).toEqual(["Yesterday 0-1", "Previous 7 days 1-2", "Older 2-3"]);
+  });
+
+  it("have_none_for_an_empty_list", () => {
+    expect(groups(new Date(2026, 11, 24))).toEqual([]);
+  });
+
+  it("keep_a_note_from_a_fast_clock_under_today_and_one_with_no_date_under_older", () => {
+    expect(groups(new Date(2026, 11, 24, 9, 0), new Date(2026, 11, 25, 9, 0), new Date(0))).toEqual(["Today 0-1", "Older 1-2"]);
+  });
+
+  it("push_the_cards_down_by_a_heading_each", () => {
+    const days = [new Date(2026, 11, 24, 8, 0), new Date(2026, 11, 24, 7, 0), new Date(2026, 11, 23, 8, 0), new Date(2025, 0, 1)];
+    const found = grouped(cards(days.map((at, i) => dated(`${i}.md`, at.getTime())), ""), new Date(2026, 11, 24, 9, 0));
+    expect([0, 1, 2, 3].map((index) => topOf(found, index))).toEqual([HEADING, HEADING + CARD, 2 * HEADING + 2 * CARD, 3 * HEADING + 3 * CARD]);
+  });
+
+  it("never_hide_a_card_that_is_in_view", () => {
+    const now = new Date(2026, 11, 24, 9, 0);
+    const times = Array.from({ length: 400 }, (_, i) => new Date(2026, 11, 24 - Math.min(i, 20), 8, 0));
+    const all = cards(times.map((at, i) => dated(`${i}.md`, at.getTime())), "");
+    const found = grouped(all, now);
+    for (let top = 0; top < 400 * CARD; top += 37) {
+      const { start, end } = shown(all.length, top, 600, CARD);
+      const inView = all.flatMap((_, i) => (topOf(found, i) + CARD > top && topOf(found, i) < top + 600 ? [i] : []));
+      expect(inView.every((i) => i >= start && i < end)).toBe(true);
+    }
+  });
 });
 
 it("card_text_is_asked_for_new_and_changed_cards_only", () => {

@@ -16,11 +16,16 @@
   const kept = (path: string) => pending.some((p) => p.folderPath.toLowerCase() === path.toLowerCase());
 </script>
 
-<h2>No folder open</h2>
-{#if problem}
-  <p class="problem" role="alert">{@html icons.warning}{problem}</p>
-{/if}
-<button class="action" onclick={onchoose}>Open folder</button>
+<div class={["first", { alone: !folders.length }]}>
+  <span class="picture" aria-hidden="true">{@html icons.folder}</span>
+  <h2>No folder open</h2>
+  {#if problem}
+    <p class="problem" role="alert">{@html icons.warning}{problem}</p>
+  {:else}
+    <p>Open a folder of Markdown notes, or an empty one to start in.</p>
+  {/if}
+  <button class="action" onclick={onchoose}>Open folder</button>
+</div>
 {#if folders.length}
   <h3>Recent folders</h3>
   <ul>
@@ -28,6 +33,7 @@
       <li>
         {#if folder.available}
           <button class="recent" onclick={() => onopen(folder.path)}>
+            {@html icons.folder}
             <span>{nameOf(folder.path)}</span>
             <small>{folder.path}</small>
           </button>
@@ -48,13 +54,23 @@
 {/if}
 
 <style>
-  h2 { margin: 0 0 var(--sm); padding: 0 var(--xs); }
-  h3 { margin: var(--lg) 0 var(--sm); padding: 0 var(--xs); font-size: 13px; font-weight: 400; color: var(--muted); }
+  .first { display: flex; flex-direction: column; align-items: center; padding: var(--md) var(--sm); text-align: center; }
+  .alone { margin-block: auto; }
+  .picture { display: grid; place-items: center; width: var(--xxl); height: var(--xxl); margin-bottom: 12px; border-radius: var(--radius-md); background: var(--wash); color: var(--accent); }
+  .picture :global(svg) { width: 24px; height: 24px; fill: currentColor; }
+  h2 { margin: 0; }
+  p { margin: var(--xs) 0 0; color: var(--muted); }
+  .problem { color: var(--error); text-align: left; }
+  .action { align-self: stretch; margin-top: var(--md); }
+  h3 { margin: var(--sm) 0; padding: 0 var(--sm); font-size: 12px; font-weight: 650; color: var(--muted); }
   ul { margin: 0; padding: 0; list-style: none; }
-  li { margin-bottom: var(--sm); }
-  .recent { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: var(--xs); text-align: left; overflow-wrap: anywhere; }
-  .missing { padding: var(--xs); overflow-wrap: anywhere; }
+  li { margin-bottom: var(--xs); }
+  .recent { display: grid; grid-template-columns: 16px 1fr; align-items: center; gap: 0 var(--sm); width: 100%; padding: var(--sm); background: transparent; text-align: left; overflow-wrap: anywhere; }
+  .recent:hover { background: var(--panel); }
+  .recent :global(svg) { width: 16px; height: 16px; fill: var(--muted); }
+  .recent small { grid-column: 2; }
+  .missing { padding: var(--sm); overflow-wrap: anywhere; }
   .missing > span, .missing > small { display: block; }
-  p { margin: var(--xs) 0 var(--sm); }
-  small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .missing button { margin-top: var(--sm); }
+  small { color: var(--muted); font-size: 12px; }
 </style>

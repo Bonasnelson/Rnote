@@ -2,10 +2,15 @@
 import type { NoteTags } from "../../../contract/types/NoteTags";
 import type { TagColor } from "../start/shell";
 
-/** Blue until one is picked. A tag may be called `constructor`, so only what was stored counts. */
+const palette: TagColor[] = ["blue", "green", "orange", "red", "pink", "purple"];
+
+/** Until one is picked, always the same one for a name. A tag may be called `constructor`, so only what was stored counts. */
 export function colorOf(colors: Record<string, TagColor>, name: string): TagColor {
   const key = name.toLowerCase();
-  return Object.hasOwn(colors, key) ? colors[key]! : "blue";
+  if (Object.hasOwn(colors, key)) return colors[key]!;
+  let hash = 0;
+  for (const letter of key) hash = (hash * 31 + letter.codePointAt(0)!) >>> 0;
+  return palette[hash % palette.length]!;
 }
 
 export type Tally = { key: string; name: string; count: number };

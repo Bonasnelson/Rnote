@@ -20,11 +20,12 @@ fn tab(path: &str, cursor: u32) -> Tab {
 fn damaged_settings_give_defaults() {
     let file = dir("damaged").join("session.json");
     assert_eq!(Store::open(file.clone()).data(), Data::default());
+    assert_eq!(Data::default().theme, Theme::Dark);
     std::fs::write(&file, "{not json").unwrap();
     assert_eq!(Store::open(file.clone()).data(), Data::default());
-    std::fs::write(&file, r#"{"theme":"dark","later":1}"#).unwrap();
+    std::fs::write(&file, r#"{"theme":"windows","later":1}"#).unwrap();
     let data = Store::open(file).data();
-    assert_eq!((data.theme, data.zoom), (Theme::Dark, 1.0));
+    assert_eq!((data.theme, data.zoom), (Theme::Windows, 1.0));
 }
 
 #[test]
@@ -160,4 +161,25 @@ fn an_unknown_tag_colour_is_refused() {
         TagColor::Purple
     );
     assert!(serde_json::from_str::<TagColor>("\"teal\"").is_err());
+}
+
+#[test]
+fn the_first_window_is_centred_and_fits_the_screen() {
+    let bounds = |place: Place| (place.x, place.y, place.width, place.height);
+    // A taskbar of 40 at the bottom.
+    assert_eq!(
+        bounds(Place::first((0, 0, 1920, 1040), 1.0)),
+        (320, 110, 1280, 820)
+    );
+    // At 150% the same window takes more pixels.
+    assert_eq!(
+        bounds(Place::first((0, 0, 2560, 1540), 1.5)),
+        (320, 155, 1920, 1230)
+    );
+    // A small screen left of the main one, with the taskbar on top.
+    assert_eq!(
+        bounds(Place::first((-1200, 40, 1200, 700), 1.0)),
+        (-1200, 40, 1200, 700)
+    );
+    assert!(!Place::first((0, 0, 1920, 1040), 1.0).maximized);
 }

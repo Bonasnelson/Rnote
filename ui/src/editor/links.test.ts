@@ -10,10 +10,11 @@ const to = (target: string, status: Resolved["status"]): [string, Resolved] => [
   { target, status, path: `${target}.md`, heading: null },
 ];
 
-/** The class of each link's words. */
+/** The class of each link's words, all of them shown. */
 function classes(state: ReturnType<typeof createState>) {
   const out: Record<string, string> = {};
-  marks(state).between(0, state.doc.length, (from, end, deco) => {
+  const all = state.update({ selection: { anchor: 0, head: state.doc.length } }).state;
+  marks(all).between(0, state.doc.length, (from, end, deco) => {
     if (deco.spec.class.includes("cm-wikilink")) out[state.sliceDoc(from, end)] = deco.spec.class;
   });
   return out;

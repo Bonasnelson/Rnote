@@ -8,8 +8,8 @@ use drafts::{Draft, Drafts};
 use std::sync::atomic::{AtomicBool, Ordering};
 use store::{Place, Session, Store, Tab, TagColor, Theme};
 use tauri::{
-    App, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow,
-    Window, WindowEvent, Wry, ipc::Invoke,
+    App, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, State,
+    WebviewWindow, Window, WindowEvent, Wry, ipc::Invoke,
 };
 
 /// Set once the interface listens: from then on it decides when the window closes,
@@ -128,8 +128,21 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The part of a screen that is not under the taskbar: x, y, width, height.
+fn bounds(monitor: &Monitor) -> (i32, i32, u32, u32) {
+    let area = monitor.work_area();
+    (
+        area.position.x,
+        area.position.y,
+        area.size.width,
+        area.size.height,
+    )
+}
+
 /// Sets the smallest size and puts the window back where it was, if that is still on a screen.
+/// The first time it goes in the middle.
 fn restore(window: &WebviewWindow, place: Option<Place>) -> tauri::Result<()> {
+    let mut first = None;
     if let Some(monitor) = window.current_monitor()? {
         // 720 x 480, or the screen's work area if that is smaller (DESIGN.md).
         let area = monitor
@@ -140,23 +153,12 @@ fn restore(window: &WebviewWindow, place: Option<Place>) -> tauri::Result<()> {
             area.width.min(720.0),
             area.height.min(480.0),
         )))?;
+        first = Some(Place::first(bounds(&monitor), monitor.scale_factor()));
     }
-    let Some(place) = place else {
+    let Some(place) = place.or(first) else {
         return Ok(());
     };
-    let screens: Vec<_> = window
-        .available_monitors()?
-        .iter()
-        .map(|m| {
-            let area = m.work_area();
-            (
-                area.position.x,
-                area.position.y,
-                area.size.width,
-                area.size.height,
-            )
-        })
-        .collect();
+    let screens: Vec<_> = window.available_monitors()?.iter().map(bounds).collect();
     if place.reachable(&screens) {
         window.set_position(PhysicalPosition::new(place.x, place.y))?;
         window.set_size(PhysicalSize::new(place.width, place.height))?;

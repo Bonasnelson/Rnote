@@ -27,9 +27,9 @@ tags: [x]
 |---|---|
 `;
 
-/** Every decorated piece as "class:text"; line classes as "class:whole line". */
+/** Every decorated piece as "class:text", with all marks shown; line classes as "class:whole line". */
 function found(text: string) {
-  const state = createState(text);
+  const state = createState(text).update({ selection: { anchor: 0, head: text.length } }).state;
   const out: string[] = [];
   marks(state).between(0, state.doc.length, (from, to, deco) => {
     const range = from === to ? state.doc.lineAt(from).text : state.sliceDoc(from, to);
@@ -54,11 +54,10 @@ it("marks each kind of source", () => {
     "cm-h2:## Sub",
     "cm-hang:# ",
     "cm-hang:## ",
-    "cm-hang:- ",
+    "cm-hang:- [ ] ",
     "cm-hang:1. ",
     "cm-hang:> ",
     "cm-hang:> - ",
-    "cm-mark:[ ]",
     "cm-mark:**",
     "cm-strong:**bold**",
     "cm-em:*slant*",

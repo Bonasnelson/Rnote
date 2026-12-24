@@ -1,5 +1,6 @@
 <script lang="ts">
   import Floating from "../theme/Floating.svelte";
+  import { icons } from "../theme/icons";
 
   let { current, check, onclose }: {
     current: string;
@@ -42,7 +43,7 @@
         bind:value={name}
         oninput={() => (problem = "")}
       />
-      <p id="rename-problem" class="problem" role="alert">{problem}</p>
+      <p id="rename-problem" class="problem" role="alert">{#if problem}{@html icons.warning}<span>{problem}</span>{/if}</p>
       <div class="actions">
         <button class="action primary">Rename</button>
         <button class="action" type="button" onclick={close}>Cancel</button>
@@ -52,7 +53,11 @@
 </Floating>
 
 <style>
-  input { width: 100%; }
-  p { margin: var(--sm) 0 var(--lg); }
+  input { height: 44px; border-radius: var(--radius-md); font-size: 16px; transition: border-color var(--base) ease-out; }
+  input[aria-invalid] { border-color: var(--error); }
+  /* Room for one line, so the buttons stay where they are. */
+  p { min-height: 20px; margin: var(--sm) 0 var(--md); }
+  p > * { animation: arrive var(--base) var(--out); }
+  @keyframes arrive { from { opacity: 0; transform: translateY(-4px); } }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sm); }
 </style>

@@ -20,7 +20,7 @@ An open-source, small and measurably fast notebook whose engine is tested agains
 Long writing sessions on a Windows desktop or laptop. The notes folder may also be edited by other programs, and may already use Obsidian link forms: `[[name]]`, `[[name|alias]]`, `[[name#heading]]`.
 
 ## Capabilities and Constraints
-- MVP: notes folder, tabs, Markdown editing with source highlighting (no live preview), find and replace, autosave and crash recovery, warning on outside changes, link completion, backlinks, full-text search, local graph, light and dark themes, link update on rename, quick switcher, create a note from a missing link, delete a note to the Recycle Bin.
+- MVP: notes folder, tabs, Markdown editing with marks hidden until their line is edited (no separate preview), find and replace, autosave and crash recovery, warning on outside changes, link completion, backlinks, full-text search, local graph, light and dark themes, link update on rename, quick switcher, create a note from a missing link, delete a note to the Recycle Bin.
 - The Markdown files are the truth. The search index can always be rebuilt from them.
 - Works offline. AI comes later, opt-in and off by default.
 - Not planned: collaboration, sync, plugin marketplace, mobile.

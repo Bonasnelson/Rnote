@@ -16,6 +16,9 @@ export function createState(text: string, extra: Extension = []): EditorState {
       markdown({ base: markdownLanguage }),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ "aria-label": "Note text", spellcheck: "true" }),
+      // The formatting toolbar floats over the last 56px, and the text fades out at both ends (theme.ts).
+      // The caret never goes under either.
+      EditorView.scrollMargins.of(() => ({ top: 24, bottom: 72 })),
       highlighter,
       theme,
       extra,

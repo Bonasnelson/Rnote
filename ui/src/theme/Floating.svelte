@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
+  import { fast, time } from "./motion";
 
   // A native modal dialog: Esc closes it and focus goes back where it was.
   let { heading, anchor, wide = false, onclose, children }: {
@@ -16,7 +17,15 @@
   const below = $derived(at !== undefined && at.top < innerHeight / 2);
 
   let dialog: HTMLDialogElement;
-  onMount(() => dialog.showModal());
+  function show() {
+    if (dialog.open) return;
+    dialog.showModal();
+    // It grows out of the button that opened it.
+    if (at) dialog.style.transformOrigin = `${at.left + at.width / 2 - dialog.offsetLeft}px ${below ? 0 : dialog.offsetHeight}px`;
+  }
+  onMount(show);
+  /** Keeps the closed dialog for as long as the styles below let it fade. */
+  const stay = (_: Element) => ({ duration: time(fast) });
 </script>
 
 <dialog
@@ -27,6 +36,8 @@
   style:--bottom={at && (below ? "auto" : `${innerHeight - at.top + 4}px`)}
   style:--room={at && `${(below ? innerHeight - at.bottom : at.top) - 12}px`}
   aria-label={heading}
+  transition:stay
+  onintrostart={show /* opened again while it fades, it is the same element */}
   {onclose}
 >
   <h2>{heading}</h2>
@@ -37,24 +48,28 @@
   dialog {
     width: min(400px, 100% - 32px);
     padding: var(--lg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border: 0;
+    border-radius: var(--radius-lg);
     background: var(--surface);
     color: var(--text);
     overflow-wrap: anywhere;
-    box-shadow: var(--shadow);
-    animation: enter 200ms ease-out;
+    box-shadow: inset 0 0 0 1px var(--rim), var(--shadow);
+    animation: grow var(--slow) var(--out);
   }
-  .wide { width: min(480px, 100% - 32px); margin-top: var(--xxl); }
+  dialog, dialog::backdrop { transition: opacity var(--fast) ease-out, display var(--fast) allow-discrete, overlay var(--fast) allow-discrete; }
+  /* Closed, it only fades: focus and clicks already belong to the page. */
+  dialog:not([open]), dialog:not([open])::backdrop { opacity: 0; pointer-events: none; }
+  .wide { width: min(560px, 100% - 32px); margin-top: var(--xxl); }
   .anchored {
     margin: 0;
+    padding: var(--md);
     /* 416px is the widest dialog and the 16px left beside it. */
     inset: var(--top) auto var(--bottom) max(16px, min(var(--left), 100vw - 416px));
     max-height: var(--room);
   }
-  dialog::backdrop { background: var(--scrim); }
-  /* A menu opens at its button and dims nothing. */
-  .anchored::backdrop { background: transparent; }
-  h2 { font-size: 15px; }
-  @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
+  dialog::backdrop { background: var(--scrim); animation: dim var(--base) ease-out; }
+  h2 { font-size: 18px; }
+  .anchored h2 { padding: 0 var(--sm); font-size: 15px; }
+  @keyframes grow { from { opacity: 0; transform: scale(0.88); } }
+  @keyframes dim { from { opacity: 0; } }
 </style>

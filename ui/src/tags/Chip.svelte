@@ -11,7 +11,7 @@
   } = $props();
 </script>
 
-<span class="chip" style="color: var(--tag-{color}); background: var(--tag-{color}-wash)">
+<span class="chip" style="background: var(--tag-{color})">
   {#if onpick}
     <button type="button" class="name pick" aria-label="Colour of tag {name}" title={name} onclick={(event) => onpick(event.currentTarget)}>{name}</button>
   {:else}
@@ -31,8 +31,10 @@
     max-width: 100%;
     height: 24px;
     padding: 0 var(--sm);
-    border-radius: var(--radius-sm);
-    font: 12px/1.4 var(--font-ui);
+    border-radius: var(--radius-pill);
+    color: var(--on-tag);
+    transition: background-color var(--base) ease-out;
+    font: 650 12px/1.4 var(--font-ui);
     white-space: nowrap;
   }
   .chip:has(.remove) {
@@ -45,7 +47,7 @@
   }
   button {
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background: none;
     color: inherit;
     font: inherit;
@@ -71,6 +73,6 @@
     fill: currentColor;
   }
   .remove:hover {
-    background: var(--surface);
+    background: color-mix(in srgb, var(--on-tag) 18%, transparent);
   }
 </style>

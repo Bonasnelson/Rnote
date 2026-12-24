@@ -14,6 +14,25 @@ import table from "@fluentui/svg-icons/icons/table_16_regular.svg?raw";
 import clearFormatting from "@fluentui/svg-icons/icons/text_clear_formatting_16_regular.svg?raw";
 import app from "@fluentui/svg-icons/icons/note_20_regular.svg?raw";
 import compose from "@fluentui/svg-icons/icons/compose_16_regular.svg?raw";
+import add from "@fluentui/svg-icons/icons/add_16_regular.svg?raw";
+import search from "@fluentui/svg-icons/icons/search_16_regular.svg?raw";
+import panelLeft from "@fluentui/svg-icons/icons/panel_left_16_regular.svg?raw";
+import panelRight from "@fluentui/svg-icons/icons/panel_right_16_regular.svg?raw";
+import folder from "@fluentui/svg-icons/icons/folder_16_regular.svg?raw";
+import rename from "@fluentui/svg-icons/icons/rename_16_regular.svg?raw";
+import trash from "@fluentui/svg-icons/icons/delete_16_regular.svg?raw";
+import checkmark from "@fluentui/svg-icons/icons/checkmark_16_regular.svg?raw";
+import more from "@fluentui/svg-icons/icons/more_horizontal_16_regular.svg?raw";
+import goTo from "@fluentui/svg-icons/icons/document_search_16_regular.svg?raw";
+import settings from "@fluentui/svg-icons/icons/settings_16_regular.svg?raw";
+import save from "@fluentui/svg-icons/icons/save_16_regular.svg?raw";
+import undo from "@fluentui/svg-icons/icons/arrow_undo_16_regular.svg?raw";
+import redo from "@fluentui/svg-icons/icons/arrow_redo_16_regular.svg?raw";
+import replace from "@fluentui/svg-icons/icons/text_replace_16_regular.svg?raw";
+import next from "@fluentui/svg-icons/icons/arrow_right_16_regular.svg?raw";
+import previous from "@fluentui/svg-icons/icons/arrow_left_16_regular.svg?raw";
+import zoomIn from "@fluentui/svg-icons/icons/zoom_in_16_regular.svg?raw";
+import zoomOut from "@fluentui/svg-icons/icons/zoom_out_16_regular.svg?raw";
 
 export const icons = {
   chevronDown,
@@ -31,4 +50,23 @@ export const icons = {
   clearFormatting,
   app,
   compose,
+  add,
+  search,
+  panelLeft,
+  panelRight,
+  folder,
+  rename,
+  trash,
+  checkmark,
+  more,
+  goTo,
+  settings,
+  save,
+  undo,
+  redo,
+  replace,
+  next,
+  previous,
+  zoomIn,
+  zoomOut,
 };

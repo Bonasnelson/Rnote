@@ -2,6 +2,7 @@
   import type { EditorView } from "@codemirror/view";
   import type { TransactionSpec } from "@codemirror/state";
   import { icons } from "../theme/icons";
+  import { pop } from "../theme/motion";
   import { at, found, replaceAll, replaceOne, step, type Query } from "./find";
 
   let { view, seen, query, replacing, onquery, onclose }: {
@@ -48,7 +49,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (keys of the fields inside) -->
-<div class="find" role="search" aria-label="Find in note" {onkeydown}>
+<div class="find" role="search" aria-label="Find in note" transition:pop={{ from: 0.92 }} {onkeydown}>
   <div class="row">
     <input
       bind:this={field}
@@ -58,33 +59,47 @@
       value={query.text}
       oninput={(event) => ask({ ...query, text: event.currentTarget.value })}
     />
-    <span class="count" role="status">
-      {#if query.text}
-        {count.of === 0 ? "No results" : count.at < 0 ? `${count.of} found` : `${count.at + 1} of ${count.of}`}
-      {/if}
-    </span>
-    <button class="icon" aria-label="Previous match" title="Previous match (Shift+Enter)" disabled={!count.of} onclick={() => move(-1)}>{@html icons.chevronUp}</button>
-    <button class="icon" aria-label="Next match" title="Next match (Enter)" disabled={!count.of} onclick={() => move(1)}>{@html icons.chevronDown}</button>
-    <button class="action" aria-pressed={query.caseSensitive} onclick={() => ask({ ...query, caseSensitive: !query.caseSensitive })}>Match case</button>
-    <button class="icon" aria-label="Close find" title="Close (Esc)" onclick={onclose}>{@html icons.dismiss}</button>
+    <div class="tools">
+      <span class="count" role="status">
+        {#if query.text}
+          {count.of === 0 ? "No results" : count.at < 0 ? `${count.of} found` : `${count.at + 1} of ${count.of}`}
+        {/if}
+      </span>
+      <button class="icon" aria-label="Previous match" title="Previous match (Shift+Enter)" disabled={!count.of} onclick={() => move(-1)}>{@html icons.chevronUp}</button>
+      <button class="icon" aria-label="Next match" title="Next match (Enter)" disabled={!count.of} onclick={() => move(1)}>{@html icons.chevronDown}</button>
+      <button class="action" aria-pressed={query.caseSensitive} onclick={() => ask({ ...query, caseSensitive: !query.caseSensitive })}>Match case</button>
+      <button class="icon close" aria-label="Close find" title="Close (Esc)" onclick={onclose}>{@html icons.dismiss}</button>
+    </div>
   </div>
   {#if replacing}
-    <div class="row">
+    <div class="row" in:pop={{ from: 0.96 }}>
       <input aria-label="Replace with" placeholder="Replace with" spellcheck="false" bind:value={replacement} />
-      <button class="action" disabled={!count.of} onclick={() => apply(replaceOne(view.state, replacement))}>Replace</button>
-      <button class="action" disabled={!count.of} onclick={() => apply(replaceAll(view.state, replacement))}>Replace all</button>
+      <div class="tools">
+        <button class="action" disabled={!count.of} onclick={() => apply(replaceOne(view.state, replacement))}>Replace</button>
+        <button class="action" disabled={!count.of} onclick={() => apply(replaceAll(view.state, replacement))}>Replace all</button>
+      </div>
     </div>
   {/if}
 </div>
 
 <style>
-  .find { display: flex; flex-direction: column; gap: var(--xs); flex: none; padding: var(--xs) var(--sm); border-bottom: 1px solid var(--border); background: var(--panel); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xs); }
-  input { flex: 1; min-width: 160px; width: auto; max-width: 320px; }
-  .count { min-width: 80px; color: var(--muted); }
-  .icon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-color: transparent; background: transparent; }
-  .icon:hover:enabled { background: var(--surface); }
-  .icon:disabled { border-color: transparent; }
+  /* Both rows share their columns. */
+  .find { position: relative; z-index: 2; display: grid; flex: none; grid-template-columns: minmax(0, 320px) minmax(max-content, 1fr); gap: var(--sm); margin: var(--md) var(--lg) 0; padding: var(--sm); border-radius: var(--radius-lg); background: var(--panel); transform-origin: 100% 0; }
+  /* Leaving, it takes no room, so that the text glides back at once. */
+  :global(.editor:not(.finding)) .find { position: absolute; inset: 0 0 auto; }
+  .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+  .tools { display: flex; align-items: center; gap: var(--xs); }
+  .action { background: var(--border); }
+  .action:hover:enabled { background: var(--surface); }
+  input { border-radius: var(--radius-pill); background: var(--surface); }
+  .count { flex: none; min-width: 72px; padding: 0 var(--xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: transparent; }
+  .icon:hover:enabled { background: var(--border); }
   .icon :global(svg) { width: 16px; height: 16px; fill: currentColor; }
-  [aria-pressed="true"] { border-color: var(--accent); background: var(--wash); color: var(--accent); }
+  .close { margin-left: auto; }
+  .action[aria-pressed="true"], .action[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); background: var(--wash); color: var(--accent); }
+  @container (max-width: 560px) {
+    .find { grid-template-columns: minmax(0, 1fr); margin: var(--sm) var(--sm) 0; }
+    .row { gap: var(--xs); }
+  }
 </style>

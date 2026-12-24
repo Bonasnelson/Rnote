@@ -1,12 +1,14 @@
-<!-- The left panel: the app's name, the file list or the no-folder panel, and Create. -->
+<!-- The left panel: search, the file list or the no-folder panel, and New note. -->
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
   import { icons } from "../theme/icons";
 
-  let { focus = false, oncreate, children }: {
-    /** There is no list to take the focus, so Create does. */
+  let { focus = false, oncreate, onsearch, children }: {
+    /** There is no list to take the focus, so New note does. */
     focus?: boolean;
     oncreate: () => void;
+    /** Left out while there is no folder to search. */
+    onsearch?: () => void;
     children: Snippet;
   } = $props();
 
@@ -16,28 +18,22 @@
     });
 </script>
 
-<div class="sidebar">
-  <div class="name">{@html icons.app}RNotes</div>
+<div class="sidebar glass">
+  {#if onsearch}
+    <button class="search" title="Search all notes (Ctrl+Shift+F)" onclick={onsearch}>{@html icons.search}Search all notes</button>
+  {/if}
   <div class="panel">{@render children()}</div>
   <button class="action primary" title="New note (Ctrl+N)" {@attach focus ? claim : undefined} onclick={oncreate}>
-    {@html icons.compose}Create
+    {@html icons.compose}New note
   </button>
 </div>
 
 <style>
-  .sidebar {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: var(--md);
-    width: min(220px, 40vw);
-    padding: var(--sm);
-    border-right: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .name { display: flex; align-items: center; gap: var(--sm); padding: var(--xs); font-size: 15px; font-weight: 600; }
-  .name :global(svg) { width: 20px; height: 20px; fill: var(--accent); }
+  .sidebar { display: flex; flex: none; flex-direction: column; gap: var(--md); width: min(220px, 40vw); padding: 12px; }
   .panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
   button { display: flex; flex: none; align-items: center; justify-content: center; gap: var(--sm); }
-  button :global(svg) { width: 16px; height: 16px; fill: currentColor; }
+  .search { justify-content: flex-start; overflow: hidden; white-space: nowrap; height: 36px; border-radius: var(--radius-pill); color: var(--muted); }
+  .search:hover { color: var(--text); }
+  button :global(svg) { flex: none; width: 16px; height: 16px; fill: currentColor; }
+  .primary { height: 40px; }
 </style>

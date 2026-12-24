@@ -26,10 +26,17 @@ it("a_tag_shows_its_notes_from_every_folder", () => {
   expect(cards(entries, "", only).map((card) => card.path).sort()).toEqual(["Journal/b.md", "a.md"]);
 });
 
-it("a_tag_without_a_colour_is_blue", () => {
-  expect(colorOf({ work: "green" }, "Work")).toBe("green");
-  expect(colorOf({ work: "green" }, "ideas")).toBe("blue");
+it("a_tag_without_a_colour_gets_one_from_its_name", () => {
+  // The code of "a" is 97, one more than a multiple of six.
+  expect(["a", "b", "c", "d", "e", "f"].map((name) => colorOf({}, name))).toEqual(["green", "orange", "red", "pink", "purple", "blue"]);
+  expect(colorOf({}, "Ideas")).toBe(colorOf({}, "ideas"));
+  // Long enough to pass the largest whole number.
+  expect(colorOf({}, "a".repeat(400))).toMatch(/^(blue|green|orange|red|pink|purple)$/);
+});
+
+it("a_chosen_tag_colour_wins", () => {
+  expect(colorOf({ a: "red" }, "A")).toBe("red");
   // Names that every object already answers to.
-  expect(colorOf({}, "constructor")).toBe("blue");
-  expect(colorOf({}, "__proto__")).toBe("blue");
+  expect(colorOf({}, "constructor")).toMatch(/^(blue|green|orange|red|pink|purple)$/);
+  expect(colorOf({}, "__proto__")).toMatch(/^(blue|green|orange|red|pink|purple)$/);
 });

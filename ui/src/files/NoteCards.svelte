@@ -1,4 +1,4 @@
-<!-- One card for each note of the folder shown, newest first. Only the visible ones are drawn. -->
+<!-- One card for each note of the folder shown, newest first, under the day it was written. Only the visible ones are drawn. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Engine } from "../engine/engine";
@@ -6,9 +6,11 @@
   import Menu from "../menu/Menu.svelte";
   import Chip from "../tags/Chip.svelte";
   import { colorOf } from "../tags/tally";
-  import { CARD, cards, move, wanted, when, type Texts } from "./cards";
+  import { icons } from "../theme/icons";
+  import { CARD, cards, grouped, HEADING, move, topOf, wanted, when, type Texts } from "./cards";
+  import { arrive, glide, leave } from "./glide";
   import type { Library } from "./library";
-  import { shown, title } from "./tree";
+  import { idsFor, shown, title } from "./tree";
 
   let { engine, library, folder, only, tags, colors, current, selected = $bindable(), onopen, onrename, ondelete }: {
     engine: Engine;
@@ -36,8 +38,43 @@
 
   const all = $derived(cards(library.entries, folder, only));
   const at = $derived(all.findIndex((card) => card.path === selected));
+  /** Today; notes change group at midnight, also after a sleep. */
+  let day = $state(new Date().toDateString());
+  $effect(() => {
+    const tick = setInterval(() => (day = new Date().toDateString()), 60_000);
+    return () => clearInterval(tick);
+  });
+  const groups = $derived.by(() => {
+    void day;
+    return grouped(all);
+  });
+  // The spare cards `shown` adds are more than all headings are high.
   const range = $derived(shown(all.length, top, height, CARD));
   const visible = $derived(all.slice(range.start, range.end));
+  /** The block of colour under the open note's card: at most one, which moves from card to card. */
+  const here = $derived.by(() => {
+    const index = all.findIndex((card) => card.path === current);
+    return index < 0 ? [] : [{ index, top: topOf(groups, index) }];
+  });
+
+  const idOf = idsFor("card");
+  /** The ids of the drawn cards of a group. */
+  const owned = ({ from, to }: (typeof groups)[number]) =>
+    all.slice(Math.max(from, range.start), Math.max(from, Math.min(to, range.end))).map((card) => idOf(card.path)).join(" ");
+
+  /** Cards move when the list changes. Those met by scrolling are simply there, and nothing moves beside a person who types. */
+  const wave = { on: true, other: false };
+  $effect.pre(() => {
+    void all;
+    wave.on = !document.activeElement?.closest(".cm-content");
+    wave.other = false;
+  });
+  // The block of colour always slides to another note.
+  $effect.pre(() => {
+    void current;
+    wave.other = true;
+  });
+  const turn = (index: number) => index - Math.floor(untrack(() => top) / CARD);
 
   async function read(paths: string[], asked: typeof visible) {
     const got = await engine.call("excerpts", { paths });
@@ -57,8 +94,9 @@
 
   // Another folder or tag starts at its top; new counts of the same one do not.
   const shows = $derived(only ? [...only].join("\n") : folder);
-  $effect(() => {
+  $effect.pre(() => {
     void shows;
+    top = 0;
     if (scroller) scroller.scrollTop = 0;
   });
 
@@ -81,24 +119,34 @@
     if (event.key === "Enter") return open(index);
     selected = all[index]!.path;
     if (!scroller) return;
-    if (index * CARD < scroller.scrollTop) scroller.scrollTop = index * CARD;
-    else if ((index + 1) * CARD > scroller.scrollTop + height) scroller.scrollTop = (index + 1) * CARD - height;
+    const card = topOf(groups, index);
+    // The first card of a group brings its heading into view.
+    const from = groups.some((group) => group.from === index) ? card - HEADING : card;
+    if (from < scroller.scrollTop) scroller.scrollTop = from;
+    else if (card + CARD > scroller.scrollTop + height) scroller.scrollTop = card + CARD - height;
   }
 </script>
 
-<div class="cards" data-zone="cards" tabindex="-1">
+<div class="cards glass" data-zone="cards" tabindex="-1">
   {#if library.status !== "reading" && !all.length}
-    <p>No notes yet.</p>
+    <div class="none">
+      {@html icons.compose}
+      <h2>No notes yet</h2>
+      <p>Press New note to write the first one. It shows here once it is saved in this folder.</p>
+    </div>
   {:else}
     <div
       class="list"
       role="listbox"
       aria-label="Notes"
       tabindex="0"
-      aria-activedescendant={at >= range.start && at < range.end ? `card-${at}` : undefined}
+      aria-activedescendant={at >= range.start && at < range.end ? idOf(selected) : undefined}
       bind:this={scroller}
       bind:clientHeight={height}
-      onscroll={(event) => (top = event.currentTarget.scrollTop)}
+      onscroll={(event) => {
+        wave.on = false;
+        top = event.currentTarget.scrollTop;
+      }}
       onfocus={() => at < 0 && (selected = current ?? all[0]?.path ?? "")}
       {onkeydown}
       oncontextmenu={(event) => {
@@ -107,13 +155,31 @@
         if (at >= 0) menu = all[at]!.path;
       }}
     >
-      <div class="all" style:height="{all.length * CARD}px">
+      <div class="all" style:height="{all.length * CARD + groups.length * HEADING}px">
+        {#each groups as group, i (group.name)}
+          <!-- The cards lie beside the headings so they can move between groups; aria-owns puts them inside. -->
+          <div
+            class="heading"
+            role="group"
+            aria-label={group.name}
+            aria-owns={owned(group) || undefined}
+            style:top="{group.from * CARD + i * HEADING}px"
+            animate:glide={{ on: wave.on }}
+            in:arrive|global={{ on: wave.on, turn: turn(group.from) }}
+            out:leave={{ on: wave.on }}
+          >
+            <span aria-hidden="true">{group.name}</span>
+          </div>
+        {/each}
+        {#each here as spot ("here")}
+          <div class="here" style:top="{spot.top}px" animate:glide={{ on: wave.on || wave.other }} in:arrive|global={{ on: wave.on, turn: turn(spot.index) }} out:leave></div>
+        {/each}
         {#each visible as card, i (card.path)}
           {const index = $derived(range.start + i)}
           {const mine = $derived(tags.get(card.path) ?? [])}
           <!-- svelte-ignore a11y_click_events_have_key_events (the list takes the keys) -->
           <div
-            id="card-{index}"
+            id={idOf(card.path)}
             class={["card", { selected: index === at, current: card.path === current, tagged: mine.length > 0 }]}
             role="option"
             tabindex="-1"
@@ -122,7 +188,10 @@
             aria-selected={index === at}
             aria-current={card.path === current ? "page" : undefined}
             title={card.name}
-            style:top="{index * CARD}px"
+            style:top="{topOf(groups, index)}px"
+            animate:glide={{ on: wave.on }}
+            in:arrive|global={{ on: wave.on, turn: turn(index) }}
+            out:leave={{ on: wave.on }}
             onmousedown={(event) => event.preventDefault()}
             oncontextmenu={() => (selected = card.path)}
             onclick={() => {
@@ -161,28 +230,36 @@
 {/if}
 
 <style>
-  .cards { display: flex; flex: none; flex-direction: column; width: min(300px, 60vw); border-right: 1px solid var(--border); background: var(--panel); }
+  .cards { display: flex; flex: none; flex-direction: column; width: min(280px, 60vw); overflow: hidden; }
   .cards:focus-visible { outline-offset: -2px; }
-  p { margin: 0; padding: var(--md); color: var(--muted); }
-  .list { flex: 1; min-height: 0; margin: var(--sm) 0 0; padding: 0 var(--sm); overflow: auto; }
+  .none { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: var(--lg); color: var(--muted); text-align: center; }
+  .none :global(svg) { width: var(--xl); height: var(--xl); margin-bottom: 12px; fill: currentColor; }
+  .none h2 { margin-bottom: var(--xs); color: var(--text); }
+  p { margin: 0; }
+  .list { flex: 1; min-height: 0; margin: var(--sm) 0 0; padding: 0 12px; overflow: auto; }
   .list:focus-visible { outline-offset: -2px; }
   .all { position: relative; }
+  .heading, .here, .card { position: absolute; left: 0; right: 0; }
+  .heading { display: flex; align-items: center; height: 32px; padding: 0 var(--xs); color: var(--muted); font-size: 12px; font-weight: 650; }
+  .here { height: 96px; border-radius: var(--radius-md); background: var(--fill); }
   .card {
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 88px;
-    padding: var(--sm);
+    height: 96px;
+    padding: 12px 14px;
     overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+    cursor: pointer;
+    transition: background-color var(--fast) ease-out, color var(--fast) ease-out, transform var(--base) var(--out);
   }
-  .card.current { background: var(--wash); }
+  .card:hover { transform: translateY(-2px); }
+  .card:active { transform: scale(0.98); }
+  /* The colour is the block below, which has to stay under the words. They change in one step, once it is there. */
+  .card.current { background: transparent; color: var(--on-fill); transform: none; transition: background-color var(--fast) ease-out, color 0s 80ms, transform var(--base) var(--out); }
+  .current :is(.date, .text, .more) { color: inherit; }
   .list:focus-visible .card.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .list:focus-visible .card.selected.current { outline-color: var(--on-fill); outline-offset: -4px; }
   .head { display: flex; align-items: baseline; gap: var(--sm); }
-  .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
-  .current .name { color: var(--accent); }
+  .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
   .date { flex: none; color: var(--muted); font-size: 12px; }
   .text {
     display: -webkit-box;
@@ -196,7 +273,9 @@
   }
   /* The card keeps its height: one line of text makes room for the chips. */
   .tagged .text { -webkit-line-clamp: 1; line-clamp: 1; }
-  .chips { display: flex; align-items: center; gap: var(--xs); margin-top: var(--xs); overflow: hidden; }
-  .chips :global(.chip) { min-width: 0; height: 18px; }
+  .chips { display: flex; align-items: center; gap: var(--xs); margin-top: 6px; overflow: hidden; }
+  .chips :global(.chip) { min-width: 0; height: 20px; }
+  /* A red tag is close to the card's own colour. */
+  .current .chips :global(.chip) { box-shadow: inset 0 0 0 1px var(--on-fill); }
   .more { flex: none; color: var(--muted); font-size: 12px; }
 </style>

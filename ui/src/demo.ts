@@ -8,7 +8,7 @@ tags: [sample]
 ---
 # Field notes
 
-Marks hang left of the text edge, so the words line up while the source stays visible. A line that is long enough wraps, and the wrapped part starts at the same edge as the first.
+Markdown marks stay hidden until you edit their line, and the words line up on one text edge. A line that is long enough wraps, and the wrapped part starts at the same edge as the first.
 
 ## Lists and tasks
 

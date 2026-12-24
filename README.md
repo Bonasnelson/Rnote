@@ -7,12 +7,13 @@ group them with coloured tags, and keep using them in any other editor.
 This is a portfolio project in active development. It is not related to the
 [Rnote](https://github.com/flxzt/rnote) handwriting app.
 
-![The notes list, the editor and the backlinks panel in the light theme](images/notes-light.png)
+![The notes list, the editor, the graph and the backlinks panel](images/notes-dark.png)
 
 ## What works
 
 - **Plain files.** Open a folder, or start writing at once and choose a folder when you save.
-- **Editing.** Markdown with highlighting, a formatting toolbar and tabs.
+- **Editing.** Markdown marks stay hidden until you edit their line, tasks are checkboxes, with a
+  formatting toolbar and tabs.
 - **Safety.** Notes save themselves, unsaved text comes back after a crash, and changes made by
   other programs are not overwritten without asking.
 - **Links.** `[[name]]`, `[[name|alias]]` and `[[name#heading]]`, with completion and a panel of
@@ -25,13 +26,14 @@ This is a portfolio project in active development. It is not related to the
   Deleted notes go to the Recycle Bin.
 - **Tags.** Six colours, a tag list with counts, and chips on the note cards. Tags are saved as
   `tags:` in the note's front matter, so they stay with the file.
-- **Light and dark**, following Windows or your own choice.
+- **Dark and light**, dark by default, or following Windows.
+- **Motion** that follows what you do, and stops when Windows animation effects are off.
 
 ![Search results across all notes](images/search.png)
 
 ![Adding a tag and choosing its colour](images/add-tag.png)
 
-![The same window in the dark theme](images/notes-dark.png)
+![The same window in the light theme](images/notes-light.png)
 
 ## Planned
 

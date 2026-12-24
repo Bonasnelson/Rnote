@@ -17,7 +17,18 @@ export type Session = Look & {
   tagColors: Record<string, TagColor>;
 };
 
+/** The window itself, for the title bar that the app draws. */
+export type Frame = {
+  minimize(): Promise<void>;
+  toggleMaximize(): Promise<void>;
+  /** As Alt+F4 does: unsaved work is asked about first. */
+  close(): Promise<void>;
+  /** Says whether the window is maximised, now and after each change. Returns how to stop. */
+  onMaximized(handler: (maximized: boolean) => void): () => void;
+};
+
 export type Shell = {
+  frame: Frame;
   load(): Promise<Session>;
   saveLook(look: Look): Promise<void>;
   setTagColor(name: string, color: TagColor): Promise<void>;
@@ -46,20 +57,36 @@ export const startFolder = (folders: readonly Recent[]) => (folders[0]?.availabl
 
 export function fakeShell(picked: string) {
   let folders: Recent[] = [];
-  let look: Look = { theme: "windows", zoom: 1 };
+  let look: Look = { theme: "dark", zoom: 1 };
   let closing: (() => Promise<boolean>) | undefined;
   let shown = "";
   let drafts: Draft[] = [];
   let tagColors: Record<string, TagColor> = {};
   let saveAs: string | null = null;
+  let maximized = false;
+  let onmaximized: ((maximized: boolean) => void) | undefined;
+  /** The person closes the window: true if it would close. */
+  const close = async () => (closing ? closing() : true);
   const without = (path: string) => folders.filter((folder) => !sameFolder(folder.path, path));
   return {
     onClose(ready) {
       closing = ready;
       return () => void (closing = undefined);
     },
-    /** The person closes the window: true if it would close. */
-    close: async () => (closing ? closing() : true),
+    close,
+    frame: {
+      minimize: async () => {},
+      toggleMaximize: async () => {
+        maximized = !maximized;
+        onmaximized?.(maximized);
+      },
+      close: async () => void (await close()),
+      onMaximized(handler) {
+        onmaximized = handler;
+        handler(maximized);
+        return () => void (onmaximized = undefined);
+      },
+    },
     setTitle: async (title) => void (shown = title),
     title: () => shown,
     load: async () => ({ ...look, folders: [...folders], tagColors: { ...tagColors } }),

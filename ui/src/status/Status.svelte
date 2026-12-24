@@ -12,7 +12,7 @@
 
 {#if state}
   <span class={["save", { bad: state === "failed" }]}>
-    {#if state === "failed"}{@html icons.warning}{/if}{words[state]}
+    {#if state === "failed"}{@html icons.warning}{/if}{words[state]}{#if state === "saved"}<span class="tick">{@html icons.checkmark}</span>{/if}
   </span>
 {/if}
 {#if count}
@@ -24,5 +24,8 @@
 <style>
   .save { display: flex; align-items: center; gap: var(--xs); }
   .bad { color: var(--error); }
+  /* It draws itself from its left end, once for each time a note is saved. */
+  .tick { display: flex; animation: draw var(--slow) var(--out); }
+  @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   .save :global(svg) { width: 16px; height: 16px; fill: currentColor; }
 </style>

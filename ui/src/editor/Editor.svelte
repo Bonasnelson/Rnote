@@ -11,8 +11,10 @@ import Find from "./Find.svelte";
 import { finder, setFind, type Query } from "./find";
   import { applyFormat, type Format } from "./format";
   import { askAgain, headingLine, linking, wikilinks, type Followed } from "./links";
+  import { attend } from "./shown";
   import { noteShelf } from "./state";
   import { readTags } from "../engine/tags";
+  import { base, out, time } from "../theme/motion";
   import { addTag, removeTag } from "./tags";
   import { zoomed } from "./zoom";
 
@@ -60,6 +62,8 @@ import { finder, setFind, type Query } from "./find";
     linkCompletion(() => targets(shelf.current!)),
   ]);
   let host: HTMLElement;
+  /** How far the text is scrolled: it fades out at the top only once it is. */
+  let scrolled = $state(0);
   let view = $state.raw<EditorView>();
 
   onMount(() => {
@@ -76,8 +80,7 @@ import { finder, setFind, type Query } from "./find";
       const leaving = { state: view!.state, scroll: view!.scrollSnapshot() };
       const next = shelf.show(at, text, leaving, caret, readOnly);
       if (!next) return;
-      view!.setState(next.state);
-      refind();
+      put(next.state);
       report(next.state.doc);
       if (next.scroll) view!.dispatch({ effects: next.scroll });
     });
@@ -98,19 +101,37 @@ import { finder, setFind, type Query } from "./find";
   /** Marks the matches of the query, or none while the find bar is closed. */
   const refind = () => view?.dispatch({ effects: setFind.of(finding ? query : null) });
 
+  /** Shows another state, which may have been kept with other matches and another focus. */
+  function put(state: EditorState) {
+    view!.setState(state);
+    view!.dispatch({ effects: attend.of({ focused: view!.hasFocus, pressed: false }) });
+    refind();
+  }
+
+  let gliding: Animation | undefined;
+  /** The text glides to its new place when the find bar comes, grows or goes. */
+  async function glide(change: () => void) {
+    const top = () => host.getBoundingClientRect().top;
+    const before = top();
+    change();
+    await tick();
+    gliding?.cancel();
+    const by = before - top();
+    if (by) gliding = host.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: time(base), easing: out });
+  }
+
   export async function openFind(replace: boolean) {
     if (!view) return;
     const { from, to } = view.state.selection.main;
     const selected = view.state.sliceDoc(from, to);
     if (selected && !selected.includes("\n")) query = { ...query, text: selected };
-    finding = replace ? "replace" : "find";
+    await glide(() => (finding = replace ? "replace" : "find"));
     refind();
-    await tick();
     findBar?.focus();
   }
 
   function closeFind() {
-    finding = undefined;
+    void glide(() => (finding = undefined));
     refind();
     view?.focus();
   }
@@ -150,8 +171,7 @@ import { finder, setFind, type Query } from "./find";
     const state = shelf.reload(at, next, view.state, locked);
     if (!state) return;
     const scroll = view.scrollSnapshot();
-    view.setState(state);
-    refind();
+    put(state);
     view.dispatch({ effects: scroll });
     report(state.doc);
   }
@@ -189,7 +209,7 @@ import { finder, setFind, type Query } from "./find";
 
 <svelte:window {onkeydown} />
 
-<div class="editor">
+<div class={["editor", { finding }]}>
   {#if finding && view}
     <Find
       bind:this={findBar}
@@ -205,10 +225,17 @@ import { finder, setFind, type Query } from "./find";
     />
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (only Esc, for the find bar above) -->
-  <div class="host" style:--zoom={zoom} bind:this={host} onkeydowncapture={escape}></div>
+  <div
+    class="host"
+    style:--zoom={zoom}
+    style:--above="min({scrolled}px, var(--lg))"
+    bind:this={host}
+    onkeydowncapture={escape}
+    onscrollcapture={(event) => (scrolled = (event.target as Element).scrollTop)}
+  ></div>
 </div>
 
 <style>
-  .editor { display: flex; flex-direction: column; height: 100%; }
-  .host { flex: 1; min-height: 0; }
+  .editor { position: relative; display: flex; flex-direction: column; height: 100%; container-type: inline-size; }
+  .host { position: relative; flex: 1; min-height: 0; }
 </style>

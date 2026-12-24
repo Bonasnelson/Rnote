@@ -71,15 +71,26 @@
 <style>
   .toolbar {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--xs);
-    padding: var(--xs) var(--sm);
-    border-bottom: 1px solid var(--border);
+    position: absolute;
+    z-index: 2;
+    bottom: 12px;
+    left: 50%;
+    max-width: calc(100% - 16px);
+    padding: var(--xs);
+    overflow-x: auto;
+    border-radius: var(--radius-pill);
     background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--rim), var(--shadow);
+    transform: translateX(-50%);
+    transform-origin: 50% 100%;
+    animation: float var(--slow) var(--spring);
   }
-  button { display: flex; align-items: center; justify-content: center; gap: var(--xs); min-width: 32px; height: 32px; background: transparent; }
-  button:enabled { border-color: transparent; }
-  button:enabled:hover { background: var(--surface); }
+  button { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 36px; height: 36px; padding: 0 10px; border-radius: var(--radius-pill); background: transparent; }
+  @keyframes float { from { opacity: 0; transform: translate(-50%, 16px) scale(0.85); } }
+  button:enabled:hover { background: var(--border); }
   button:focus-visible { outline-offset: -2px; }
-  button :global(svg) { width: 16px; height: 16px; fill: currentColor; }
+  button :global(svg) { width: 16px; height: 16px; fill: currentColor; transition: transform var(--base) var(--spring); }
+  /* The icon lifts under the mouse, gives way to the press and springs back. */
+  button:enabled:hover :global(svg) { transform: translateY(-1px); }
+  button:enabled:active :global(svg) { transform: scale(0.8); transition-duration: var(--fast); }
 </style>

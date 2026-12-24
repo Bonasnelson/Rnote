@@ -2,8 +2,10 @@
 <script lang="ts">
   import type { SearchResults } from "../../../contract/types/SearchResults";
   import type { Engine } from "../engine/engine";
+  import { arrive, glide } from "../files/glide";
   import { reason } from "../files/problems";
   import { title } from "../files/tree";
+  import { icons } from "../theme/icons";
   import { marked } from "./marked";
 
   let { engine, changed, query = $bindable(), onopen, onclose }: {
@@ -86,34 +88,38 @@
   }
 </script>
 
-<div class="search" data-zone="cards" tabindex="-1">
-  <input
-    bind:this={field}
-    role="combobox"
-    aria-label="Search all notes"
-    aria-expanded="true"
-    aria-controls="search-results"
-    aria-activedescendant={hits[chosen] ? `hit-${chosen}` : undefined}
-    placeholder="Search all notes"
-    spellcheck="false"
-    autocomplete="off"
-    bind:value={query}
-    oninput={() => (at = 0)}
-    {onkeydown}
-  />
+<div class="search glass" data-zone="cards" tabindex="-1">
+  <div class="field">
+    {@html icons.search}
+    <input
+      bind:this={field}
+      role="combobox"
+      aria-label="Search all notes"
+      aria-expanded="true"
+      aria-controls="search-results"
+      aria-activedescendant={hits[chosen] ? `hit-${chosen}` : undefined}
+      placeholder="Search all notes"
+      spellcheck="false"
+      autocomplete="off"
+      bind:value={query}
+      oninput={() => (at = 0)}
+      {onkeydown}
+    />
+  </div>
   <div class="found">
     {#if failed}
       <p class="problem" role="alert">Search failed. {failed}</p>
       <button class="action" onclick={() => tries++}>Try again</button>
     {:else if !query.trim()}
-      <p>Type to search all notes.</p>
+      <p class="none">Type to search all notes.</p>
     {:else if answer}
       {#if answer.found.incomplete}<p role="status">Still indexing. Results may be incomplete.</p>{/if}
-      {#if !answer.found.notes.length}<p role="status">No notes contain “{answer.query.trim()}”.</p>{/if}
+      {#if !answer.found.notes.length}<p class="none" role="status">No notes contain “{answer.query.trim()}”.</p>{/if}
     {/if}
     <div id="search-results" role="listbox" aria-label="Results">
-      {#each groups as group (group.path)}
-        <div role="group" aria-label={group.path}>
+      <!-- A result that is gone leaves at once, so the list never shows what no longer matches. -->
+      {#each groups as group, i (group.path)}
+        <div role="group" aria-label={group.path} animate:glide in:arrive={{ on: i < 12, turn: i }}>
           <div class="note" aria-hidden="true" title={group.path}>
             <span class="name">{group.name}</span>
             <span class="folder">{group.folder}</span>
@@ -144,18 +150,21 @@
 </div>
 
 <style>
-  .search { display: flex; flex: none; flex-direction: column; width: min(300px, 60vw); padding-top: var(--sm); border-right: 1px solid var(--border); background: var(--panel); }
+  .search { display: flex; flex: none; flex-direction: column; width: min(280px, 60vw); padding-top: 12px; overflow: hidden; }
   .search:focus-visible { outline-offset: -2px; }
-  input { flex: none; width: auto; margin: 0 var(--sm); }
+  .field { position: relative; flex: none; margin: 0 12px; }
+  .field :global(svg) { position: absolute; top: 10px; left: 14px; width: 16px; height: 16px; fill: var(--muted); pointer-events: none; }
+  input { padding-left: 36px; border-radius: var(--radius-pill); }
   .found { flex: 1; min-height: 0; padding: var(--sm); overflow: auto; }
   p { margin: 0 0 var(--sm); color: var(--muted); overflow-wrap: anywhere; }
+  .none { padding: var(--md) var(--sm); text-align: center; }
   p.problem { color: var(--error); }
   .note { display: flex; align-items: baseline; gap: var(--sm); margin-top: var(--sm); padding: 0 var(--sm); }
-  .name { flex: none; max-width: 70%; font-weight: 600; }
+  .name { flex: none; max-width: 70%; font-weight: 700; }
   .folder { min-width: 0; color: var(--muted); font-size: 12px; }
   .note span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .hit { min-height: 24px; padding: var(--xs) var(--sm); border-radius: var(--radius-sm); cursor: pointer; }
-  .hit:hover { background: var(--surface); }
+  .hit:hover { background: var(--panel); }
   .hit[aria-selected="true"] { background: var(--wash); outline: 2px solid var(--accent); outline-offset: -2px; }
   .line { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   mark { background: none; color: var(--accent); font-weight: 600; }

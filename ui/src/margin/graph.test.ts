@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Graph } from "../../../contract/types/Graph";
-import { draw, label, move, type Drawing } from "./graph";
+import { draw, joined, label, move, renameNode, type Drawing } from "./graph";
 
 /** A graph around "me": `direct` neighbours, and `outer` as [name, the neighbour it hangs from]. */
 function graph(direct: string[], outer: [string, string][] = []): Graph {
@@ -41,23 +41,33 @@ describe("the drawing", () => {
     expect(drawing.more).toBe(0);
   });
 
-  it("puts a second-step note beside the neighbour it hangs from, outward", () => {
+  it("puts second-step notes outward, each in a row of its own below the neighbour it hangs from", () => {
     const drawing = draw(graph(["a", "b", "c"], [["x", "c"], ["y", "a"], ["z", "a"]]), true)!;
-    expect(at(drawing)).toMatchObject({ x: [264, 0], y: [16, 0], z: [16, 1] });
-    expect(drawing.lines.map(([from, to]) => `${from.name}-${to.name}`)).toEqual(["me-a", "me-b", "me-c", "c-x", "a-y", "a-z"]);
+    // The shorter right side is in the middle; no note is in the row of the current one.
+    expect(at(drawing)).toEqual({ me: [140, 2], a: [72, 0], y: [16, 1], z: [16, 3], b: [72, 4], c: [208, 1], x: [264, 3] });
+    expect(drawing.lines.map(([from, to]) => `${from.name}-${to.name}`)).toEqual(["me-a", "me-b", "me-c", "a-y", "a-z", "c-x"]);
   });
 
   it("stops a column at 400 px", () => {
     const drawing = draw(graph(["a"], names(15, "x").map((name): [string, string] => [name, "a"])), true)!;
-    // Rows 1 to 11 below the neighbour, then row 0 above it.
-    expect(drawing.nodes.filter((node) => node.x === 16).map((node) => node.row)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0]);
-    expect([drawing.rows, drawing.more]).toEqual([12, 3]);
+    // One row is the neighbour's and one the current note's.
+    expect(drawing.nodes.filter((node) => node.x === 16).map((node) => node.row)).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
+    expect([drawing.rows, drawing.more]).toEqual([12, 5]);
   });
 
-  it("draws at most 30 notes", () => {
+  it("has a place of its own for every note, so every label can be read", () => {
     const direct = names(10, "n");
     const drawing = draw(graph(direct, names(25, "x").map((name, i): [string, string] => [name, direct[i % 10]!])), true)!;
-    expect([drawing.nodes.length, drawing.more]).toEqual([30, 6]);
+    const places = drawing.nodes.map((node) => `${node.x < 140 ? "left" : node.x > 140 ? "right" : "middle"} ${node.row}`);
+    expect(new Set(places).size).toBe(places.length);
+    expect(drawing.nodes.filter((node) => node.row === drawing.nodes[0]!.row)).toHaveLength(1);
+    expect([drawing.nodes.length, drawing.rows, drawing.more]).toEqual([23, 12, 13]);
+  });
+
+  it("knows the notes a note is drawn joined to", () => {
+    const drawing = draw(graph(["a", "b"], [["x", "a"]]), true)!;
+    expect([...joined(drawing, "a.md")].sort()).toEqual(["a.md", "me.md", "x.md"]);
+    expect([...joined(drawing, "x.md")].sort()).toEqual(["a.md", "x.md"]);
   });
 });
 
@@ -75,4 +85,11 @@ it("cuts a label at 18 characters, and says when the note is missing", () => {
   expect(label({ ...node, name: "Nineteen characters" })).toBe("Nineteen characte…");
   expect(label({ ...node, name: "Plan", missing: true })).toBe("Plan (missing)");
   expect(label({ ...node, name: "Quarterly plan", missing: true })).toBe("Quarter… (missing)");
+});
+
+it("a_renamed_note_keeps_its_place_and_lines", () => {
+  const before = graph(["a"], [["c", "a"]]);
+  const after = renameNode(before, "a.md", "Sub/z.md");
+  expect(after.nodes.map(({ path, name, step }) => [path, name, step])).toEqual([["me.md", "me", 0], ["Sub/z.md", "z", 1], ["c.md", "c", 2]]);
+  expect(after.edges).toEqual([{ from: "me.md", to: "Sub/z.md" }, { from: "c.md", to: "Sub/z.md" }]);
 });

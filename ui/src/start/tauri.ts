@@ -1,6 +1,7 @@
 // The real engine and shell, behind the same two interfaces as the fakes.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Engine } from "../engine/engine";
 import type { Session, Shell } from "./shell";
@@ -13,7 +14,21 @@ export const engine: Engine = {
   },
 };
 
+const frame = getCurrentWindow();
+
 export const shell: Shell = {
+  frame: {
+    minimize: () => frame.minimize(),
+    toggleMaximize: () => frame.toggleMaximize(),
+    // Not destroy(): only close() lets the app ask about unsaved text.
+    close: () => frame.close(),
+    onMaximized(handler) {
+      const read = () => void frame.isMaximized().then(handler, (error) => console.warn(error));
+      const stop = frame.onResized(read);
+      read();
+      return () => void stop.then((unlisten) => unlisten());
+    },
+  },
   load: () => invoke<Session>("session_load"),
   saveLook: (look) => invoke("session_save_look", look),
   setTagColor: (name, color) => invoke("session_tag_color", { name, color }),

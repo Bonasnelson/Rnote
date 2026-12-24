@@ -26,11 +26,13 @@
   button {
     width: 24px;
     height: 24px;
+    min-height: 0;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: var(--tag);
+    cursor: pointer;
   }
-  button:hover { background: var(--tag); }
+  button:hover { background: var(--tag); transform: scale(1.12); }
   button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--tag); }
 </style>

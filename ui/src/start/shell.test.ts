@@ -29,6 +29,22 @@ it("a_tag_colour_is_kept_by_name_in_any_case", async () => {
   expect((await shell.load()).tagColors).toEqual({ work: "red" });
 });
 
+it("the_title_bar_buttons_act_on_the_window", async () => {
+  const shell = fakeShell("C:\\Notes");
+  const seen: boolean[] = [];
+  const stop = shell.frame.onMaximized((maximized) => seen.push(maximized));
+  await shell.frame.toggleMaximize();
+  await shell.frame.toggleMaximize();
+  stop();
+  await shell.frame.toggleMaximize();
+  expect(seen).toEqual([false, true, false]);
+  // Closing asks first, as when Windows closes it.
+  let asked = 0;
+  shell.onClose(async () => ++asked > 1);
+  await shell.frame.close();
+  expect(asked).toBe(1);
+});
+
 it("drafts_are_kept", async () => {
   const shell = fakeShell("C:\\Notes");
   expect(await shell.loadDrafts()).toEqual([]);

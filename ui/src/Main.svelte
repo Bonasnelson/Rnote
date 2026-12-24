@@ -29,6 +29,7 @@
   import { title } from "./files/tree";
   import { chord } from "./keys";
   import Layout from "./layout/Layout.svelte";
+  import { renameNode } from "./margin/graph";
   import Links, { type NoteLinks } from "./margin/Links.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
   import Bar from "./problems/Bar.svelte";
@@ -37,11 +38,12 @@
   import Search from "./search/Search.svelte";
   import Settings from "./settings/Settings.svelte";
   import type { Look, Recent, Saved, Tab, TagColor } from "./start/shell";
-  import { close, cycle, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
+  import { close, cycle, identities, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
   import Status from "./status/Status.svelte";
   import Switcher from "./switcher/Switcher.svelte";
   import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
+  import { ripple, spread } from "./theme/motion";
 
   let { engine, path, drafts, finish, pickSave, onsave, folders, pending, onready, restore, onkeep, onchoose, onforget, look, onlook, tagColors, ontagcolor }: {
     engine: Engine;
@@ -145,9 +147,15 @@
 
   let layout: Layout;
   let editor = $state<Editor>();
-  let noteTags = $state.raw<{ tags: string[]; editable: boolean }>({ tags: [], editable: true });
   type Doc = { note?: Note; problem?: string; slow?: boolean; caret?: number };
   let tabs = $state.raw<Tabs>(none);
+  const ids = identities();
+  /** The note on screen; it stays the same one when it is renamed or first saved. */
+  const shownId = $derived(tabs.active ? ids.of(tabs.active) : 0);
+  const noTags = { of: 0, tags: [] as string[], editable: true };
+  /** The tags the editor read last, and `of` which note. */
+  let readTags = $state.raw(noTags);
+  const noteTags = $derived(readTags.of === shownId ? readTags : noTags);
   /** What is known about each open tab. */
   let docs = $state.raw(new Map<string, Doc>());
   const active = $derived(tabs.active ? docs.get(tabs.active) : undefined);
@@ -204,6 +212,7 @@
     const now = tabs.active;
     untrack(() => {
       if (shown && shown !== now) void saver.save(shown);
+      if (shown !== now) ripple();
       shown = now;
     });
   });
@@ -279,8 +288,16 @@
 
   const copyText = (text: string) => navigator.clipboard.writeText(text).catch((error) => console.warn(error));
 
+  /** What is shown of a note follows it to its new path, so none of it comes in anew. */
+  function movePath(from: string, to: string) {
+    ids.moved(from, to);
+    if (noteLinks && "graph" in noteLinks)
+      noteLinks = { ...noteLinks, path: noteLinks.path === from ? to : noteLinks.path, graph: renameNode(noteLinks.graph, from, to) };
+  }
+
   /** The note now lives in another file: its tab follows, with its undo history. */
   function moved(from: string, to: string) {
+    movePath(from, to);
     const doc = docs.get(from);
     // A locked editor is built again, since the copy can be written.
     if (doc?.note?.readOnly) editor?.forget(from);
@@ -367,6 +384,7 @@
 
   async function renamed(from: string, done: Renamed) {
     const to = done.path;
+    movePath(from, to);
     if (tabs.paths.includes(theirs(from))) discardTab(theirs(from));
     const texts = new Map(done.updated.map(({ path }) => [path, saver.text(path)]));
     const doc = docs.get(from);
@@ -596,6 +614,7 @@
   function saveNow() {
     const at = tabs.active;
     if (!at) return;
+    ripple();
     if (isDraft(at)) void saveAs(at);
     else void saver.save(at);
   }
@@ -825,33 +844,39 @@
   }
 
   const commands: Command[] = [
-    { label: "New note", keys: "Ctrl+N", run: newDraft },
-    { label: "Save now", keys: "Ctrl+S", run: saveNow },
-    { label: "Open folder", keys: "Ctrl+Shift+O", run: () => choose() },
-    { label: "Go to note", keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
-    { label: "Search all notes", keys: "Ctrl+Shift+F", run: () => void search() },
-    { label: "Rename note", keys: "F2", run: () => void change(renameNote, meant()) },
-    { label: "Delete note", keys: "Ctrl+Shift+Delete", run: () => void change(deleteNote, meant()) },
+    { label: "New note", icon: icons.compose, keys: "Ctrl+N", run: newDraft },
+    { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
+    { label: "Open folder", icon: icons.folder, keys: "Ctrl+Shift+O", run: () => choose() },
+    { label: "Go to note", icon: icons.goTo, keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
+    { label: "Search all notes", icon: icons.search, keys: "Ctrl+Shift+F", run: () => void search() },
+    { label: "Settings", icon: icons.settings, keys: "Ctrl+,", run: () => (settings = true) },
+    { label: "Rename note", icon: icons.rename, keys: "F2", run: () => void change(renameNote, meant()) },
+    { label: "Delete note", icon: icons.trash, keys: "Ctrl+Shift+Delete", run: () => void change(deleteNote, meant()) },
     // With no note on screen the view still holds the last one, out of sight.
-    { label: "Undo", gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
-    { label: "Redo", keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
-    { label: "Bold", gap: true, keys: "Ctrl+B", run: () => active?.note && editor?.format("bold") },
-    { label: "Italic", keys: "Ctrl+I", run: () => active?.note && editor?.format("italic") },
-    { label: "Link", keys: "Ctrl+K", run: () => active?.note && editor?.format("link") },
-    { label: "Find", gap: true, keys: "Ctrl+F", run: () => active?.note && void editor?.openFind(false) },
-    { label: "Replace", keys: "Ctrl+H", run: () => active?.note && void editor?.openFind(true) },
-    { label: "Next tab", gap: true, keys: "Ctrl+Tab", run: () => step(1) },
-    { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
-    { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
-    { label: "File list", gap: true, keys: "Ctrl+Shift+E", run: () => void showFiles() },
-    { label: "Links and graph", keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
+    { label: "Undo", icon: icons.undo, gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
+    { label: "Redo", icon: icons.redo, keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
+    { label: "Bold", icon: icons.bold, gap: true, keys: "Ctrl+B", run: () => active?.note && editor?.format("bold") },
+    { label: "Italic", icon: icons.italic, keys: "Ctrl+I", run: () => active?.note && editor?.format("italic") },
+    { label: "Link", icon: icons.link, keys: "Ctrl+K", run: () => active?.note && editor?.format("link") },
+    { label: "Find", icon: icons.search, gap: true, keys: "Ctrl+F", run: () => active?.note && void editor?.openFind(false) },
+    { label: "Replace", icon: icons.replace, keys: "Ctrl+H", run: () => active?.note && void editor?.openFind(true) },
+    { label: "Next tab", icon: icons.next, gap: true, keys: "Ctrl+Tab", run: () => step(1) },
+    { label: "Previous tab", icon: icons.previous, keys: "Ctrl+Shift+Tab", run: () => step(-1) },
+    { label: "Close tab", icon: icons.dismiss, keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
+    { label: "File list", icon: icons.panelLeft, gap: true, keys: "Ctrl+Shift+E", run: () => void showFiles() },
+    { label: "Links and graph", icon: icons.panelRight, keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
     { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
     { label: "Previous area", keys: "Shift+F6", run: () => layout.cycle(-1) },
-    { label: "Zoom in", gap: true, keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
-    { label: "Zoom out", keys: "Ctrl+minus", run: () => editor?.zoomBy("out") },
+    { label: "Zoom in", icon: icons.zoomIn, gap: true, keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
+    { label: "Zoom out", icon: icons.zoomOut, keys: "Ctrl+minus", run: () => editor?.zoomBy("out") },
     { label: "Normal size", keys: "Ctrl+0", run: () => editor?.zoomBy("reset") },
-    { label: "Settings", gap: true, keys: "Ctrl+,", run: () => (settings = true) },
   ];
+
+  /** The new theme spreads out from the choice that was pressed. */
+  function pickTheme(theme: Look["theme"]) {
+    const from = document.activeElement?.getBoundingClientRect() ?? new DOMRect();
+    spread(() => onlook({ ...look, theme }), from.left + from.width / 2, from.top + from.height / 2);
+  }
 
   /** The editor handles these itself, and only while it has the focus. */
   const editorKeys = ["Ctrl+0", "Ctrl+Z", "Ctrl+Y", "Ctrl+B", "Ctrl+I", "Ctrl+K"];
@@ -883,7 +908,15 @@
     onplace={(at, over) => (tabs = place(tabs, at, over))}
     onrename={(at) => void change(renameNote, at)}
     ondelete={(at) => void change(deleteNote, at)}
+    onnew={newDraft}
   />
+{/snippet}
+
+{#snippet tools()}
+  {#if library.status === "ready" || library.status === "lost"}
+    <button class="round goto" aria-label="Go to note" title="Go to note (Ctrl+P)" onclick={() => (switching = true)}>{@html icons.goTo}</button>
+  {/if}
+  <button class="round" aria-label="Menu" title="Menu" aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>{@html icons.more}</button>
 {/snippet}
 
 {#snippet margin()}
@@ -891,6 +924,7 @@
     links={noteLinks?.path === linksOf ? noteLinks : undefined}
     draft={!linksOf}
     skipped={index?.state === "ready" ? index.skipped : 0}
+    idOf={ids.of}
     onopen={openAt}
     onfollow={(target) => void follow({ target, embed: editor?.onlyEmbedded(target) ?? false })}
     onnode={(node) =>
@@ -944,18 +978,28 @@
     {/if}
     {#if active?.note}
       {const name = $derived(noteName(tabs.active!))}
-      <h1 class="title" style:--zoom={look.zoom} title={name}>{name}</h1>
-      <Row
-        tags={noteTags.tags}
-        editable={noteTags.editable}
-        {locked}
-        known={tags.map((tag) => tag.name)}
-        colors={tagColors}
-        zoom={look.zoom}
-        onadd={(tag) => editor?.tag("add", tag)}
-        onremove={(tag) => editor?.tag("remove", tag)}
-        oncolor={ontagcolor}
-      />
+      <div class="head" style:--zoom={look.zoom}>
+        {#key shownId}<h1 class="title" title={name}>{name}</h1>{/key}
+        <button aria-label="Find" title="Find (Ctrl+F)" onclick={() => void editor?.openFind(false)}>{@html icons.search}</button>
+        {#if !isDraft(tabs.active!) && !isTheirs(tabs.active!)}
+          <button aria-label="Rename note" title="Rename note (F2)" onclick={() => void change(renameNote, tabs.active!)}>{@html icons.rename}</button>
+          <button aria-label="Delete note" title="Delete note (Ctrl+Shift+Delete)" onclick={() => void change(deleteNote, tabs.active!)}>{@html icons.trash}</button>
+        {/if}
+      </div>
+      <!-- A new row for each note, so another note's tags do not pop out of this one. -->
+      {#key shownId}
+        <Row
+          tags={noteTags.tags}
+          editable={noteTags.editable}
+          {locked}
+          known={tags.map((tag) => tag.name)}
+          colors={tagColors}
+          zoom={look.zoom}
+          onadd={(tag) => editor?.tag("add", tag)}
+          onremove={(tag) => editor?.tag("remove", tag)}
+          oncolor={ontagcolor}
+        />
+      {/key}
     {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
     <div class={["open", { away: !active?.note }]}>
@@ -973,7 +1017,7 @@
         {linked}
         {targets}
         waits={(at) => held.has(at)}
-        ontags={(found) => (noteTags = found)}
+        ontags={(found) => (readTags = { of: shownId, ...found })}
       />
     </div>
   </div>
@@ -982,11 +1026,12 @@
 <Layout
   bind:this={layout}
   tabs={strip}
+  {tools}
   note={page}
   margin={counted && active?.note ? margin : undefined}
 >
   {#snippet list()}
-    <Sidebar focus={library.status === "ready" && !library.entries.some((e) => e.kind === "note")} oncreate={newDraft}>
+    <Sidebar focus={library.status === "ready" && !library.entries.some((e) => e.kind === "note")} oncreate={newDraft} onsearch={library.status === "none" || library.status === "unreadable" ? undefined : () => void search()}>
       {#if library.status === "none" || library.status === "unreadable"}
         <NoFolder
           problem={folderProblem(library)}
@@ -1054,7 +1099,6 @@
     {/if}
   {/snippet}
   {#snippet status()}
-    <button aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>Menu</button>
     <Status state={saveState} failed={failed.size} />
     {#if progress?.total}
       <span role="status">Updating {progress.done} of {progress.total}</span>
@@ -1079,11 +1123,10 @@
     }}
   />
 {/if}
-{#if question}
-  {#key question}
-    <Ask question={question.asked} onanswer={answered} />
-  {/key}
-{/if}
+<!-- A list of at most one, so that each question fades out by itself. -->
+{#each question ? [question] : [] as one (one)}
+  <Ask question={one.asked} onanswer={answered} />
+{/each}
 {#if menu}
   <Menu commands={counted ? commands : commands.filter((c) => c.label !== "Links and graph")} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
@@ -1094,7 +1137,7 @@
   <Settings
     theme={look.theme}
     folder={path}
-    ontheme={(theme) => onlook({ ...look, theme })}
+    ontheme={pickTheme}
     onchoose={choose}
     onclose={() => (settings = false)}
   />
@@ -1104,17 +1147,16 @@
   /* Where the first line of a note is. */
   .page { position: absolute; inset: 0 0 auto; padding: var(--xl) 72px; }
   .buttons { display: flex; flex-wrap: wrap; gap: var(--sm); }
-  .column { display: flex; flex-direction: column; height: 100%; }
+  /* The menu has it too. */
+  @media (max-width: 499px) { .goto { display: none !important; } }
+  .column { position: relative; display: flex; flex-direction: column; height: 100%; }
   /* Starts where the note's text does, at every zoom. */
-  .title {
-    flex: none;
-    margin: 0;
-    padding: var(--xl) calc(72px * var(--zoom)) 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font: 700 21px/1.3 var(--font-note);
-  }
+  .head { display: flex; flex: none; align-items: center; gap: var(--xs); padding: var(--xl) var(--lg) 0 calc(72px * var(--zoom)); }
+  .title { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 36px/1.2 var(--font-ui); letter-spacing: -0.02em; animation: glide var(--slow) var(--out); }
+  @keyframes glide { from { opacity: 0; transform: translateY(12px); } }
+  .head button { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+  .head button:hover { background: var(--panel); color: var(--text); }
+  .head button :global(svg) { width: 16px; height: 16px; fill: currentColor; }
   /* Two bars in a small window never squeeze the text away: the area scrolls instead. */
   .open { flex: 1; min-height: calc(var(--xxl) * 2); }
   .away { visibility: hidden; }

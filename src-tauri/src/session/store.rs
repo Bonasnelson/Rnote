@@ -17,9 +17,9 @@ const RECENT: usize = 10;
 #[derive(Serialize, Deserialize, Default, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum Theme {
-    #[default]
     Windows,
     Light,
+    #[default]
     Dark,
 }
 
@@ -61,6 +61,20 @@ pub struct Place {
 }
 
 impl Place {
+    /// Where the window opens the first time: 1280 x 820, or as much of that as the work area
+    /// `(x, y, width, height)` has, in its middle.
+    pub fn first((x, y, width, height): (i32, i32, u32, u32), scale: f64) -> Self {
+        let fit = |size: f64, room: u32| ((size * scale).round() as u32).min(room);
+        let (wide, high) = (fit(1280.0, width), fit(820.0, height));
+        Place {
+            x: x + ((width - wide) / 2) as i32,
+            y: y + ((height - high) / 2) as i32,
+            width: wide,
+            height: high,
+            maximized: false,
+        }
+    }
+
     /// Whether enough of the title bar is on a screen `(x, y, width, height)` to drag it.
     pub fn reachable(&self, screens: &[(i32, i32, u32, u32)]) -> bool {
         screens.iter().any(|&(x, y, width, height)| {

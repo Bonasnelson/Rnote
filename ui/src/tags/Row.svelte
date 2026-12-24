@@ -1,7 +1,10 @@
 <!-- The tags of the note on screen, under its title. -->
 <script lang="ts">
   import Floating from "../theme/Floating.svelte";
+  import { glide } from "../files/glide";
   import type { TagColor } from "../start/shell";
+  import { pop } from "../theme/motion";
+  import { icons } from "../theme/icons";
   import Chip from "./Chip.svelte";
   import { pickChoices } from "./pick";
   import Swatches from "./Swatches.svelte";
@@ -46,17 +49,21 @@
   <p class="odd" style:--zoom={zoom}>The tags of this note are written in a form RNotes does not change. Edit them in the note.</p>
 {:else if tags.length > 0 || !locked}
   <div class="tags" style:--zoom={zoom} role="group" aria-label="Tags of this note">
-    {#each tags as name (name)}
-      <Chip
-        {name}
-        color={colorOf(colors, name)}
-        onpick={(anchor) => ask(anchor, name)}
-        onremove={locked ? undefined : () => onremove(name)}
-      />
+    <!-- No tag has an empty name: that is the button, in the list so that it makes room as the tags do. -->
+    {#each locked ? tags : [...tags, ""] as name (name)}
+      <span class="item" animate:glide in:pop out:pop>
+        {#if name}
+          <Chip
+            {name}
+            color={colorOf(colors, name)}
+            onpick={(anchor) => ask(anchor, name)}
+            onremove={locked ? undefined : () => onremove(name)}
+          />
+        {:else}
+          <button type="button" class="add" onclick={(event) => ask(event.currentTarget)}>{@html icons.add}Add tag</button>
+        {/if}
+      </span>
     {/each}
-    {#if !locked}
-      <button type="button" class="add" onclick={(event) => ask(event.currentTarget)}>Add tag</button>
-    {/if}
   </div>
 {/if}
 
@@ -86,7 +93,7 @@
           {#if choices.tags.length > 0}
             <div class="known">
               {#each choices.tags as name (name)}
-                <button type="button" style="color: var(--tag-{colorOf(colors, name)}); background: var(--tag-{colorOf(colors, name)}-wash)" onclick={() => add(name, close)}>{name}</button>
+                <button type="button" style="background: var(--tag-{colorOf(colors, name)})" animate:glide in:pop onclick={() => add(name, close)}>{name}</button>
               {/each}
             </div>
           {/if}
@@ -105,9 +112,12 @@
   .tags, .odd { flex: none; margin: 0; padding: var(--sm) calc(72px * var(--zoom)) 0; }
   .tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm); max-height: 40%; overflow-y: auto; }
   .odd { color: var(--muted); }
-  .add { border-color: transparent; color: var(--muted); }
+  .item { display: inline-flex; max-width: 100%; }
+  .add { display: flex; align-items: center; gap: var(--xs); height: 24px; min-height: 0; padding: 0 var(--sm); border-radius: var(--radius-pill); color: var(--muted); font-size: 12px; cursor: pointer; }
+  .add:hover { color: var(--text); }
+  .add :global(svg) { width: 12px; height: 12px; fill: currentColor; }
   form { display: flex; flex-direction: column; gap: var(--md); }
   .known { display: flex; flex-wrap: wrap; gap: var(--sm); }
-  .known button { border: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .known button { border-radius: var(--radius-pill); color: var(--on-tag); font-weight: 650; cursor: pointer; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .error { margin: 0; color: var(--error); }
 </style>

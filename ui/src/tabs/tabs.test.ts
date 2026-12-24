@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { draftTab } from "../drafts/drafts";
-import { close, cycle, labels, move, none, open, place, theirs } from "./tabs";
+import { close, cycle, identities, labels, move, none, open, place, theirs } from "./tabs";
 
 const three = ["a.md", "b.md", "c.md"].reduce(open, none);
 
@@ -44,4 +44,17 @@ it("draft_tabs_are_named_untitled", () => {
   const tabs = labels([draftTab(1), draftTab(2), "Untitled.md"]);
   // A draft is in no folder, even beside a note of the same name.
   expect(tabs.map((tab) => [tab.name, tab.folder])).toEqual([["Untitled", ""], ["Untitled 2", ""], ["Untitled", "Notes folder"]]);
+});
+
+it("a_note_keeps_its_identity_under_a_new_path", () => {
+  const ids = identities();
+  const [a, b] = [ids.of("a.md"), ids.of("b.md")];
+  expect(a).not.toBe(b);
+  ids.moved("a.md", "c.md");
+  expect(ids.of("c.md")).toBe(a);
+  // Another note under the old name is another note.
+  expect([a, b]).not.toContain(ids.of("a.md"));
+  // A name taken over is that of the note that took it.
+  ids.moved("c.md", "b.md");
+  expect(ids.of("b.md")).toBe(a);
 });

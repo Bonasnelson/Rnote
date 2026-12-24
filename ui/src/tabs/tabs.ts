@@ -47,6 +47,25 @@ export const theirs = (path: string) => `${path}|theirs`;
 export const isTheirs = (path: string) => path.endsWith("|theirs");
 export const realPath = (path: string) => path.split("|")[0]!;
 
+/** Says who a note is, whatever its path: a rename or the first save of a draft leaves it the same note. */
+export function identities() {
+  const ids = new Map<string, number>();
+  let last = 0;
+  const of = (path: string) => {
+    const id = ids.get(path) ?? ++last;
+    ids.set(path, id);
+    return id;
+  };
+  return {
+    of,
+    moved(from: string, to: string) {
+      const id = of(from);
+      ids.delete(from);
+      ids.set(to, id);
+    },
+  };
+}
+
 /** Tab names; two notes of one name also say which folder each is in. */
 export function labels(paths: readonly string[]) {
   const name = (path: string) =>
