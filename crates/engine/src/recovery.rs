@@ -26,6 +26,16 @@ struct Stored {
     base_version: String,
 }
 
+impl From<Stored> for Recovered {
+    fn from(copy: Stored) -> Self {
+        Self {
+            path: copy.path,
+            text: copy.text,
+            base_version: copy.base_version,
+        }
+    }
+}
+
 struct Seen {
     /// The highest edit number kept or saved.
     edit: u32,
@@ -84,6 +94,21 @@ impl Recovery {
             folder: folder.info().path,
             seen: HashMap::new(),
         }
+    }
+
+    /// The copies of files outside any notes folder, by full path. They are not
+    /// in a "recovery" directory, so `pending` never counts them as a folder's.
+    pub(crate) fn files(data: &Path) -> Self {
+        Self {
+            directory: data.join("files"),
+            folder: String::new(),
+            seen: HashMap::new(),
+        }
+    }
+
+    /// The copy of one note, if there is one.
+    pub(crate) fn get(&self, note: &str) -> Option<Recovered> {
+        read(&self.file(note)).map(Recovered::from)
     }
 
     fn file(&self, note: &str) -> PathBuf {
@@ -181,11 +206,7 @@ impl Recovery {
         let mut copies: Vec<Recovered> = stored(&self.directory)
             .map_err(failed)?
             .into_iter()
-            .map(|copy| Recovered {
-                path: copy.path,
-                text: copy.text,
-                base_version: copy.base_version,
-            })
+            .map(Recovered::from)
             .collect();
         copies.sort_by_cached_key(|copy| key(&copy.path));
         Ok(copies)

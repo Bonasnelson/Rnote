@@ -137,6 +137,14 @@ pub struct Recovered {
     pub base_version: String,
 }
 
+/// A chosen file, with any text of it that was never saved. `note` is none when
+/// the file is gone and only that text is left.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct OpenedFile {
+    pub note: Option<Note>,
+    pub unsaved: Option<Recovered>,
+}
+
 /// An answer that needs the index. `Counting` is not the same as "none".
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "state", rename_all = "snake_case")]
@@ -369,6 +377,14 @@ pub enum Call {
         base_version: String,
         edit: u32,
     },
+    /// Keeps a chosen file's unsaved text until it is saved or discarded with
+    /// `discard_recovery` and the full path.
+    KeepFileUnsaved {
+        path: String,
+        text: String,
+        base_version: String,
+        edit: u32,
+    },
     NoteNames {},
     NoteTags {},
     Search {
@@ -414,9 +430,10 @@ pub struct Results {
     pub save_image: String,
     /// None if the user cancelled.
     pub open_file: Option<Chosen>,
-    /// Like `read_note`, with the full path.
-    pub read_file: Note,
+    pub read_file: OpenedFile,
+    /// An empty `base_version` writes a file that is gone back, never over one.
     pub save_file: Saved,
+    pub keep_file_unsaved: (),
     pub note_names: Vec<NoteName>,
     /// Every note that has a tag, by path.
     pub note_tags: Counted<Vec<NoteTags>>,

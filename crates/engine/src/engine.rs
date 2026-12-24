@@ -51,6 +51,8 @@ pub struct Engine {
     /// Called when a scan is worth running.
     changed: Changed,
     open: Option<Open>,
+    /// Unsaved text of single files, whatever folder is open.
+    files: Recovery,
 }
 
 /// Without notifications, changes are still found when the window returns.
@@ -71,6 +73,7 @@ fn note_failure(result: Answer<()>) {
 impl Engine {
     pub fn new(data: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
         Self {
+            files: Recovery::files(&data),
             data,
             changed: Arc::new(changed),
             open: None,
@@ -245,6 +248,10 @@ impl Engine {
     }
 
     pub fn discard_recovery(&mut self, path: &str) -> Answer<()> {
+        // A full path is a single file's; a note's is relative to its folder.
+        if Path::new(path).is_absolute() {
+            return self.files.discard(path);
+        }
         self.open()?.recovery.discard(path)
     }
 
@@ -425,13 +432,42 @@ impl Engine {
         Ok(Chosen::File { path })
     }
 
-    pub fn read_file(&mut self, path: &str) -> Answer<Note> {
-        single::read(&self.data, path)
+    pub fn read_file(&mut self, path: &str) -> Answer<OpenedFile> {
+        let unsaved = self.files.get(path);
+        let note = match single::read(&self.data, path) {
+            Ok(note) => Some(note),
+            // Gone, with text that was never saved: that is still to be had.
+            Err(EngineError::NotFound) if unsaved.is_some() => None,
+            Err(error) => return Err(error),
+        };
+        Ok(OpenedFile { note, unsaved })
     }
 
     pub fn save_file(&mut self, path: &str, text: &str, base: &str, edit: u32) -> Answer<Saved> {
-        let _ = edit;
-        single::save(&self.data, path, text, base)
+        let result = single::save(&self.data, path, text, base);
+        // As for a note: the text is also written when another program's was kept.
+        if matches!(
+            result,
+            Ok(_)
+                | Err(EngineError::Conflict {
+                    their_copy: Some(_),
+                    ..
+                })
+        ) {
+            note_failure(self.files.saved(path, edit, text));
+        }
+        result
+    }
+
+    pub fn keep_file_unsaved(
+        &mut self,
+        path: &str,
+        text: &str,
+        base: &str,
+        edit: u32,
+    ) -> Answer<()> {
+        single::check(&self.data, path)?;
+        self.files.keep(path, text, base, edit)
     }
 
     /// The notes that link to the one at `path`, asked before it is deleted.
@@ -621,6 +657,12 @@ mod tests {
             Call::Render { path, text } => value(engine.render(&path, &text)),
             Call::SaveImage { data } => value(engine.save_image(&data)),
             Call::ReadFile { path } => value(engine.read_file(&path)),
+            Call::KeepFileUnsaved {
+                path,
+                text,
+                base_version,
+                edit,
+            } => value(engine.keep_file_unsaved(&path, &text, &base_version, edit)),
             Call::SaveFile {
                 path,
                 text,

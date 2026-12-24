@@ -10,6 +10,7 @@ import type { Note } from "./Note";
 import type { NoteName } from "./NoteName";
 import type { NoteTags } from "./NoteTags";
 import type { NoteVersion } from "./NoteVersion";
+import type { OpenedFile } from "./OpenedFile";
 import type { PendingRecovery } from "./PendingRecovery";
 import type { Recovered } from "./Recovered";
 import type { Renamed } from "./Renamed";
@@ -44,11 +45,11 @@ save_image: string,
 /**
  * None if the user cancelled.
  */
-open_file: Chosen | null, 
+open_file: Chosen | null, read_file: OpenedFile, 
 /**
- * Like `read_note`, with the full path.
+ * An empty `base_version` writes a file that is gone back, never over one.
  */
-read_file: Note, save_file: Saved, note_names: Array<NoteName>, 
+save_file: Saved, keep_file_unsaved: null, note_names: Array<NoteName>, 
 /**
  * Every note that has a tag, by path.
  */

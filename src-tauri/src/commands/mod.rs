@@ -47,6 +47,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         open_file,
         read_file,
         save_file,
+        keep_file_unsaved,
         note_names,
         note_tags,
         search,
@@ -305,7 +306,7 @@ async fn open_file(app: AppHandle, window: WebviewWindow) -> Result<Option<Chose
 }
 
 #[tauri::command]
-async fn read_file(app: AppHandle, path: String) -> Result<Note, EngineError> {
+async fn read_file(app: AppHandle, path: String) -> Result<OpenedFile, EngineError> {
     lock(&engine(&app)?).read_file(&path)
 }
 
@@ -318,6 +319,17 @@ async fn save_file(
     edit: u32,
 ) -> Result<Saved, EngineError> {
     lock(&engine(&app)?).save_file(&path, &text, &base_version, edit)
+}
+
+#[tauri::command]
+async fn keep_file_unsaved(
+    app: AppHandle,
+    path: String,
+    text: String,
+    base_version: String,
+    edit: u32,
+) -> Result<(), EngineError> {
+    lock(&engine(&app)?).keep_file_unsaved(&path, &text, &base_version, edit)
 }
 
 /// The path of what a file dialog answered with.

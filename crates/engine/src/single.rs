@@ -54,12 +54,16 @@ pub(crate) fn pick(data: &Path, file: &Path) -> Result<String, EngineError> {
     Ok(path)
 }
 
+/// Refused unless the user chose the file. It need not be reachable.
+pub(crate) fn check(data: &Path, path: &str) -> Result<(), EngineError> {
+    let known = chosen(data).iter().any(|known| same(known, path));
+    known.then_some(()).ok_or(EngineError::OutsideFolder)
+}
+
 /// Where the chosen file `path` is. Refused if it was not chosen, or if a link
 /// now stands in its way.
 fn located(data: &Path, path: &str) -> Result<PathBuf, EngineError> {
-    if !chosen(data).iter().any(|known| same(known, path)) {
-        return Err(EngineError::OutsideFolder);
-    }
+    check(data, path)?;
     let path = Path::new(path);
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(EngineError::OutsideFolder);
@@ -83,8 +87,14 @@ pub(crate) fn read(data: &Path, path: &str) -> Result<Note, EngineError> {
     note::read_at(&file, path)
 }
 
+/// With no `base` version, writes a file that is gone back; never over one.
 pub(crate) fn save(data: &Path, path: &str, text: &str, base: &str) -> Result<Saved, EngineError> {
-    let result = note::save_at(&located(data, path)?, path, text, base);
+    let file = located(data, path)?;
+    if base.is_empty() {
+        let version = note::create_at(&file, text)?;
+        return Ok(Saved { version });
+    }
+    let result = note::save_at(&file, path, text, base);
     if let Err(EngineError::Conflict {
         their_copy: Some(copy),
         ..
@@ -148,7 +158,7 @@ mod tests {
         let path = file(&mut engine, &chosen);
         assert!(!path.starts_with(r"\\?\"), "{path}");
 
-        let read = engine.read_file(&path).unwrap();
+        let read = engine.read_file(&path).unwrap().note.unwrap();
         assert_eq!(read.text, "one\ntwo\n");
         assert_eq!(read.path, path);
         let saved = engine
@@ -165,7 +175,10 @@ mod tests {
 
         // The next run of the app still knows the file.
         let mut engine = Engine::new(data.0.clone(), || {});
-        assert_eq!(engine.read_file(&path).unwrap().text, "theirs");
+        assert_eq!(
+            engine.read_file(&path).unwrap().note.unwrap().text,
+            "theirs"
+        );
         assert_eq!(fs::read_dir(&away.0).unwrap().count(), 1);
     }
 
@@ -185,7 +198,7 @@ mod tests {
             (&odd, ReadOnlyReason::Encoding),
         ] {
             let path = file(&mut engine, chosen);
-            let read = engine.read_file(&path).unwrap();
+            let read = engine.read_file(&path).unwrap().note.unwrap();
             assert_eq!(read.read_only, Some(reason));
             assert!(matches!(
                 engine.save_file(&path, "new", &read.version, 1),
@@ -214,7 +227,7 @@ mod tests {
         );
         // Only ".md" files are notes; the rest are files wherever they are.
         let path = file(&mut engine, &text);
-        assert_eq!(engine.read_file(&path).unwrap().text, "two");
+        assert_eq!(engine.read_file(&path).unwrap().note.unwrap().text, "two");
     }
 
     #[test]
@@ -238,5 +251,60 @@ mod tests {
             Err(EngineError::OutsideFolder)
         ));
         fs::remove_dir(outer.0.join("here")).unwrap();
+    }
+
+    #[test]
+    fn unsaved_text_of_a_chosen_file_comes_back_until_it_is_saved() {
+        let away = TestDir::new("single-recovery");
+        let data = TestDir::new("single-recovery-data");
+        let chosen = away.write("a.md", "one");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        let path = file(&mut engine, &chosen);
+        let version = engine.read_file(&path).unwrap().note.unwrap().version;
+        engine.keep_file_unsaved(&path, "two", &version, 1).unwrap();
+        assert!(matches!(
+            engine.keep_file_unsaved("C:\\elsewhere.md", "two", "", 1),
+            Err(EngineError::OutsideFolder)
+        ));
+
+        // The app stopped before saving.
+        let mut engine = Engine::new(data.0.clone(), || {});
+        let unsaved = engine.read_file(&path).unwrap().unsaved.unwrap();
+        assert_eq!((unsaved.text.as_str(), unsaved.path), ("two", path.clone()));
+        assert_eq!(unsaved.base_version, version);
+        assert!(engine.pending_recovery().unwrap().is_empty());
+
+        engine.save_file(&path, "two", &version, 1).unwrap();
+        assert!(engine.read_file(&path).unwrap().unsaved.is_none());
+
+        // Given up instead, with no folder open.
+        engine.keep_file_unsaved(&path, "three", "v", 2).unwrap();
+        engine.discard_recovery(&path).unwrap();
+        assert!(engine.read_file(&path).unwrap().unsaved.is_none());
+    }
+
+    #[test]
+    fn the_text_of_a_file_that_is_gone_can_be_put_back() {
+        let away = TestDir::new("single-gone");
+        let data = TestDir::new("single-gone-data");
+        let chosen = away.write("a.md", "one");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        let path = file(&mut engine, &chosen);
+        assert!(matches!(
+            engine.save_file(&path, "two", "", 1),
+            Err(EngineError::AlreadyExists)
+        ));
+        fs::remove_file(&chosen).unwrap();
+        assert!(matches!(
+            engine.read_file(&path),
+            Err(EngineError::NotFound)
+        ));
+        engine.keep_file_unsaved(&path, "two", "v", 2).unwrap();
+        let opened = engine.read_file(&path).unwrap();
+        assert!(opened.note.is_none());
+        assert_eq!(opened.unsaved.unwrap().text, "two");
+        engine.save_file(&path, "two", "", 2).unwrap();
+        assert_eq!(fs::read_to_string(&chosen).unwrap(), "two");
+        assert!(engine.read_file(&path).unwrap().unsaved.is_none());
     }
 }

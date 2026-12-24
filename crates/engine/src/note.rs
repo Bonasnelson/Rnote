@@ -243,13 +243,19 @@ fn make_parent(file: &Path) -> Result<(), EngineError> {
 pub fn create(folder: &Folder, path: &str, text: &str) -> Result<NoteVersion, EngineError> {
     check_new(folder, path)?;
     let file = folder.note_path(path)?;
-    let bytes = normalized(text).into_bytes();
     make_parent(&file)?;
-    write::create(&file, &bytes).map_err(io_error)?;
     Ok(NoteVersion {
         path: path.to_owned(),
-        version: version(&bytes),
+        version: create_at(&file, text)?,
     })
+}
+
+/// Makes a file the caller has checked, and returns its version. Fails if there
+/// is one.
+pub(crate) fn create_at(file: &Path, text: &str) -> Result<String, EngineError> {
+    let bytes = normalized(text).into_bytes();
+    write::create(file, &bytes).map_err(io_error)?;
+    Ok(version(&bytes))
 }
 
 /// Writes `text` beside the note at `path`, under a name that is free.
