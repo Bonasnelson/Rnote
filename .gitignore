@@ -38,3 +38,6 @@ tmp/
 # Rust and Tauri
 target/
 src-tauri/gen/
+
+# Working documents, kept locally
+/docs/

@@ -7,7 +7,7 @@ group them with coloured tags, and keep using them in any other editor.
 This is a portfolio project in active development. It is not related to the
 [Rnote](https://github.com/flxzt/rnote) handwriting app.
 
-![The notes list, the editor and the backlinks panel in the light theme](docs/images/notes-light.png)
+![The notes list, the editor and the backlinks panel in the light theme](images/notes-light.png)
 
 ## What works
 
@@ -21,9 +21,9 @@ This is a portfolio project in active development. It is not related to the
   `tags:` in the note's front matter, so they stay with the file.
 - **Light and dark**, following Windows or your own choice.
 
-![Adding a tag and choosing its colour](docs/images/add-tag.png)
+![Adding a tag and choosing its colour](images/add-tag.png)
 
-![The same window in the dark theme](docs/images/notes-dark.png)
+![The same window in the dark theme](images/notes-dark.png)
 
 ## Not built yet
 
@@ -65,6 +65,4 @@ cargo test
 
 ## Documents
 
-- [Product vision](docs/discovery/project-vision.md)
-- [Technical architecture](docs/architecture/technical-architecture.md)
 - [Design system](DESIGN.md)
