@@ -14,6 +14,8 @@ export function reason(error: unknown): string {
       return "A note with this name already exists.";
     case "read_only":
       return "It is read-only.";
+    case "recycle_bin_unavailable":
+      return "The Recycle Bin is not available for this folder.";
     case "disk_full":
       return "The disk is full.";
     case "outside_folder":

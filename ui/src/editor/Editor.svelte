@@ -1,7 +1,7 @@
 <script lang="ts">
   import { completionStatus } from "@codemirror/autocomplete";
 import { isolateHistory, redo, undo } from "@codemirror/commands";
-  import type { Text } from "@codemirror/state";
+  import { EditorState, type Text } from "@codemirror/state";
   import { EditorView } from "@codemirror/view";
   import { onMount, tick, untrack } from "svelte";
   import type { Counted } from "../../../contract/types/Counted";
@@ -17,7 +17,7 @@ import { finder, setFind, type Query } from "./find";
   import { zoomed } from "./zoom";
 
   // No path while there is nothing to show: the view keeps the last note until there is.
-  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit, resolve, onfollow, linked, targets, ontags }: {
+  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit, resolve, onfollow, linked, targets, ontags, waits }: {
     path?: string;
     text?: string;
     caret?: number;
@@ -34,6 +34,8 @@ import { finder, setFind, type Query } from "./find";
     targets: (path: string) => Promise<Targets>;
     /** The tags written in the note on screen, after every change of its text. */
     ontags: (found: { tags: string[]; editable: boolean }) => void;
+    /** True while the note at `path` is being renamed or deleted: typing in it waits. */
+    waits: (path: string) => boolean;
   } = $props();
 
   // Only the front matter is read, and that is looked for in the first 200 lines.
@@ -47,6 +49,7 @@ import { finder, setFind, type Query } from "./find";
 
   const shelf = noteShelf([
     finder,
+    EditorState.changeFilter.of(() => !waits(shelf.current!)),
     EditorView.updateListener.of((update) => {
       if (finding && (update.docChanged || update.selectionSet || update.transactions.some((tr) => tr.effects.some((effect) => effect.is(setFind))))) seen++;
       if (!update.docChanged || shelf.current === undefined) return;

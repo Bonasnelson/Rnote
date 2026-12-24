@@ -3,13 +3,14 @@
   import { untrack } from "svelte";
   import type { Engine } from "../engine/engine";
   import type { TagColor } from "../start/shell";
+  import Menu from "../menu/Menu.svelte";
   import Chip from "../tags/Chip.svelte";
   import { colorOf } from "../tags/tally";
   import { CARD, cards, move, wanted, when, type Texts } from "./cards";
   import type { Library } from "./library";
-  import { shown } from "./tree";
+  import { shown, title } from "./tree";
 
-  let { engine, library, folder, only, tags, colors, current, selected = $bindable(), onopen }: {
+  let { engine, library, folder, only, tags, colors, current, selected = $bindable(), onopen, onrename, ondelete }: {
     engine: Engine;
     library: Library;
     folder: string;
@@ -21,7 +22,12 @@
     current?: string;
     selected: string;
     onopen: (path: string) => void;
+    onrename: (path: string) => void;
+    ondelete: (path: string) => void;
   } = $props();
+
+  /** The note whose context menu is open. */
+  let menu = $state<string>();
 
   let scroller = $state<HTMLElement>();
   let top = $state(0);
@@ -65,6 +71,10 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.key === "Delete" && at >= 0) {
+      event.preventDefault();
+      return ondelete(all[at]!.path);
+    }
     const index = move(all.length, at, event.key);
     if (index === null) return;
     event.preventDefault();
@@ -91,6 +101,11 @@
       onscroll={(event) => (top = event.currentTarget.scrollTop)}
       onfocus={() => at < 0 && (selected = current ?? all[0]?.path ?? "")}
       {onkeydown}
+      oncontextmenu={(event) => {
+        // The keyboard's menu key comes here for the selected note.
+        event.preventDefault();
+        if (at >= 0) menu = all[at]!.path;
+      }}
     >
       <div class="all" style:height="{all.length * CARD}px">
         {#each visible as card, i (card.path)}
@@ -109,6 +124,7 @@
             title={card.name}
             style:top="{index * CARD}px"
             onmousedown={(event) => event.preventDefault()}
+            oncontextmenu={() => (selected = card.path)}
             onclick={() => {
               scroller?.focus();
               open(index);
@@ -131,6 +147,18 @@
     </div>
   {/if}
 </div>
+
+{#if menu !== undefined}
+  {const path = $derived(menu)}
+  <Menu
+    heading={title(path)}
+    commands={[
+      { label: "Rename", keys: "F2", run: () => onrename(path) },
+      { label: "Delete", keys: "Delete", run: () => ondelete(path) },
+    ]}
+    onclose={() => (menu = undefined)}
+  />
+{/if}
 
 <style>
   .cards { display: flex; flex: none; flex-direction: column; width: min(300px, 60vw); border-right: 1px solid var(--border); background: var(--panel); }

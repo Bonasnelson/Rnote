@@ -3,7 +3,8 @@ import { reason } from "../files/problems";
 import { title } from "../files/tree";
 import type { createSaver } from "../save/saver";
 
-export type Choice = "save" | "save_copy" | "keep" | "save_again" | "discard" | "copy_all" | "cancel";
+export type Choice =
+  | "save" | "save_copy" | "keep" | "save_again" | "discard" | "copy_all" | "delete" | "rename" | "close" | "cancel";
 export type Question = {
   heading: string;
   body: string;

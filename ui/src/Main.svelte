@@ -5,8 +5,11 @@
   import type { Note } from "../../contract/types/Note";
   import type { NoteTags } from "../../contract/types/NoteTags";
   import type { PendingRecovery } from "../../contract/types/PendingRecovery";
+  import type { Renamed } from "../../contract/types/Renamed";
   import type { Recovered } from "../../contract/types/Recovered";
   import Ask from "./dialogs/Ask.svelte";
+  import Rename from "./dialogs/Rename.svelte";
+  import { deleteNote, renameNote, reportRename } from "./files/change";
   import { letGo, letGoDraft, type Choice, type Question } from "./dialogs/leave";
   import { draftId, draftName, draftTab, isDraft, saveTarget, writeDraft, type createDrafts } from "./drafts/drafts";
   import Editor from "./editor/Editor.svelte";
@@ -100,8 +103,10 @@
     // With nothing to count, no event follows the opening.
     void lib.open(path).then(() => engine.call("index_state", {}).then(indexed, () => {}));
     const stop = engine.on("index_progress", indexed);
+    const counts = engine.on("rename_progress", (now) => (progress = now));
     return () => {
       stop();
+      counts();
       lib.close();
       saver.close();
     };
@@ -117,7 +122,11 @@
         if (recorded) return;
         recorded = true;
         onready(path!);
-        void bringBack();
+        // A rename cut short is finished while the folder opens.
+        void bringBack().then(async () => {
+          const report = await engine.call("take_rename_report", {}).catch(() => null);
+          if (report) await reportRename(report, ask);
+        });
         // With the file list closed nothing has taken the focus.
         void tick().then(() => document.activeElement === document.body && layout.focusZone("note"));
       } else if (!offered) {
@@ -286,6 +295,122 @@
 
   /** The tab's path once nothing of its note can be lost, or null to keep it. */
   const release = (at: string) => letGo(saver, at, { ask, moved, copy: copyText });
+
+  /** Notes being renamed or deleted: typing in them waits. */
+  let held: ReadonlySet<string> = new Set();
+  /** Set while a rename or a delete is under way, so a second one does not start. */
+  let changing = false;
+  let progress = $state.raw<{ done: number; total: number }>();
+  let naming = $state.raw<{ current: string; check: (name: string) => Promise<string | null>; done: () => void }>();
+  const askName = (current: string, check: (name: string) => Promise<string | null>) =>
+    new Promise<void>((done) => (naming = { current, check, done }));
+
+  /** Waits for the links to be counted. False if the person gave up. */
+  function counting(heading: string) {
+    return new Promise<boolean>((go) => {
+      let over = false;
+      function settle(counted: boolean) {
+        if (over) return;
+        over = true;
+        stop();
+        if (question?.asked === asked) question = undefined;
+        go(counted);
+      }
+      const asked: Question = { heading, body: "Counting links…", choices: [{ id: "cancel", label: "Cancel" }], focus: "cancel" };
+      const stop = engine.on("index_progress", (now) => now.state !== "counting" && settle(true));
+      void ask(asked).then(() => settle(false));
+      // The count may have finished before this began to listen.
+      void engine.call("index_state", {}).then((now) => now.state !== "counting" && settle(true), () => {});
+    });
+  }
+
+  async function saved(at: string) {
+    if (!tabs.paths.includes(at)) return true;
+    await load(at);
+    return !(await saver.settle(at));
+  }
+
+  /** Takes a tab away without saving: its file is gone. */
+  function discardTab(at: string) {
+    const wasShown = tabs.active === at;
+    tabs = close(tabs, at);
+    saver.drop(at);
+    copies.delete(at);
+    if (refused?.at === at) refused = undefined;
+    editor?.forget(at);
+    docs = new Map(docs);
+    docs.delete(at);
+    if (!wasShown) return;
+    if (tabs.active) void openNote(tabs.active, false);
+    else void tick().then(() => layout.focusZone("note"));
+  }
+
+  function deleted(at: string) {
+    for (const tab of [at, theirs(at)]) if (tabs.paths.includes(tab)) discardTab(tab);
+    if (selected === at) selected = "";
+    void lib.refresh();
+  }
+
+  /** Reads an open note again after the engine wrote or moved its file. */
+  async function reread(at: string, shownText: string) {
+    try {
+      const note = await engine.call("read_note", { path: at });
+      saver.drop(at);
+      saver.opened(note);
+      update(at, { note: { ...note, path: at } });
+      // Only a changed text loses its undo history.
+      if (note.text !== shownText) editor?.reload(at, note.text, !!note.readOnly);
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+
+  async function renamed(from: string, done: Renamed) {
+    const to = done.path;
+    if (tabs.paths.includes(theirs(from))) discardTab(theirs(from));
+    const texts = new Map(done.updated.map(({ path }) => [path, saver.text(path)]));
+    const doc = docs.get(from);
+    if (tabs.paths.includes(from)) {
+      if (doc?.note) texts.set(to, saver.text(from));
+      saver.drop(from);
+      editor?.rename(from, to);
+      docs = new Map(docs);
+      docs.delete(from);
+      if (doc) docs.set(to, doc.note ? { note: { ...doc.note, path: to } } : { caret: doc.caret });
+      const follow = (p: string) => (p === from ? to : p);
+      tabs = { paths: tabs.paths.map(follow), active: tabs.active && follow(tabs.active) };
+    }
+    if (selected === from) selected = to;
+    for (const [at, text] of texts) if (docs.get(at)?.note) await reread(at, text);
+    // A tab that was never read has nothing to read again.
+    if (tabs.active === to && !docs.get(to)?.note) void load(to);
+    await lib.refresh();
+  }
+
+  const acting = () => ({
+    engine,
+    ask,
+    askName,
+    counting,
+    saved,
+    hold: (paths: string[]) => (held = new Set(paths)),
+    deleted,
+    renamed,
+  });
+
+  async function change(flow: typeof deleteNote | typeof renameNote, at: string | undefined) {
+    if (!at || changing || isDraft(at) || library.status !== "ready") return;
+    changing = true;
+    try {
+      await flow(realPath(at), acting());
+    } finally {
+      changing = false;
+      progress = undefined;
+    }
+  }
+
+  /** The note selected in the file list while that has the focus, or else the one on screen. */
+  const meant = () => (document.activeElement?.closest('[data-zone="cards"]') && selected) || (tabs.active ?? undefined);
 
   function refuse(at: string, text: string, failure = true) {
     refused = { at, text, failure };
@@ -702,6 +827,8 @@
     { label: "Open folder", keys: "Ctrl+Shift+O", run: () => choose() },
     { label: "Go to note", keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
     { label: "Search all notes", keys: "Ctrl+Shift+F", run: () => void search() },
+    { label: "Rename note", keys: "F2", run: () => void change(renameNote, meant()) },
+    { label: "Delete note", keys: "Ctrl+Shift+Delete", run: () => void change(deleteNote, meant()) },
     // With no note on screen the view still holds the last one, out of sight.
     { label: "Undo", gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
     { label: "Redo", keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
@@ -751,6 +878,8 @@
     onclose={shut}
     onmove={(at, by) => (tabs = move(tabs, at, by))}
     onplace={(at, over) => (tabs = place(tabs, at, over))}
+    onrename={(at) => void change(renameNote, at)}
+    ondelete={(at) => void change(deleteNote, at)}
   />
 {/snippet}
 
@@ -837,6 +966,7 @@
         onfollow={follow}
         {linked}
         {targets}
+        waits={(at) => held.has(at)}
         ontags={(found) => (noteTags = found)}
       />
     </div>
@@ -910,6 +1040,8 @@
           current={tabs.active && !isDraft(tabs.active) ? tabs.active : undefined}
           bind:selected
           onopen={openNote}
+          onrename={(at) => void change(renameNote, at)}
+          ondelete={(at) => void change(deleteNote, at)}
         />
         {/if}
       {/key}
@@ -918,6 +1050,9 @@
   {#snippet status()}
     <button aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>Menu</button>
     <Status state={saveState} failed={failed.size} />
+    {#if progress?.total}
+      <span role="status">Updating {progress.done} of {progress.total}</span>
+    {/if}
     {#if index?.state === "counting"}
       <span>Indexing…</span>
     {:else if index?.state === "failed"}
@@ -927,6 +1062,17 @@
   {/snippet}
 </Layout>
 
+{#if naming}
+  <Rename
+    current={naming.current}
+    check={naming.check}
+    onclose={() => {
+      const { done } = naming!;
+      naming = undefined;
+      done();
+    }}
+  />
+{/if}
 {#if question}
   {#key question}
     <Ask question={question.asked} onanswer={answered} />

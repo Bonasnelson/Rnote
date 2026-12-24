@@ -3,9 +3,9 @@
   import Menu from "../menu/Menu.svelte";
   import { isDraft } from "../drafts/drafts";
   import { icons } from "../theme/icons";
-  import { labels, realPath, type Tabs } from "./tabs";
+  import { isTheirs, labels, realPath, type Tabs } from "./tabs";
 
-  let { tabs, root, marked, onopen, onclose, onmove, onplace }: {
+  let { tabs, root, marked, onopen, onclose, onmove, onplace, onrename, ondelete }: {
     tabs: Tabs;
     /** The notes folder, for the full path in the tooltip. */
     root: string;
@@ -15,6 +15,8 @@
     onclose: (path: string) => void;
     onmove: (path: string, by: 1 | -1) => void;
     onplace: (path: string, over: string) => void;
+    onrename: (path: string) => void;
+    ondelete: (path: string) => void;
   } = $props();
 
   let strip = $state<HTMLElement>();
@@ -153,6 +155,11 @@
       { label: "Close", keys: "Ctrl+W", run: () => onclose(path) },
       { label: "Move left", run: () => move(path, -1) },
       { label: "Move right", run: () => move(path, 1) },
+      // A draft has no file, and "theirs" is only a view of one.
+      ...(isDraft(path) || isTheirs(path) ? [] : [
+        { label: "Rename", gap: true, keys: "F2", run: () => onrename(path) },
+        { label: "Delete", keys: "Ctrl+Shift+Delete", run: () => ondelete(path) },
+      ]),
     ]}
     onclose={() => (menu = undefined)}
   />
