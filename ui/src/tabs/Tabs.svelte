@@ -18,6 +18,8 @@
 
   let strip = $state<HTMLElement>();
   let menu = $state<string>();
+  /** The "More tabs" button, while its list is open. */
+  let more = $state.raw<HTMLElement>();
   let dragged: string | undefined;
   const items = $derived(labels(tabs.paths));
 
@@ -67,6 +69,7 @@
 
 <svelte:window onpointerup={() => (dragged = undefined)} />
 
+<div class="row">
 {#if items.length}
   <!-- svelte-ignore a11y_interactive_supports_focus (the tabs take focus) -->
   <div
@@ -115,8 +118,30 @@
       </div>
     {/each}
   </div>
-{:else}
-  <div class="strip"></div>
+  {#if before || after}
+    <button
+      class="more"
+      aria-haspopup="dialog"
+      aria-expanded={more !== undefined}
+      aria-label="More tabs"
+      title="More tabs"
+      onclick={(event) => (more = event.currentTarget)}>{@html icons.chevronDown}</button
+    >
+  {/if}
+{/if}
+</div>
+
+{#if more}
+  <Menu
+    heading="More tabs"
+    anchor={more}
+    commands={items.map((item) => ({
+      label: marked.has(item.path) ? `${item.name}, not saved` : item.name,
+      keys: item.folder,
+      run: () => onopen(item.path),
+    }))}
+    onclose={() => (more = undefined)}
+  />
 {/if}
 
 {#if menu !== undefined}
@@ -133,7 +158,12 @@
 {/if}
 
 <style>
-  .strip { display: flex; min-height: 33px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+  .row { display: flex; min-height: 33px; border-bottom: 1px solid var(--border); }
+  .strip { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .more { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; padding: 0; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: transparent; }
+  .more:hover, .more[aria-expanded="true"] { background: var(--wash); }
+  .more:focus-visible { outline-offset: -2px; }
+  .more :global(svg) { width: 16px; height: 16px; fill: currentColor; }
   /* The faded edge says there are more tabs; the padding keeps the current one clear of it. */
   .strip {
     --before: 0px;
@@ -154,13 +184,13 @@
     color: var(--muted);
     user-select: none;
   }
-  .tab.active { background: var(--surface); color: var(--text); }
+  .tab.active { background: var(--surface); color: var(--text); font-weight: 600; }
   .tab > button { border: 0; background: transparent; color: inherit; }
   .tab > .close:hover { background: var(--wash); }
   .name { display: flex; flex: 1; align-items: center; gap: var(--xs); min-width: 0; height: 100%; }
   .name:focus-visible { outline-offset: -2px; }
   .text, .folder { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .folder { flex-shrink: 2; color: var(--muted); }
+  .folder { flex-shrink: 2; color: var(--muted); font-weight: 400; }
   .close { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
   .mark, .close :global(svg), .mark :global(svg) { display: flex; flex: none; width: 16px; height: 16px; fill: currentColor; }
   .mark { color: var(--error); }

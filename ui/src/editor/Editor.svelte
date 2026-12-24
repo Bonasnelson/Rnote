@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isolateHistory } from "@codemirror/commands";
+  import { isolateHistory, redo, undo } from "@codemirror/commands";
   import { EditorView } from "@codemirror/view";
   import { onMount, untrack } from "svelte";
   import { noteShelf } from "./state";
@@ -69,6 +69,8 @@
       annotations: isolateHistory.of("full"),
     });
   }
+  export const undoEdit = () => view && undo(view);
+  export const redoEdit = () => view && redo(view);
   export const rename = (from: string, to: string) => shelf.rename(from, to);
   export const zoomBy = (how: "in" | "out" | "reset") => onzoom(zoomed(zoom, how));
 

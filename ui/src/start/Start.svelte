@@ -63,8 +63,8 @@
   h1 { margin: 0 0 var(--sm); font-size: 20px; font-weight: 600; }
   h2 { margin-top: var(--xl); }
   ul { margin: 0; padding: 0; list-style: none; }
-  li { border-bottom: 1px solid var(--border); }
-  .recent { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: var(--sm); border-color: transparent; text-align: left; }
+  li { margin-bottom: var(--sm); }
+  .recent { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: var(--sm); text-align: left; }
   .missing { padding: var(--sm); }
   .missing > span, .missing > small { display: block; }
   p { margin: var(--xs) 0 var(--sm); }

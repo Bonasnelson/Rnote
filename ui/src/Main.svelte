@@ -83,7 +83,8 @@
   let restored = false;
   let selected = $state("");
   let expanded = $state.raw(new Set<string>());
-  let menu = $state(false);
+  /** The button the menu opened from, while it is open. */
+  let menu = $state.raw<HTMLElement>();
   let settings = $state(false);
   /** The folder a new note is offered in, while the box is open. */
   let asking = $state<string>();
@@ -102,6 +103,14 @@
     return isTheirs(tabs.active) ? theirsBar(title(realPath(tabs.active))) : bar(saver.problem(tabs.active));
   });
   const empty = $derived(emptyPage(library));
+  const lost = $derived(library.status === "lost");
+  const failedFolder = $derived(lost || library.status === "unreadable");
+
+  // Coming from the start screen, focus would be nowhere.
+  const claim = (element: HTMLElement) =>
+    untrack(() => {
+      if (document.activeElement === document.body) element.focus();
+    });
 
   // Leaving a tab saves its note.
   let shown: string | null = null;
@@ -341,6 +350,11 @@
           await saver.saveAgain(at);
           await lib.refresh();
           break;
+        case "folder_retry":
+          await lib.open(path);
+          break;
+        case "folder_choose":
+          return choose();
         case "close":
           return void shut(at);
         case "back":
@@ -376,23 +390,28 @@
     { label: "New note", keys: "Ctrl+N", run: askNew },
     { label: "Save now", keys: "Ctrl+S", run: () => tabs.active && void saver.save(tabs.active) },
     { label: "Choose folder", keys: "Ctrl+Shift+O", run: choose },
+    // With no note on screen the view still holds the last one, out of sight.
+    { label: "Undo", gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
+    { label: "Redo", keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
     { label: "Next tab", gap: true, keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
     { label: "File list", gap: true, keys: "Ctrl+Shift+E", run: () => layout.show("list") },
-    { label: "Links and graph", keys: "Ctrl+Shift+M", run: () => layout.show("margin") },
     { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
+    { label: "Previous area", keys: "Shift+F6", run: () => layout.cycle(-1) },
     { label: "Zoom in", gap: true, keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
     { label: "Zoom out", keys: "Ctrl+minus", run: () => editor?.zoomBy("out") },
     { label: "Normal size", keys: "Ctrl+0", run: () => editor?.zoomBy("reset") },
     { label: "Settings", gap: true, keys: "Ctrl+,", run: () => (settings = true) },
   ];
 
+  /** The editor handles these itself, and only while it has the focus. */
+  const editorKeys = ["Ctrl+0", "Ctrl+Z", "Ctrl+Y"];
+
   function onkeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || (event.target as Element).closest?.("dialog")) return;
     const pressed = chord(event);
-    // The editor handles its own zoom keys.
-    const found = commands.find((command) => command.keys === pressed && !pressed.endsWith("+0"));
+    const found = commands.find((command) => command.keys === pressed && !editorKeys.includes(pressed));
     if (!found) return;
     event.preventDefault();
     found.run();
@@ -418,26 +437,41 @@
 {/snippet}
 
 {#snippet page()}
-  {#if active?.problem}
+  <!-- A lost folder comes before a note that could not be read: that is why it could not. -->
+  {#if !active?.note && empty && (lost || !tabs.active)}
+    <div class="page">
+      {#if failedFolder}
+        <p class="problem" role="alert">{@html icons.warning}{empty.text}</p>
+      {:else}
+        <p class="empty">{empty.text}</p>
+      {/if}
+      <div class="buttons">
+        {#if empty.fix === "new"}
+          <button class="action primary" onclick={askNew}>New note</button>
+        {:else if empty.fix === "choose"}
+          <button class="action primary" {@attach claim} onclick={choose}>Choose another</button>
+        {:else if empty.fix === "retry"}
+          <button class="action primary" {@attach claim} onclick={() => lib.open(path)}>Try again</button>
+          <button class="action" onclick={choose}>Choose another</button>
+        {/if}
+      </div>
+    </div>
+  {:else if active?.problem}
     <div class="page">
       <p class="problem" role="alert">{@html icons.warning}{active.problem}</p>
       <button class="action" onclick={() => shut(tabs.active!)}>Close</button>
     </div>
   {:else if active?.slow}
     <p class="empty page">Opening…</p>
-  {:else if !tabs.active && empty}
-    <div class="page">
-      <p class="empty">{empty.text}</p>
-      {#if empty.fix === "new"}
-        <button class="action primary" onclick={askNew}>New note</button>
-      {:else if empty.fix === "choose"}
-        <button class="action primary" onclick={choose}>Choose another folder</button>
-      {:else if empty.fix === "retry"}
-        <button class="action primary" onclick={() => lib.open(path)}>Try again</button>
-      {/if}
-    </div>
   {/if}
   <div class="column">
+    {#if lost && active?.note && empty}
+      <Bar
+        name="Notes folder"
+        bar={{ text: empty.text, actions: ["folder_retry", "folder_choose"], plain: !!problem, failure: true }}
+        onanswer={answer}
+      />
+    {/if}
     {#if problem}
       <!-- Keyed, so another note's bar or another problem is announced anew. -->
       {#key `${tabs.active} ${problem.text}`}
@@ -464,7 +498,6 @@
   bind:this={layout}
   tabs={strip}
   note={page}
-  pin={library.status === "unreadable" || library.status === "lost"}
 >
   {#snippet list()}
     <FileList
@@ -474,24 +507,10 @@
       bind:expanded
       onopen={openNote}
       onnew={askNew}
-      onchoose={choose}
-      onretry={() => lib.open(path)}
     />
   {/snippet}
-  {#snippet margin()}
-    {#if tabs.active}
-      <section>
-        <h2>Links here</h2>
-        <p class="empty">Links not counted yet.</p>
-      </section>
-      <section>
-        <h2>Links from this note</h2>
-        <p class="empty">Links not counted yet.</p>
-      </section>
-    {/if}
-  {/snippet}
   {#snippet status()}
-    <button aria-haspopup="dialog" onclick={() => (menu = true)}>Menu</button>
+    <button aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>Menu</button>
     <Status state={saveState} failed={failed.size} />
   {/snippet}
 </Layout>
@@ -502,7 +521,7 @@
   {/key}
 {/if}
 {#if menu}
-  <Menu {commands} onclose={() => (menu = false)} />
+  <Menu {commands} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if settings}
   <Settings
@@ -527,7 +546,9 @@
   .empty { margin: 0 0 var(--lg); color: var(--muted); }
   /* Where the first line of a note is. */
   .page { position: absolute; inset: 0 0 auto; padding: var(--xl) calc(max(0px, (100% - 748px) / 2) + 64px); }
+  .buttons { display: flex; flex-wrap: wrap; gap: var(--sm); }
   .column { display: flex; flex-direction: column; height: 100%; }
-  .open { flex: 1; min-height: 0; }
+  /* Two bars in a small window never squeeze the text away: the area scrolls instead. */
+  .open { flex: 1; min-height: calc(var(--xxl) * 2); }
   .away { visibility: hidden; }
 </style>

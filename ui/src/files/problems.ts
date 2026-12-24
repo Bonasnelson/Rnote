@@ -25,6 +25,8 @@ export function reason(error: unknown): string {
   }
 }
 
+const cannotContain = (character: string) => `A file name cannot contain “${character}”.`;
+
 /** Why a note could not be created at `path`. */
 export function nameProblem(error: unknown, path: string): string {
   const e = error as EngineError;
@@ -32,7 +34,7 @@ export function nameProblem(error: unknown, path: string): string {
   if (e?.kind !== "invalid_name") return reason(error);
   switch (e.reason.kind) {
     case "character":
-      return `A file name cannot contain ${e.reason.character}`;
+      return cannotContain(e.reason.character);
     case "reserved":
       return "Windows keeps this name for itself.";
     case "trailing_dot_or_space":
@@ -47,7 +49,7 @@ export function nameProblem(error: unknown, path: string): string {
 export function newNotePath(folder: string, name: string): { path: string } | { problem: string } {
   // The engine reads a slash as a folder, so a typed one is refused.
   const slash = name.match(/[\\/]/);
-  if (slash) return { problem: `A file name cannot contain ${slash[0]}` };
+  if (slash) return { problem: cannotContain(slash[0]) };
   const file = /\.md$/i.test(name) ? name : `${name}.md`;
   return { path: folder ? `${folder}/${file}` : file };
 }

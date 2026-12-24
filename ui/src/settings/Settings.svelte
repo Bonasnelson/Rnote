@@ -31,14 +31,14 @@
     </fieldset>
     <h3>Notes folder</h3>
     <p>{folder}</p>
+    <button
+      class="action"
+      onclick={() => {
+        close();
+        onchoose();
+      }}>Change folder</button
+    >
     <div class="actions">
-      <button
-        class="action"
-        onclick={() => {
-          close();
-          onchoose();
-        }}>Choose folder</button
-      >
       <button class="action primary" onclick={close}>Done</button>
     </div>
   {/snippet}
@@ -46,10 +46,10 @@
 
 <style>
   fieldset { margin: 0 0 var(--md); padding: 0; border: 0; }
-  legend, h3 { margin: 0 0 var(--sm); padding: 0; font-size: 13px; font-weight: 600; }
+  legend, h3 { margin: 0 0 var(--sm); padding: 0; font-size: 13px; font-weight: 400; }
   h3 { padding-top: var(--md); border-top: 1px solid var(--border); }
   label { display: flex; align-items: center; gap: var(--sm); min-height: 28px; }
   input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-  p { margin: 0 0 var(--lg); color: var(--muted); overflow-wrap: anywhere; }
-  .actions { display: flex; justify-content: space-between; gap: var(--sm); }
+  p { margin: 0 0 var(--sm); color: var(--muted); overflow-wrap: anywhere; }
+  .actions { display: flex; justify-content: flex-end; margin-top: var(--lg); }
 </style>

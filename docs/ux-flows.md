@@ -18,7 +18,7 @@ Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. Approved
 
 Margin order: local graph, "Links here" (backlinks with the quoted line), "Links from this note".
 
-**Opening a note:** every note opens in its own tab, and an open one is switched to. No back button is needed. Tabs shrink to 128px, then the strip scrolls and keeps the current tab in view. Tabs with the same name add the folder, and a tooltip shows the full path. The tab menu has Rename, Delete, Close, Move left and Move right. A note that could not be saved, or waits for an answer, shows a warning icon on its tab, is named "not saved" to screen readers, and is counted in the status line ("2 notes not saved").
+**Opening a note:** every note opens in its own tab, and an open one is switched to. No back button is needed. Tabs shrink to 128px, then the strip scrolls and keeps the current tab in view. While tabs are out of view, a "More tabs" button at the end of the strip lists every open tab. Tabs with the same name add the folder, and a tooltip shows the full path. The tab menu has Rename, Delete, Close, Move left and Move right. A note that could not be saved, or waits for an answer, shows a warning icon on its tab, is named "not saved" to screen readers, and is counted in the status line ("2 notes not saved").
 
 **Search:** Ctrl+Shift+F puts search in the file list's place, opening the list (over the page below 900px) if it is closed. Results are grouped by note, with their matching lines, and stay while you open them. Arrows move, Enter opens. At most 50 notes, then "Showing the first 50". Esc inside search brings the file list back; Esc in the note leaves search open.
 
@@ -38,17 +38,19 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 ## States
 | Area | Loading | Empty | Error |
 |---|---|---|---|
-| File list | "Reading folder…" | "This folder has no notes." New note | "Can't read this folder. <reason>" Choose another |
-| Notes folder lost | | | "Can't reach the notes folder. <reason>" Try again, Choose another. No note counts as deleted; typing is kept as recovery text. |
+| File list | "Reading folder…" | "This folder has no notes." New note | none; the note area says it |
+| Notes folder lost | | | In the note area, above an open note: "Can't reach <path>. RNotes has deleted no note, and keeps what you type. <reason>" Try again, Choose another. No note counts as deleted; typing is kept as recovery text. |
 | Start | | "Choose a folder of notes." | A missing folder says why, with "Remove from list". Recovery text for it: "Unsaved text from <folder> is kept. It comes back when the folder opens." |
 | Restored tab | | | "“X” is no longer here." Close |
-| Note | shown only if opening takes over 200ms | "No note open. Ctrl+P opens one, Ctrl+N writes a new one." | "Can't open “X”. <reason>" |
-| Links here | "Links not counted yet." | "No notes link here yet. Type [[ in another note to link to this one." | "Can't count links. <reason>" |
-| Links from this note | "Links not counted yet." | "No links yet. Type [[ to connect this note." | same |
+| Note | shown only if opening takes over 200ms | "No note open. Ctrl+P opens one, Ctrl+N writes a new one." New note | "Can't open “X”. <reason>" |
+| Links here | margin hidden | "No notes link here yet. Type [[ in another note to link to this one." | "Can't count links. <reason>" |
+| Links from this note | margin hidden | "No links yet. Type [[ to connect this note." | same |
 | Search | "Still indexing. Results may be incomplete." | "Type to search all notes." / "No notes contain “x”." | "Search failed. <reason>" Try again |
 | Quick switcher | none | "No notes match “x”." | none |
 | Completion | none | "No note named “x”. Close with ]] and follow it to create it." | none |
 | Find bar | none | "No results" | none |
+
+The folder's name stands above the file list. Until links are counted there is no margin, "Links and graph" button or command.
 
 While links are being counted, the app never shows "no links" or "0 notes". A link whose target is not known yet has a dotted underline, is not shown as missing, and cannot create a note.
 
@@ -62,12 +64,13 @@ Shown as a bar above the text, not a dialog. It stays until answered, and typing
 | Save failed | "Not saved. <reason>. Your text is still here." | Retry, Save a copy, Copy all text |
 | Save a copy failed | "No copy saved. <reason>. Your text is kept for recovery." | Retry, Copy all text |
 | Changed outside, no edits | "Reloaded. Another program changed this note." | Dismiss |
-| Changed outside, unsaved edits | "Another program changed this note. You also have unsaved edits." | Keep both, Keep mine, Use theirs, View theirs |
+| Changed outside, unsaved edits | "Another program changed this note. You also have unsaved edits." | Keep both, View theirs, Use theirs, Keep mine |
 | Moved or deleted outside | "This note was moved or deleted outside RNotes. Your text is still here." | Save again, Close |
 | Read only | "Read only. <reason>." | Dismiss |
 | After a crash | "Restored text that was not saved before the app closed." | Keep restored, Use saved file |
 
-- "Keep mine" says it replaces the file; "Use theirs" says it replaces your text, and Ctrl+Z brings yours back.
+- The conflict bar explains each action on its own line. "Keep mine" says it replaces the file; "Use theirs" says it replaces your text, and Ctrl+Z brings yours back.
+- A failed save, and a lost folder, have a red icon; every other bar has a warning icon.
 - "View theirs" opens the version on disk in a read-only tab. Its bar says so and offers "Back to my version".
 - "Keep both" saves your text as "X (my copy)" and the tab moves to that copy, so what you see does not change.
 - "Close" after a move or delete asks first.
@@ -94,7 +97,7 @@ Esc cancels. Focus starts on the primary action, except on delete and on anythin
 "“X” is not saved" appears when closing a tab, switching folder or closing the app would leave text that cannot be written (failed save or unanswered conflict). "Keep for later" keeps a recovery copy, restored the next time the folder opens. If that copy cannot be written either, the app stays open and offers "Copy all text".
 
 While links are still being counted, both confirmations say "Counting links…" and wait. If counting failed, delete says "Links could not be counted." and still works; rename is refused.
-A name that cannot be used says why under the field: "A file name cannot contain ?" or "“Y” already exists."
+A name that cannot be used says why under the field: "A file name cannot contain “?”." or "“Y” already exists."
 
 ## Keyboard
 | Keys | Action |

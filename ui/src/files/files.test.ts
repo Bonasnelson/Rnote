@@ -11,14 +11,14 @@ const folder = (path: string): Entry => ({ path, kind: "folder" });
 it("bad_name_says_why", async () => {
   const fake = createFake({ "a.md": "" });
   const why = (path: string) => fake.call("create_note", { path, text: null }).then(() => "", (e) => nameProblem(e, path));
-  expect(await why("what?.md")).toBe("A file name cannot contain ?");
+  expect(await why("what?.md")).toBe("A file name cannot contain “?”.");
   expect(await why("CON.md")).toBe("Windows keeps this name for itself.");
   expect(await why("end .md")).toBe("A file name cannot end with a dot or a space.");
   expect(await why(".md")).toBe("Type a name.");
   expect(await why(`${"x".repeat(300)}.md`)).toBe("This name is too long.");
   expect(await why("A.md")).toBe("“A” already exists.");
   // A typed slash would quietly make a folder, so it is refused here.
-  expect(newNotePath("", "a/b")).toEqual({ problem: "A file name cannot contain /" });
+  expect(newNotePath("", "a/b")).toEqual({ problem: "A file name cannot contain “/”." });
   expect(newNotePath("z", "b")).toEqual({ path: "z/b.md" });
   expect(newNotePath("", "b.MD")).toEqual({ path: "b.MD" });
 });
@@ -84,7 +84,8 @@ it("the_empty_page_says_what_is_wrong", () => {
     emptyPage({ path: "C:\\Notes", status, reason, entries });
   expect(at("reading")).toBeUndefined();
   expect(at("ready", [note("a.md")])).toEqual({
-    text: "No note open. Choose one in the file list, or Ctrl+N writes a new one.",
+    text: "No note open. Choose one in Notes, or Ctrl+N writes a new one.",
+    fix: "new",
   });
   expect(at("ready")).toEqual({ text: "This folder has no notes. Ctrl+N writes the first one.", fix: "new" });
   expect(at("unreadable", [], "Access is denied.")).toEqual({
@@ -92,7 +93,8 @@ it("the_empty_page_says_what_is_wrong", () => {
     fix: "choose",
   });
   expect(at("lost", [note("a.md")], "Access is denied.")).toEqual({
-    text: "Can't reach C:\\Notes. Access is denied.",
+    // Says first that nothing is gone; the engine's reason has no full stop of its own.
+    text: "Can't reach C:\\Notes. RNotes has deleted no note, and keeps what you type. Access is denied.",
     fix: "retry",
   });
 });

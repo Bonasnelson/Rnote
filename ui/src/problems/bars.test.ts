@@ -40,6 +40,7 @@ it("save_failed", async () => {
   saver.edited("a.md", "two\n");
   await wait(1000);
   expect(shows()?.text).toBe("Not saved. The disk is full. Your text is still here.");
+  expect(shows()?.failure).toBe(true);
   expect(actions()).toEqual(["retry", "save_copy", "copy_all"]);
   fake.fail("save_note", null);
   await saver.save("a.md");
@@ -55,6 +56,7 @@ it("save_a_copy_failed", async () => {
   await wait(1000);
   expect(await saver.saveCopy("a.md")).toBeNull();
   expect(shows()?.text).toBe("No copy saved. The disk is full. Your text is kept for recovery.");
+  expect(shows()?.failure).toBe(true);
   expect(actions()).toEqual(["retry_copy", "copy_all"]);
   expect(await kept()).toEqual(["two\n"]);
   fake.fail("save_copy", null);
@@ -85,8 +87,15 @@ it("changed_outside_with_unsaved_edits_overwrites_nothing", async () => {
   fake.write("a.md", "theirs\n");
   await wait(0);
   expect(shows()?.text).toBe("Another program changed this note. You also have unsaved edits.");
-  expect(shows()?.hint).toMatch(/Keep both saves your text as a copy\..*replaces the file.*Ctrl\+Z/);
-  expect(actions()).toEqual(["keep_both", "keep_mine", "use_theirs", "view_theirs"]);
+  // The choices that lose nothing come first, and each has its own line.
+  expect(actions()).toEqual(["keep_both", "view_theirs", "use_theirs", "keep_mine"]);
+  expect(shows()?.hint).toEqual([
+    "Keep both saves your text as a copy.",
+    "View theirs opens their version, read only.",
+    "Use theirs replaces your text; Ctrl+Z brings yours back.",
+    "Keep mine replaces the file.",
+  ]);
+  expect(shows()?.failure).toBeUndefined();
   // Typing goes on, and autosave stays off until the bar is answered.
   saver.edited("a.md", "mine too\n");
   await wait(15000);

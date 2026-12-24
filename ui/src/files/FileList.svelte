@@ -1,18 +1,17 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { nameOf } from "../start/shell";
   import { icons } from "../theme/icons";
   import type { Library } from "./library";
   import { ROW, rows, shown, step } from "./tree";
 
-  let { library, current, selected = $bindable(), expanded = $bindable(), onopen, onnew, onchoose, onretry }: {
+  let { library, current, selected = $bindable(), expanded = $bindable(), onopen, onnew }: {
     library: Library;
     current?: string;
     selected: string;
     expanded: Set<string>;
     onopen: (path: string) => void;
     onnew: () => void;
-    onchoose: () => void;
-    onretry: () => void;
   } = $props();
 
   let scroller = $state<HTMLElement>();
@@ -54,19 +53,11 @@
 </script>
 
 <div class="files">
+  <h2 title={library.path}>{nameOf(library.path)}</h2>
   {#if library.status === "reading"}
     <p class="empty">Reading folder…</p>
-  {:else if library.status === "unreadable"}
-    <p class="problem" role="alert">{@html icons.warning}Can't read this folder. {library.reason}</p>
-    <button class="action" {@attach claim} onclick={onchoose}>Choose another</button>
-  {:else}
-    {#if library.status === "lost"}
-      <p class="problem" role="alert">{@html icons.warning}Can't reach the notes folder. {library.reason}</p>
-      <div class="buttons">
-        <button class="action" onclick={onretry}>Try again</button>
-        <button class="action" onclick={onchoose}>Choose another</button>
-      </div>
-    {/if}
+  <!-- A folder that cannot be read says so on the page, not here too. -->
+  {:else if library.status !== "unreadable"}
     {#if !library.entries.length}
       <p class="empty">This folder has no notes.</p>
       <button class="action" {@attach claim} onclick={onnew}>New note</button>
@@ -123,8 +114,8 @@
 <style>
   .files { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sm); height: 100%; }
   p { margin: 0; }
+  h2 { max-width: 100%; margin: 0; padding: 0 var(--xs); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .empty { color: var(--muted); }
-  .buttons { display: flex; flex-wrap: wrap; gap: var(--sm); }
   .tree { flex: 1; align-self: stretch; min-height: 0; overflow: auto; }
   .tree:focus-visible { outline-offset: -2px; }
   .all { position: relative; }

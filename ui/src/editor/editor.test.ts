@@ -187,3 +187,28 @@ it("strikethrough_leaves_its_marks_readable", () => {
   expect(got.filter((piece) => piece.startsWith("cm-strike:"))).toEqual(["cm-strike:gone **far**", "cm-strike:**bold**"]);
   expect(got.filter((piece) => piece === "cm-mark:~~")).toHaveLength(4);
 });
+
+describe("with_no_saved_position_typing_cannot_break_the_front_matter_or_title", () => {
+  const opened = (text: string, saved?: number) => noteShelf().show("a.md", text, undefined, saved)!;
+  const head = (text: string, saved?: number) => opened(text, saved).state.selection.main.head;
+
+  it.each([
+    ["front matter and title", "---\ntags: x\n---\n# Title\n\nBody\n", 24],
+    ["a blank line before the title", "---\na: 1\n---\n\n# Title\nBody\n", 22],
+    ["title only", "# Title\n", 8],
+    ["front matter only", "---\na: 1\n---\nBody\n", 13],
+    ["a title with nothing under it", "# Title", 7],
+    ["neither", "Body\n## Part\n", 0],
+    ["an unclosed fence", "---\nBody\n", 0],
+  ])("%s", (_, text, at) => {
+    expect(head(text, 0)).toBe(at);
+    expect(head(text)).toBe(at);
+  });
+
+  it("keeps a saved position and scrolls to it", () => {
+    expect(head("# Title\nBody\n", 3)).toBe(3);
+    expect(opened("# Title\nBody\n", 3).scroll).toBeDefined();
+    // With none, the note opens at its top.
+    expect(opened("# Title\nBody\n", 0).scroll).toBeUndefined();
+  });
+});

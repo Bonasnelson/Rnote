@@ -19,6 +19,7 @@ typography:
   note-h3:   { fontFamily: "Source Serif 4", fontSize: 18px, fontWeight: 700, lineHeight: 1.6 }  # also h4 to h6
   code:      { fontFamily: "Cascadia Mono, Consolas", fontSize: 15px, lineHeight: 1.6 }
   ui:        { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 13px, lineHeight: 1.45 }
+  ui-title:  { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 15px, fontWeight: 600, lineHeight: 1.45 }  # dialog and menu titles
   ui-small:  { fontFamily: "Segoe UI Variable, Segoe UI", fontSize: 12px, lineHeight: 1.4 }
 spacing: { xs: 4px, sm: 8px, md: 16px, lg: 24px, xl: 32px, 2xl: 48px }
 rounded: { sm: 4px, md: 8px }
@@ -30,9 +31,10 @@ components:
   row-current: { backgroundColor: "{colors.wash}", fontWeight: 650 }
   row-selected: { backgroundColor: "{colors.wash}", textColor: "{colors.text}", outline: "2px inset {colors.accent}" }
   input: { backgroundColor: "{colors.surface}", border: "{colors.edge}", rounded: "{rounded.sm}", height: 32px }
-  tab: { height: 32px, active: "{colors.surface}", inactive: "{colors.panel} with {colors.muted}", closeTarget: 24px }
+  tab: { height: 32px, active: "{colors.surface}, weight 600", inactive: "{colors.panel} with {colors.muted}", closeTarget: 24px, more: "32px button at the end of the strip while tabs are out of view" }
+  status-button: { border: none, open: "{colors.wash}" }
   problem-bar: { backgroundColor: "{colors.panel}", textColor: "{colors.text}", borderBottom: "{colors.border}" }
-  floating: { widthCompletion: 320px, widthSwitcher: 480px, widthDialog: 400px, shadow: "0 4px 16px black 20% light, 50% dark" }
+  floating: { widthCompletion: 320px, widthSwitcher: 480px, widthDialog: 400px, shadow: "0 4px 16px black 20% light, 50% dark", backdrop: "black 20% light, 50% dark, dialogs only" }
   find-match: { outline: "1px {colors.edge}", current: "{colors.wash} and 2px {colors.accent}" }
   selection: { backgroundColor: "{colors.wash}" }
 ---
@@ -56,7 +58,7 @@ Three areas: file list (220px), writing column (up to 620px, about 70 characters
 - 1200px and wider: all three.
 - 900 to 1199px: the margin closes; the "Links and graph" status line button and a shortcut open it over the page.
 - Below 900px: the file list closes the same way, with a "Notes" button. Smallest window 720 x 480, or the screen's work area if smaller.
-Either panel can be closed at any width. The column never gets narrower than 480px before a panel closes.
+Either panel can be closed at any width. The margin and its button appear only once links are counted. The folder's name stands above the file list. The column never gets narrower than 480px before a panel closes.
 
 ## Elevation & Depth
 Flat. Areas differ by tone. One shadow only, for things that float: completion, quick switcher, dialogs, overlaid panels.

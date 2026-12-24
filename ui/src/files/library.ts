@@ -52,7 +52,8 @@ export function createLibrary(engine: Engine, changed: (state: Library) => void)
 export function emptyPage({ path, status, reason, entries }: Library): { text: string; fix?: "new" | "choose" | "retry" } | undefined {
   if (status === "reading") return;
   if (status === "unreadable") return { text: `Can't read ${path}. ${reason}`, fix: "choose" };
-  if (status === "lost") return { text: `Can't reach ${path}. ${reason}`, fix: "retry" };
+  if (status === "lost")
+    return { text: `Can't reach ${path}. RNotes has deleted no note, and keeps what you type. ${reason}`, fix: "retry" };
   if (!entries.length) return { text: "This folder has no notes. Ctrl+N writes the first one.", fix: "new" };
-  return { text: "No note open. Choose one in the file list, or Ctrl+N writes a new one." };
+  return { text: "No note open. Choose one in Notes, or Ctrl+N writes a new one.", fix: "new" };
 }

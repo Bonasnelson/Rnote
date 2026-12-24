@@ -6,9 +6,10 @@
 <script lang="ts">
   import Floating from "../theme/Floating.svelte";
 
-  let { commands, heading = "Menu", onclose }: {
+  let { commands, heading = "Menu", anchor, onclose }: {
     commands: Command[];
     heading?: string;
+    anchor?: HTMLElement;
     onclose: () => void;
   } = $props();
 
@@ -22,11 +23,12 @@
   }
 </script>
 
-<Floating {heading} {onclose}>
+<Floating {heading} {anchor} {onclose}>
   {#snippet children(close)}
     <!-- svelte-ignore a11y_no_static_element_interactions (arrows only move between its buttons) -->
     <div class="commands" {onkeydown}>
-      {#each commands as command (command.label)}
+      <!-- Not keyed: the list of tabs can hold one name twice, in two folders. -->
+      {#each commands as command}
         {#if command.gap}<hr />{/if}
         <button
           onclick={() => {
@@ -44,7 +46,8 @@
 
 <style>
   .commands { display: flex; flex-direction: column; }
-  button { display: flex; justify-content: space-between; align-items: center; height: 28px; border-color: transparent; text-align: left; }
+  button { display: flex; justify-content: space-between; align-items: center; gap: var(--md); height: 28px; border-color: transparent; text-align: left; }
+  span, kbd { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   button:focus-visible { outline-offset: -2px; }
   hr { width: 100%; margin: var(--xs) 0; border: 0; border-top: 1px solid var(--border); }
   kbd { font: inherit; color: var(--muted); }

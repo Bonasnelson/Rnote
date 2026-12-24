@@ -13,7 +13,7 @@ const widths: Record<string, number> = { "#": 0.52, ">": 0.55, "-": 0.33, "*": 0
 const fitsGutter = (mark: string) => [...mark].reduce((em, c) => em + (widths[c] ?? 0.5), 0) * 18 <= 64;
 
 /** The last position of YAML front matter, or -1. The parser does not know it. */
-function frontMatterEnd(doc: Text): number {
+export function frontMatterEnd(doc: Text): number {
   if (doc.line(1).text !== "---") return -1;
   for (let n = 2; n <= Math.min(doc.lines, 200); n++) if (doc.line(n).text === "---") return doc.line(n).to;
   return -1;

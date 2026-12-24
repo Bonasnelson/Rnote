@@ -3,14 +3,13 @@
   import { chord, nextZone, zones, type Zone } from "../keys";
   import { docked, initial, resize, toggle, type Panel } from "./panels";
 
-  let { tabs, list, note, margin, status, pin = false }: {
+  let { tabs, list, note, margin, status }: {
     tabs?: Snippet;
     list: Snippet;
     note: Snippet;
-    margin: Snippet;
+    /** Left out until links are counted: then there is no margin and no button for it. */
+    margin?: Snippet;
     status?: Snippet;
-    /** The list holds a message that must stay in sight, however narrow the window. */
-    pin?: boolean;
   } = $props();
 
   let width = $state(window.innerWidth);
@@ -46,7 +45,7 @@
     if (next) focusZone(next);
   }
 
-  const listDocked = $derived(pin || docked(panels, "list", width));
+  const listDocked = $derived(docked(panels, "list", width));
   const marginDocked = $derived(docked(panels, "margin", width));
 
   export async function flip(panel: Panel) {
@@ -99,7 +98,7 @@
       </nav>
     {/if}
     <main data-zone="note" tabindex="-1" bind:this={noteEl}>{@render note()}</main>
-    {#if marginDocked || panels.over === "margin"}
+    {#if margin && (marginDocked || panels.over === "margin")}
       <aside class={["margin", { over: !marginDocked }]} data-zone="margin" aria-label="Links and graph" tabindex="-1" bind:this={marginEl}>
         {@render margin()}
       </aside>
@@ -110,7 +109,7 @@
       <button aria-expanded={panels.over === "list"} onclick={() => flip("list")}>Notes</button>
     {/if}
     <div class="state">{@render status?.()}</div>
-    {#if !marginDocked}
+    {#if margin && !marginDocked}
       <button aria-expanded={panels.over === "margin"} onclick={() => flip("margin")}>Links and graph</button>
     {/if}
   </footer>
@@ -139,6 +138,8 @@
     font-size: 12px;
     color: var(--muted);
   }
-  footer button[aria-expanded="true"] { background: var(--wash); }
+  /* `global` also reaches the buttons the status snippet brings. No outline; the open one is filled. */
+  footer :global(button) { border-color: transparent; }
+  footer :global(button[aria-expanded="true"]) { background: var(--wash); }
   .state { flex: 1; display: flex; align-items: center; gap: var(--md); }
 </style>
