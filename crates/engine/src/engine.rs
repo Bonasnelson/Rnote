@@ -2,7 +2,7 @@
 //! the contract scenarios both go through here.
 
 use crate::{
-    canvas,
+    automation, canvas,
     contract::*,
     folder::{Folder, io_error, is_note, unavailable},
     graph,
@@ -728,7 +728,25 @@ impl Engine {
     ) -> Answer<NoteVersion> {
         let defined = self.within(|open| types::load(&open.folder))?.types;
         let text = types::new_record(&defined, note_type, values, today).map_err(store::other)?;
+        let rules = self.rules(&defined)?;
+        let text = automation::run(&defined, &rules, None, text, today);
         self.create_note(path, &text)
+    }
+
+    pub fn automations(&mut self) -> Answer<AutomationList> {
+        let defined = self.within(|open| types::load(&open.folder))?.types;
+        self.within(|open| automation::load(&open.folder, &defined))
+    }
+
+    pub fn save_automations(&mut self, rules: &[Automation], base: &str) -> Answer<AutomationList> {
+        let defined = self.within(|open| types::load(&open.folder))?.types;
+        self.within(|open| automation::save(&open.folder, &defined, rules, base))
+    }
+
+    fn rules(&mut self, types: &[NoteType]) -> Answer<Vec<Automation>> {
+        Ok(self
+            .within(|open| automation::load(&open.folder, types))?
+            .rules)
     }
 
     /// Writes one property line of a record, and answers the note as it then is.
@@ -756,6 +774,8 @@ impl Engine {
         if text == note.text {
             return Ok(note);
         }
+        let rules = self.rules(&defined)?;
+        let text = automation::run(&defined, &rules, Some(&note.text), text, today);
         // Edit number 0: no edit of the interface is saved by this.
         let saved = self.save_note(path, &text, &note.version, 0)?;
         Ok(Note {
@@ -843,6 +863,11 @@ mod tests {
             Call::Records {} => value(engine.records()),
             Call::Query { query, today } => value(engine.query(&query, &today)),
             Call::Views {} => value(engine.views()),
+            Call::Automations {} => value(engine.automations()),
+            Call::SaveAutomations {
+                rules,
+                base_version,
+            } => value(engine.save_automations(&rules, &base_version)),
             Call::SaveViews {
                 views,
                 dashboards,

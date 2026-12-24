@@ -492,6 +492,35 @@ pub struct Assignment {
     pub value: String,
 }
 
+/// When a rule runs: only on writes made with `create_record` and
+/// `set_property`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "on", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Trigger {
+    /// A record of the type is created.
+    Created,
+    /// The property is given this value, which it did not have before.
+    Set { property: String, value: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Automation {
+    pub name: String,
+    pub note_type: String,
+    pub trigger: Trigger,
+    /// An empty value removes the property; a date may be `today+N`.
+    pub set: Vec<Assignment>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct AutomationList {
+    pub rules: Vec<Automation>,
+    pub version: String,
+    /// What is wrong with the file or with a rule; such a rule does not run.
+    pub problem: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct GraphNode {
     pub path: String,
@@ -734,6 +763,13 @@ pub enum Call {
         dashboards: Option<Vec<Dashboard>>,
         base_version: String,
     },
+    /// The folder's automation rules.
+    Automations {},
+    /// `base_version` is the one `automations` answered.
+    SaveAutomations {
+        rules: Vec<Automation>,
+        base_version: String,
+    },
     /// A new note with its type, the values and the type's template.
     CreateRecord {
         note_type: String,
@@ -817,6 +853,8 @@ pub struct Results {
     pub query: Counted<QueryResult>,
     pub views: ViewList,
     pub save_views: ViewList,
+    pub automations: AutomationList,
+    pub save_automations: AutomationList,
     pub create_record: NoteVersion,
     pub set_property: Note,
     pub search: SearchResults,

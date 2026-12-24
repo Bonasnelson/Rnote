@@ -215,7 +215,7 @@ pub(crate) fn named<'a>(types: &'a [NoteType], name: &str) -> Result<&'a NoteTyp
 }
 
 /// The property of `kind` called `name`, and `value` as it is to be written.
-fn checked<'a>(
+pub(crate) fn checked<'a>(
     kind: &'a NoteType,
     name: &str,
     value: &str,

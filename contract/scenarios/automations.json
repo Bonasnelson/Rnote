@@ -1,0 +1,65 @@
+{
+  "name": "automations",
+  "phase": 4,
+  "folder": {
+    "files": {
+      "a.md": "---\ntype: task\nstatus: to do\ndue: 2026-12-30\n---\nText.\n"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    { "call": { "request": { "command": "automations", "args": {} }, "ok": { "rules": [], "version": "", "problem": null } } },
+    {
+      "call": {
+        "request": {
+          "command": "save_automations",
+          "args": {
+            "rules": [{ "name": "Bad", "note_type": "task", "trigger": { "on": "created" }, "set": [{ "name": "status", "value": "later" }] }],
+            "baseVersion": ""
+          }
+        },
+        "error": { "kind": "other" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_automations",
+          "args": {
+            "rules": [
+              { "name": "New", "note_type": "task", "trigger": { "on": "created" }, "set": [{ "name": "status", "value": "to do" }, { "name": "due", "value": "today+7" }] },
+              { "name": "Close", "note_type": "task", "trigger": { "on": "set", "property": "status", "value": "done" }, "set": [{ "name": "due", "value": "today" }] }
+            ],
+            "baseVersion": ""
+          }
+        },
+        "ok": { "rules": [{ "name": "New" }, { "name": "Close" }], "problem": null }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "create_record",
+          "args": { "noteType": "task", "path": "b.md", "values": [], "today": "2026-12-24" }
+        },
+        "ok": { "path": "b.md" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "b.md" } },
+        "ok": { "text": "---\ntype: task\nstatus: to do\ndue: 2026-12-31\n---\n" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_property",
+          "args": { "path": "a.md", "name": "status", "value": "done", "baseVersion": null, "today": "2026-12-24" }
+        },
+        "ok": { "path": "a.md", "text": "---\ntype: task\nstatus: done\ndue: 2026-12-24\n---\nText.\n" }
+      }
+    }
+  ]
+}

@@ -71,6 +71,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         query,
         views,
         save_views,
+        automations,
+        save_automations,
         create_record,
         set_property,
         search,
@@ -364,6 +366,20 @@ async fn save_views(
     base_version: String,
 ) -> Result<ViewList, EngineError> {
     lock(&engine(&app)?).save_views(&views, dashboards.as_deref(), &base_version)
+}
+
+#[tauri::command]
+async fn automations(app: AppHandle) -> Result<AutomationList, EngineError> {
+    lock(&engine(&app)?).automations()
+}
+
+#[tauri::command]
+async fn save_automations(
+    app: AppHandle,
+    rules: Vec<Automation>,
+    base_version: String,
+) -> Result<AutomationList, EngineError> {
+    lock(&engine(&app)?).save_automations(&rules, &base_version)
 }
 
 #[tauri::command]

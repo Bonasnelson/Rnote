@@ -1,6 +1,7 @@
-// The database calls of the fake engine: note types, records, queries and views.
+// The database calls of the fake engine: note types, records, queries, views and rules.
 // Behaves as contract/scenarios describes; crates/engine/src is the real one.
 import type { Assignment } from "../../../contract/types/Assignment";
+import type { Automation } from "../../../contract/types/Automation";
 import type { Counted } from "../../../contract/types/Counted";
 import type { Dashboard } from "../../../contract/types/Dashboard";
 import type { EngineError } from "../../../contract/types/EngineError";
@@ -313,6 +314,8 @@ export function databaseCalls(notes: Notes) {
   let typesVersion = "";
   let views: View[] = [];
   let dashboards: Dashboard[] = [];
+  let rules: Automation[] = [];
+  let rulesVersion = "";
   let viewsVersion = "";
 
   const defined = () => types ?? starters();
@@ -347,8 +350,63 @@ export function databaseCalls(notes: Notes) {
 
   const typeNamed = (name: string) => defined().find((t) => lower(t.name) === lower(name)) ?? refuse(`there is no type "${name}"`);
 
+  /** Refuses a rule that does not fit its type. */
+  function usable(rule: Automation) {
+    const kind = typeNamed(rule.note_type);
+    const day = "2000-01-01"; // any day shows that `today+N` is one
+    if (rule.trigger.on === "set" && checked(kind, rule.trigger.property, rule.trigger.value, day).value === null)
+      refuse(`${rule.name}: a value is needed`);
+    if (!rule.set.length) refuse(`${rule.name}: it sets nothing`);
+    const all = rule.set.map(({ name, value }) => checked(kind, name, value, day).name);
+    if (new Set(all).size !== all.length) refuse(`${rule.name}: a property is set twice`);
+  }
+
+  const fitting = (rule: Automation) => {
+    try {
+      usable(rule);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** The text after the rules its writing sets off; `before` is null for a new record. */
+  function automate(before: string | null, after: string, today: string): string {
+    const now = properties(after);
+    const old = properties(before ?? "");
+    const kind = defined().find((t) => lower(t.name) === lower(now.get("type") ?? ""));
+    let text = after;
+    for (const rule of rules) {
+      if (!kind || lower(rule.note_type) !== lower(kind.name) || !fitting(rule)) continue;
+      if (rule.trigger.on === "created") {
+        if (before !== null) continue;
+      } else {
+        const made = checked(kind, rule.trigger.property, rule.trigger.value, today);
+        const is = (values: Map<string, string>) => lower(values.get(lower(made.name)) ?? "") === lower(made.value ?? "");
+        if (!is(now) || is(old)) continue;
+      }
+      for (const { name, value } of rule.set) {
+        if (before === null && now.has(lower(name))) continue;
+        const made = checked(kind, name, value, today);
+        text = setLine(text, made.name, made.value);
+      }
+    }
+    return text;
+  }
+
+  const ruleList = () => ({ rules, version: rulesVersion, problem: null });
+
   return {
     note_types: () => typeList(),
+    automations: () => ruleList(),
+    save_automations: ({ rules: next, baseVersion }: Args<"save_automations">) => {
+      names(next.map((rule) => rule.name));
+      next.forEach(usable);
+      if (baseVersion !== rulesVersion) reject({ kind: "conflict", version: rulesVersion, theirCopy: null });
+      rules = structuredClone(next);
+      rulesVersion = notes.version(JSON.stringify(rules));
+      return ruleList();
+    },
     save_note_types: ({ types: next, baseVersion }: Args<"save_note_types">) => {
       checkTypes(next);
       if (baseVersion !== typesVersion) reject({ kind: "conflict", version: typesVersion, theirCopy: null });
@@ -376,7 +434,7 @@ export function databaseCalls(notes: Notes) {
         const made = checked(kind, name, value, today);
         text = setLine(text, made.name, made.value);
       }
-      return notes.create(path, text + kind.template);
+      return notes.create(path, automate(null, text + kind.template, today));
     },
     set_property: ({ path, name, value, baseVersion, today }: Args<"set_property">) => {
       const note = notes.read(path);
@@ -385,8 +443,11 @@ export function databaseCalls(notes: Notes) {
         reject({ kind: "conflict", version: note.version, theirCopy: null });
       const named = properties(note.text).get("type") ?? refuse("the note has no type");
       const made = checked(typeNamed(named), name, value, today);
-      const text = setLine(note.text, made.name, made.value);
-      if (text !== note.text) notes.save(path, text, note.version);
+      let text = setLine(note.text, made.name, made.value);
+      if (text !== note.text) {
+        text = automate(note.text, text, today);
+        notes.save(path, text, note.version);
+      }
       return { ...note, text, version: notes.version(text) };
     },
   } satisfies { [C in Command]?: (args: never) => unknown };
