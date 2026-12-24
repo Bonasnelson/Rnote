@@ -26,6 +26,7 @@ I want to write Markdown source that is easy to scan.
 - Headings, emphasis, lists, quotes, code, links and `[[links]]` are highlighted. Markup stays visible.
 - Highlighting never changes the file.
 - Undo and redo work per note. Long lines wrap.
+- A toolbar above the note adds or removes the marks for headings, lists, bold, italic, strikethrough, links, a table and clear formatting. Bold, italic and link also have shortcuts. Each press is one undo step and never touches front matter or code blocks.
 - Zoom in, out and reset with Ctrl+plus, Ctrl+minus and Ctrl+0.
 
 ## 4. Find and replace

@@ -21,3 +21,11 @@ it("f6_order_includes_bar", () => {
   expect(nextZone(all, undefined, 1)).toBe("tabs");
   expect(nextZone(all, undefined, -1)).toBe("margin");
 });
+
+it("f6_reaches_the_toolbar", () => {
+  const all = ["note", "toolbar", "tabs", "problem", "list"] as const;
+  expect(nextZone(all, "list", 1)).toBe("toolbar");
+  expect(nextZone(all, "toolbar", 1)).toBe("problem");
+  expect(nextZone(all, "problem", -1)).toBe("toolbar");
+  expect(nextZone(["tabs", "toolbar", "note"], "note", -1)).toBe("toolbar");
+});

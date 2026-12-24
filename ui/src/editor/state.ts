@@ -4,6 +4,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState, type Extension, type StateEffect, type Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { frontMatterEnd, highlighter } from "./decorate";
+import { formatKeymap } from "./format";
 import { theme } from "./theme";
 
 export function createState(text: string, extra: Extension = []): EditorState {
@@ -11,7 +12,7 @@ export function createState(text: string, extra: Extension = []): EditorState {
     doc: text,
     extensions: [
       history(),
-      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+      keymap.of([...formatKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage }),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ "aria-label": "Note text" }),

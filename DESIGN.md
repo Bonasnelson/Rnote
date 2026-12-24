@@ -72,7 +72,7 @@ Flat. Areas differ by tone. One shadow only, for things that float: completion, 
 ## Components
 No component library. Disabled controls use `muted` text and a `border` outline. A tab or note needing attention shows a warning icon. The problem bar spans the column, with icon, words and buttons, no side stripe. The status line's "Menu" button opens the command list. Icons: Fluent UI System Icons, regular weight, always with a name for screen readers. Hit targets at least 24px.
 Graph: current note is a larger accent dot, neighbours are muted dots, a missing note is a dashed ring labelled "(missing)". Every neighbour has a text label; the current note is labelled too. The backlink and link lists carry the same information.
-No toolbar. Each screen has at most one primary button.
+Formatting toolbar: one row on `panel` above the note and its problem bar, with a `border` line below; 32px icon buttons without outlines, `surface` on hover; Heading and List open a menu and carry a chevron. It wraps in narrow windows and is hidden with no note open. Each screen has at most one primary button.
 
 ## Do's and Don'ts
 - Do keep the margin as annotations on the page: no cards, no boxes around entries.

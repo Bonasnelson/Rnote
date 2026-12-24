@@ -9,7 +9,7 @@ export function chord(event: Pressed): string {
 }
 
 /** The areas F6 moves between, in order. */
-export const zones = ["tabs", "list", "problem", "note", "margin"] as const;
+export const zones = ["tabs", "list", "toolbar", "problem", "note", "margin"] as const;
 export type Zone = (typeof zones)[number];
 
 export function nextZone(present: readonly Zone[], from: string | undefined, by: 1 | -1): Zone | undefined {

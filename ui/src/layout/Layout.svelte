@@ -23,6 +23,7 @@
   const inside: Record<Zone, string> = {
     tabs: '[aria-selected="true"]',
     list: '[role="tree"]',
+    toolbar: '[tabindex="0"]',
     problem: "button",
     note: ".cm-content",
     margin: "button",

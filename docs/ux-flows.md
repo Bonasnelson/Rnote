@@ -6,7 +6,7 @@ Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. Approved
 | Screen | Holds | Opens from |
 |---|---|---|
 | Start | "Choose folder", recent folders, notices about folders | first run, or no usable folder |
-| Main | tabs under the Windows title bar, file list, note, margin, status line | a folder |
+| Main | tabs under the Windows title bar, file list, formatting toolbar, note, margin, status line | a folder |
 | Search (in the file list's place) | query, results | Ctrl+Shift+F |
 | Quick switcher (floating) | query, note names | Ctrl+P |
 | New note (floating) | name field, target folder | Ctrl+N, or following a link whose name cannot be used |
@@ -109,8 +109,9 @@ A name that cannot be used says why under the field: "A file name cannot contain
 | Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W | Next tab, previous tab, close tab |
 | Ctrl+Enter | Open the link under the caret |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
+| Ctrl+B / Ctrl+I / Ctrl+K | Bold / italic / link, in the note |
 | Ctrl+plus, minus, 0 | Zoom note text, column and gutter; remembered |
-| F6 / Shift+F6 | Move between tabs, file list, problem bar, note, margin |
+| F6 / Shift+F6 | Move between tabs, file list, toolbar, problem bar, note, margin |
 | Ctrl+Shift+E | File list: open and focus; press again to close |
 | Ctrl+Shift+M | Margin: open and focus; press again to close |
 | F2 | Rename the note selected in the file list, or the current note |
@@ -120,7 +121,7 @@ A name that cannot be used says why under the field: "A file name cannot contain
 | Ctrl+Shift+O / Ctrl+, | Choose folder / settings |
 | Esc | Close the topmost floating thing and return to the note |
 
-No Ctrl+Alt shortcuts: on many keyboards AltGr sends the same keys. Tab indents inside the note; F6 is the way out.
+No Ctrl+Alt shortcuts: on many keyboards AltGr sends the same keys. Tab indents inside the note; F6 is the way out. The toolbar is one Tab stop: Left, Right, Home and End move between its buttons, Enter presses one and focus returns to the note.
 
 ## Local graph
 - **Data:** the current note and its direct neighbours, in either direction. "Show 2 steps" adds their neighbours.

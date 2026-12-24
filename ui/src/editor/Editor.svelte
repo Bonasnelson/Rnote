@@ -2,6 +2,7 @@
   import { isolateHistory, redo, undo } from "@codemirror/commands";
   import { EditorView } from "@codemirror/view";
   import { onMount, untrack } from "svelte";
+  import { applyFormat, type Format } from "./format";
   import { noteShelf } from "./state";
   import { zoomed } from "./zoom";
 
@@ -71,6 +72,11 @@
   }
   export const undoEdit = () => view && undo(view);
   export const redoEdit = () => view && redo(view);
+  export const format = (what: Format) => {
+    if (!view || view.composing) return;
+    applyFormat(view, what);
+    view.focus();
+  };
   export const rename = (from: string, to: string) => shelf.rename(from, to);
   export const zoomBy = (how: "in" | "out" | "reset") => onzoom(zoomed(zoom, how));
 

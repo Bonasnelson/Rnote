@@ -6,6 +6,7 @@
   import Ask from "./dialogs/Ask.svelte";
   import { letGo, type Choice, type Question } from "./dialogs/leave";
   import Editor from "./editor/Editor.svelte";
+  import Toolbar from "./editor/Toolbar.svelte";
   import type { Engine } from "./engine/engine";
   import FileList from "./files/FileList.svelte";
   import { createLibrary, emptyPage, type Library } from "./files/library";
@@ -77,6 +78,8 @@
   /** What is known about each open tab. */
   let docs = $state.raw(new Map<string, Doc>());
   const active = $derived(tabs.active ? docs.get(tabs.active) : undefined);
+  /** The note on screen can be read but not changed. */
+  const locked = $derived(!!active?.note?.readOnly || (!!tabs.active && isTheirs(tabs.active)));
   const reading = new Map<string, Promise<void>>();
   /** Recovery copies from before, until their note's tab has read them. */
   const copies = new Map<string, Recovered>();
@@ -393,6 +396,9 @@
     // With no note on screen the view still holds the last one, out of sight.
     { label: "Undo", gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
     { label: "Redo", keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
+    { label: "Bold", gap: true, keys: "Ctrl+B", run: () => active?.note && editor?.format("bold") },
+    { label: "Italic", keys: "Ctrl+I", run: () => active?.note && editor?.format("italic") },
+    { label: "Link", keys: "Ctrl+K", run: () => active?.note && editor?.format("link") },
     { label: "Next tab", gap: true, keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
@@ -406,7 +412,7 @@
   ];
 
   /** The editor handles these itself, and only while it has the focus. */
-  const editorKeys = ["Ctrl+0", "Ctrl+Z", "Ctrl+Y"];
+  const editorKeys = ["Ctrl+0", "Ctrl+Z", "Ctrl+Y", "Ctrl+B", "Ctrl+I", "Ctrl+K"];
 
   function onkeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || (event.target as Element).closest?.("dialog")) return;
@@ -465,6 +471,9 @@
     <p class="empty page">Opening…</p>
   {/if}
   <div class="column">
+    {#if active?.note}
+      <Toolbar {locked} onformat={(what) => editor?.format(what)} />
+    {/if}
     {#if lost && active?.note && empty}
       <Bar
         name="Notes folder"
@@ -485,7 +494,7 @@
         path={active?.note ? tabs.active! : undefined}
         text={active?.note?.text}
         caret={active?.caret}
-        readOnly={!!active?.note?.readOnly || (!!tabs.active && isTheirs(tabs.active))}
+        readOnly={locked}
         zoom={look.zoom}
         onzoom={(zoom) => onlook({ ...look, zoom })}
         onedit={saver.edited}
