@@ -14,6 +14,7 @@ import table from "@fluentui/svg-icons/icons/table_16_regular.svg?raw";
 import clearFormatting from "@fluentui/svg-icons/icons/text_clear_formatting_16_regular.svg?raw";
 import app from "@fluentui/svg-icons/icons/note_20_regular.svg?raw";
 import paste from "@fluentui/svg-icons/icons/clipboard_paste_16_regular.svg?raw";
+import snip from "@fluentui/svg-icons/icons/screenshot_16_regular.svg?raw";
 import compose from "@fluentui/svg-icons/icons/compose_16_regular.svg?raw";
 import add from "@fluentui/svg-icons/icons/add_16_regular.svg?raw";
 import search from "@fluentui/svg-icons/icons/search_16_regular.svg?raw";
@@ -55,6 +56,7 @@ export const icons = {
   app,
   compose,
   paste,
+  snip,
   add,
   search,
   panelLeft,

@@ -469,6 +469,20 @@
     return undefined;
   }
 
+  /** Opens the Windows snip overlay. The snip lands on the clipboard and is pasted like any picture. */
+  async function capture() {
+    const at = tabs.active!;
+    if (library.status !== "ready") return refuse(at, "To keep a capture, first save the note into a folder (Ctrl+S).", false);
+    edit((to) => to.focus());
+    try {
+      await openUrl("ms-screenclip:");
+      refuse(at, "Select an area, then press Ctrl+V to paste it here.", false);
+    } catch (error) {
+      console.warn(error);
+      refuse(at, "Press Win+Shift+S, select an area, then press Ctrl+V to paste it here.", false);
+    }
+  }
+
   /** A pasted picture goes into the folder's attachments; the note gets its path. */
   async function savePicture(picture: Blob) {
     const at = tabs.active!;
@@ -477,7 +491,10 @@
       return null;
     }
     try {
-      return (await engine.call("save_image", { data: await base64(picture) })) as string;
+      const saved = (await engine.call("save_image", { data: await base64(picture) })) as string;
+      // A hint about pasting has done its work.
+      if (refused?.at === at && !refused.failure) refused = undefined;
+      return saved;
     } catch (error) {
       refuse(at, `Picture not pasted. ${reason(error)}`);
       return null;
@@ -921,6 +938,7 @@
   const commands: Command[] = [
     { label: "New note", icon: icons.compose, keys: "Ctrl+N", run: newDraft },
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
+    { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
     { label: "Open folder", icon: icons.folder, keys: "Ctrl+Shift+O", run: () => choose() },
     { label: "Go to note", icon: icons.goTo, keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
