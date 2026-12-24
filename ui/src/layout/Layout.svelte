@@ -23,7 +23,7 @@
   const inside: Record<Zone, string> = {
     tabs: '[aria-selected="true"]',
     list: '[role="tree"]',
-    cards: '[role="listbox"]',
+    cards: '[role="combobox"], [role="listbox"]',
     toolbar: '[tabindex="0"]',
     problem: "button",
     note: ".cm-content",
@@ -69,6 +69,11 @@
     const el = panel === "list" ? listEl : marginEl;
     if (!el || el.contains(document.activeElement)) await flip(panel);
     else enter(panel, el);
+  }
+
+  /** Opens a panel if it is closed, and leaves an open one as it is. */
+  export async function reveal(panel: Panel) {
+    if (!(panel === "list" ? listEl : marginEl)) await flip(panel);
   }
 
   /** Puts away a panel that is over the page. */

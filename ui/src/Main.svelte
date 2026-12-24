@@ -31,6 +31,7 @@
   import Bar from "./problems/Bar.svelte";
   import { bar, theirsBar, type Answer, type Bar as Notice } from "./problems/bars";
   import { createSaver } from "./save/saver";
+  import Search from "./search/Search.svelte";
   import Settings from "./settings/Settings.svelte";
   import type { Look, Recent, Saved, Tab, TagColor } from "./start/shell";
   import { close, cycle, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
@@ -352,6 +353,27 @@
   async function openAt(at: string, line: number) {
     await openNote(at);
     if (tabs.active === at && docs.get(at)?.note) editor?.goToLine(line);
+  }
+
+  let searching = $state(false);
+  /** What was last searched for; it is still there when the search is opened again. */
+  let sought = $state("");
+  let finder = $state<Search>();
+
+  async function search() {
+    if (library.status === "none" || library.status === "unreadable") return;
+    searching = true;
+    await layout.reveal("list");
+    await tick();
+    finder?.focus();
+  }
+
+  async function showFiles() {
+    if (searching) {
+      searching = false;
+      await tick();
+    }
+    await layout.show("list");
   }
 
   let following = false;
@@ -679,6 +701,7 @@
     { label: "Save now", keys: "Ctrl+S", run: saveNow },
     { label: "Open folder", keys: "Ctrl+Shift+O", run: () => choose() },
     { label: "Go to note", keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
+    { label: "Search all notes", keys: "Ctrl+Shift+F", run: () => void search() },
     // With no note on screen the view still holds the last one, out of sight.
     { label: "Undo", gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
     { label: "Redo", keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
@@ -690,7 +713,7 @@
     { label: "Next tab", gap: true, keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
-    { label: "File list", gap: true, keys: "Ctrl+Shift+E", run: () => layout.show("list") },
+    { label: "File list", gap: true, keys: "Ctrl+Shift+E", run: () => void showFiles() },
     { label: "Links", keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
     { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
     { label: "Previous area", keys: "Shift+F6", run: () => layout.cycle(-1) },
@@ -845,6 +868,7 @@
           onpick={(at) => {
             picked = at;
             chosenTag = "";
+            searching = false;
           }}
         />
         <List
@@ -852,13 +876,30 @@
           colors={tagColors}
           chosen={chosenTag}
           skipped={index?.state === "ready" ? index.skipped : 0}
-          onpick={(key) => (chosenTag = key)}
+          onpick={(key) => {
+            chosenTag = key;
+            searching = false;
+          }}
         />
       {/if}
     </Sidebar>
     {#if library.status !== "none" && library.status !== "unreadable"}
       <!-- Another folder's card text is not this one's. -->
       {#key library.path}
+        {#if searching}
+          <Search
+            bind:this={finder}
+            {engine}
+            changed={linked}
+            bind:query={sought}
+            onopen={openAt}
+            onclose={async () => {
+              searching = false;
+              await tick();
+              layout.focusZone("cards");
+            }}
+          />
+        {:else}
         <NoteCards
           {engine}
           {library}
@@ -870,6 +911,7 @@
           bind:selected
           onopen={openNote}
         />
+        {/if}
       {/key}
     {/if}
   {/snippet}
