@@ -107,7 +107,10 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
 
 pub fn setup(app: &mut App) -> tauri::Result<()> {
     // %APPDATA%\RNotes, as the architecture names it.
-    let data = app.path().config_dir()?.join("RNotes");
+    let data = crate::data_dir(
+        std::env::var_os("RNOTES_DATA_DIR"),
+        app.path().config_dir()?,
+    );
     let store = Store::open(data.join("session.json"));
     app.manage(Drafts::new(data.join("drafts.json")));
     if let Some(window) = app.get_webview_window("main") {

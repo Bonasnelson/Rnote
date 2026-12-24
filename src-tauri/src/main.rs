@@ -3,7 +3,17 @@
 mod commands;
 mod session;
 
+use std::{ffi::OsString, path::PathBuf};
 use tauri::{Manager, WebviewWindow};
+
+/// Where data is kept. A debug build takes `RNOTES_DATA_DIR` instead when it is
+/// set, so that a test run never opens the real session.
+fn data_dir(given: Option<OsString>, base: PathBuf) -> PathBuf {
+    match given.filter(|path| cfg!(debug_assertions) && !path.is_empty()) {
+        Some(path) => path.into(),
+        None => base.join("RNotes"),
+    }
+}
 
 fn main() {
     let engine_commands = commands::handler();
@@ -54,4 +64,21 @@ fn disable_browser_shortcuts(window: &WebviewWindow) -> tauri::Result<()> {
             eprintln!("browser shortcuts stay on: {error}");
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_debug_run_can_use_its_own_data_folder() {
+        let base = || PathBuf::from("base");
+        let usual = base().join("RNotes");
+        assert_eq!(
+            data_dir(Some("other".into()), base()),
+            PathBuf::from("other")
+        );
+        assert_eq!(data_dir(Some("".into()), base()), usual);
+        assert_eq!(data_dir(None, base()), usual);
+    }
 }

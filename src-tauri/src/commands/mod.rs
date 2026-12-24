@@ -69,7 +69,8 @@ fn engine(app: &AppHandle) -> Result<Shared, EngineError> {
             message: error.to_string(),
         })?;
     let (send, receive) = mpsc::channel();
-    let made = Arc::new(Mutex::new(Engine::new(data.join("RNotes"), move || {
+    let data = crate::data_dir(std::env::var_os("RNOTES_DATA_DIR"), data);
+    let made = Arc::new(Mutex::new(Engine::new(data, move || {
         let _ = send.send(());
     })));
     // False if another command got there first; this one is then dropped.

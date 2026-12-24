@@ -41,11 +41,11 @@ Builds on the untitled-notes plan (`2026-12-23-untitled-notes.md`): a new note n
   Verify: `npm run check` -> 0 errors; in the browser, both themes, 1440x900, 720x480 and 360x640: "Create" and Ctrl+N open the same thing, Tab and F6 reach the tree and "Create", no sideways scroll, no console errors
   Done: `npm run check` -> 210 files, 0 errors; browser 1440x900, 720x480, 360x640, both themes: Tab from the tree reaches "Create", F6 cycles the zones, marks hang in line, no sideways scroll, no console errors. A problem bar's first answer is still blue beside "Create"
 
-- [ ] 4. Whole check
+- [x] 4. Whole check
   Files: `docs/requirements/PRD.md` only if it describes the look or the sidebar
   Test: the whole suite
   Verify: `npm test`, `npm run check`, `npm run build` -> pass; `npm run tauri dev` -> marks hang in line in the real window, and an open tab with unsaved text and the theme setting behave as before
-  So far: `npm test` -> 126 passed; `npm run check` -> 0 errors; `npm run build` -> built; in the desktop window headings, numbered and bulleted marks hang and their words align with the prose (x=292); Dark on a light system, an empty folder and a long folder name at 720x480 checked in the browser. Left: an unsaved tab and the theme setting in the desktop window.
+  So far: `npm test` -> 126 passed; `npm run check` -> 0 errors; `npm run build` -> built; in the desktop window headings, numbered and bulleted marks hang and their words align with the prose (x=292); Dark on a light system, an empty folder and a long folder name at 720x480 checked in the browser. Desktop window with a test data folder, 2026-12-24: an unsaved tab and the Dark setting survive closing and reopening.
 
 ## Review focus
 - `###### `, `99. `, `> > - ` and tab-indented items in Segoe UI -> the marks still hang and the words stay aligned; tested in task 2
