@@ -41,6 +41,8 @@
   import Bar from "./problems/Bar.svelte";
   import { bar, theirsBar, withoutCopies, type Answer, type Bar as Notice } from "./problems/bars";
   import { isFile, withFiles } from "./save/outside";
+  import History from "./history/History.svelte";
+  import { restore as putVersion } from "./history/restore";
   import { createSaver } from "./save/saver";
   import Search from "./search/Search.svelte";
   import Settings from "./settings/Settings.svelte";
@@ -567,6 +569,16 @@
   /** The file whose links the margin shows. */
   /** A single file is not in the folder, so it has no links or graph to show. */
   const hasMargin = $derived(counted && !!active?.note && !isFile(tabs.active!));
+
+  /** The note whose earlier versions are on screen. */
+  let history = $state.raw<string>();
+  /** Only notes of the folder have them kept. */
+  const hasHistory = (at: string) => library.status === "ready" && !isDraft(at) && !isFile(at) && !isTheirs(at);
+  async function showHistory(at: string | undefined) {
+    if (!at || !hasHistory(at)) return;
+    await openNote(at, false);
+    if (tabs.active === at && docs.get(at)?.note) history = at;
+  }
   const linksOf = $derived(
     tabs.active && active?.note && !isDraft(tabs.active) && !isFile(tabs.active) ? realPath(tabs.active) : undefined,
   );
@@ -996,6 +1008,7 @@
     { label: "Go to note", icon: icons.goTo, keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
     { label: "Search all notes", icon: icons.search, keys: "Ctrl+Shift+F", run: () => void search() },
     { label: "Settings", icon: icons.settings, keys: "Ctrl+,", run: () => (settings = true) },
+    { label: "History", icon: icons.history, run: () => void showHistory(meant()) },
     { label: "Rename note", icon: icons.rename, keys: "F2", run: () => void change(renameNote, meant()) },
     { label: "Delete note", icon: icons.trash, keys: "Ctrl+Shift+Delete", run: () => void change(deleteNote, meant()) },
     // With no note on screen the view still holds the last one, out of sight.
@@ -1260,6 +1273,7 @@
           onopen={openNote}
           onrename={(at) => void change(renameNote, at)}
           ondelete={(at) => void change(deleteNote, at)}
+          onhistory={(at) => void showHistory(at)}
         />
         {/if}
       {/key}
@@ -1295,7 +1309,20 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))))} anchor={menu} onclose={() => (menu = undefined)} />
+{/if}
+{#if history}
+  {const at = $derived(history)}
+  <History
+    {engine}
+    path={at}
+    name={noteName(at)}
+    {locked}
+    onrestore={(text) =>
+      // Closed with Esc and another tab picked: its text is not this note's to replace.
+      putVersion(engine, saver, at, text, (next) => tabs.active === at && editor?.replace(next))}
+    onclose={() => (history = undefined)}
+  />
 {/if}
 {#if switching}
   <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />

@@ -19,6 +19,7 @@ import exportPage from "@fluentui/svg-icons/icons/arrow_export_ltr_16_regular.sv
 import graph from "@fluentui/svg-icons/icons/organization_16_regular.svg?raw";
 import compose from "@fluentui/svg-icons/icons/compose_16_regular.svg?raw";
 import openFile from "@fluentui/svg-icons/icons/document_arrow_up_16_regular.svg?raw";
+import history from "@fluentui/svg-icons/icons/history_16_regular.svg?raw";
 import add from "@fluentui/svg-icons/icons/add_16_regular.svg?raw";
 import search from "@fluentui/svg-icons/icons/search_16_regular.svg?raw";
 import panelLeft from "@fluentui/svg-icons/icons/panel_left_16_regular.svg?raw";
@@ -59,6 +60,7 @@ export const icons = {
   app,
   compose,
   openFile,
+  history,
   paste,
   snip,
   graph,

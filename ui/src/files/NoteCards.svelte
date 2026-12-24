@@ -12,7 +12,7 @@
   import type { Library } from "./library";
   import { idsFor, shown, title } from "./tree";
 
-  let { engine, library, folder, only, tags, colors, current, selected = $bindable(), onopen, onrename, ondelete }: {
+  let { engine, library, folder, only, tags, colors, current, selected = $bindable(), onopen, onrename, ondelete, onhistory }: {
     engine: Engine;
     library: Library;
     folder: string;
@@ -26,6 +26,7 @@
     onopen: (path: string) => void;
     onrename: (path: string) => void;
     ondelete: (path: string) => void;
+    onhistory: (path: string) => void;
   } = $props();
 
   /** The note whose context menu is open. */
@@ -222,6 +223,7 @@
   <Menu
     heading={title(path)}
     commands={[
+      { label: "History", run: () => onhistory(path) },
       { label: "Rename", keys: "F2", run: () => onrename(path) },
       { label: "Delete", keys: "Delete", run: () => ondelete(path) },
     ]}
