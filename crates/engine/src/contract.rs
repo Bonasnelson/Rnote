@@ -790,6 +790,8 @@ pub enum Call {
     SaveRecording {
         data: String,
     },
+    /// Scans pages with the first scanner into "attachments".
+    Scan {},
     SaveImage {
         data: String,
     },
@@ -910,6 +912,7 @@ pub struct Results {
     pub save_image: String,
     pub attach: Vec<String>,
     pub save_recording: String,
+    pub scan: Vec<String>,
     pub clip_page: NoteVersion,
     pub ai_settings: AiSettings,
     pub ai_configure: AiSettings,

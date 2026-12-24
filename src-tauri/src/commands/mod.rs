@@ -6,6 +6,7 @@ mod ai_key;
 mod clipper;
 mod fetch;
 mod media;
+mod words;
 
 pub use media::serve as serve_media;
 use rnotes_engine::{contract::*, engine::Engine};
@@ -60,6 +61,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         save_image,
         attach,
         save_recording,
+        scan,
         clip_page,
         ai_settings,
         ai_configure,
@@ -120,6 +122,8 @@ fn engine(app: &AppHandle) -> Result<Shared, EngineError> {
     })));
     // False if another command got there first; this one is then dropped.
     if app.manage(made.clone()) {
+        let reader = made.clone();
+        thread::spawn(move || words::run(&reader));
         let app = app.clone();
         thread::spawn(move || report(&app, &made, &receive));
     }
@@ -513,6 +517,21 @@ async fn attach(
 #[tauri::command]
 async fn save_recording(app: AppHandle, data: String) -> Result<String, EngineError> {
     lock(&engine(&app)?).save_recording(&data)
+}
+
+#[tauri::command]
+async fn scan(app: AppHandle) -> Result<Vec<String>, EngineError> {
+    let engine = engine(&app)?;
+    let folder = lock(&engine).folder_root()?;
+    // The lock is not held while the scanner works.
+    let pages = rnotes_engine::scan::pages()?;
+    let mut engine = lock(&engine);
+    if engine.folder_root()? != folder {
+        return Err(EngineError::Other {
+            message: "Another folder was opened during the scan.".into(),
+        });
+    }
+    pages.iter().map(|page| engine.keep_scan(page)).collect()
 }
 
 #[tauri::command]

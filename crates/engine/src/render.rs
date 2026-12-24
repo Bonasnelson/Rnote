@@ -131,7 +131,7 @@ fn player(kind: Kind, address: &str) -> String {
 
 /// A target as meant. In a table the alias bar is written `\|`, which leaves
 /// the backslash behind.
-fn unescaped(target: &str) -> &str {
+pub(crate) fn unescaped(target: &str) -> &str {
     target.strip_suffix('\\').unwrap_or(target).trim()
 }
 

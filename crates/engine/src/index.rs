@@ -14,14 +14,14 @@ use rusqlite::{Connection, ErrorCode};
 use crate::{
     contract::{Counted, IndexState, MatchLine, NoteTags, SearchHit, SearchResults},
     folder::{Folder, is_online_only},
-    links, note, properties, search, tags,
+    links, note, ocr, properties, search, tags,
 };
 
 /// Each key of a note's front matter with its value, as `properties::read` gives them.
 pub(crate) type Properties = Vec<(String, Option<String>)>;
 
 /// Raise it when the tables or what is read from a note change.
-const VERSION: i32 = 4;
+const VERSION: i32 = 5;
 /// How long one turn holds the engine, so that a save waits no longer.
 const TURN: Duration = Duration::from_millis(15);
 
@@ -49,7 +49,7 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
     // Not the whole file: checking the search table reads every note's text,
     // half a second at 5,000 notes. Damage there is met by `search`.
     if version == VERSION {
-        for table in ["note", "link", "tag", "property"] {
+        for table in ["note", "link", "tag", "property", "picture", "words"] {
             let check = format!("PRAGMA quick_check({table})");
             let sound: String = db.query_row(&check, [], |row| row.get(0))?;
             if sound != "ok" {
@@ -74,6 +74,10 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
              CREATE INDEX tag_path ON tag (path);
              CREATE TABLE property (path TEXT, name TEXT, value TEXT);
              CREATE INDEX property_path ON property (path);
+             CREATE TABLE picture (note TEXT, path TEXT, line INTEGER);
+             CREATE INDEX picture_note ON picture (note);
+             CREATE TABLE words (path TEXT PRIMARY KEY, size INTEGER,
+                                 written INTEGER, text TEXT);
              PRAGMA user_version = {VERSION};
              COMMIT;"
         ))?;
@@ -267,6 +271,8 @@ impl Index {
             .execute([path])?;
         db.prepare_cached("DELETE FROM property WHERE path = ?1")?
             .execute([path])?;
+        db.prepare_cached("DELETE FROM picture WHERE note = ?1")?
+            .execute([path])?;
         db.prepare_cached("DELETE FROM body WHERE rowid = (SELECT id FROM note WHERE path = ?1)")?
             .execute([path])?;
         db.prepare_cached("DELETE FROM note WHERE path = ?1")?
@@ -323,12 +329,47 @@ impl Index {
         for (name, value) in properties::read(&text) {
             insert.execute((path, name, value))?;
         }
+        for picture in ocr::embedded(folder, path, &text) {
+            db.prepare_cached("INSERT INTO picture VALUES (?1, ?2, ?3)")?
+                .execute((path, &picture.name, picture.line))?;
+            // Words read from a file since replaced are no longer its words.
+            db.prepare_cached(
+                "DELETE FROM words WHERE path = ?1 AND (size <> ?2 OR written <> ?3)",
+            )?
+            .execute((
+                &picture.name,
+                picture.stamp.0 as i64,
+                picture.stamp.1 as i64,
+            ))?;
+        }
         db.prepare_cached("INSERT INTO note (path, size, written) VALUES (?1, ?2, ?3)")?
             .execute((path, stamp.0 as i64, stamp.1 as i64))?;
         db.prepare_cached("INSERT INTO body (rowid, text) VALUES (?1, ?2)")?
             .execute((db.last_insert_rowid(), &text))?;
         self.stamps.insert(path.to_owned(), stamp);
         Ok(())
+    }
+
+    /// A picture some note embeds whose words are not known yet.
+    pub fn unread(&self) -> Option<String> {
+        if self.indexing() || self.failed.is_some() {
+            return None;
+        }
+        let db = self.db.as_ref()?;
+        let mut query = db
+            .prepare_cached(
+                "SELECT path FROM picture WHERE path NOT IN (SELECT path FROM words) LIMIT 1",
+            )
+            .ok()?;
+        query.query_row([], |row| row.get(0)).ok()
+    }
+
+    pub fn keep_words(&mut self, picture: &str, stamp: (u64, u64), words: &str) {
+        self.write(|_, db| {
+            db.prepare_cached("INSERT OR REPLACE INTO words VALUES (?1, ?2, ?3, ?4)")?
+                .execute((picture, stamp.0 as i64, stamp.1 as i64, words))?;
+            Ok(())
+        });
     }
 
     /// Every link written with this name: the note, the target and the line.
@@ -479,11 +520,30 @@ fn fill(
         .query_map([wanted.join(" ")], pick)?
         .collect::<rusqlite::Result<_>>()?
     };
+    // A part may be in a picture the note embeds, which `body` does not hold.
+    if !wanted.is_empty() {
+        let mut pictured = db.prepare_cached(
+            "SELECT note.id, note.path FROM picture
+             JOIN words ON words.path = picture.path
+             JOIN note ON note.path = picture.note WHERE words.text <> ''",
+        )?;
+        for note in pictured.query_map([], pick)? {
+            notes.push(note?);
+        }
+    }
     notes.sort_by_cached_key(|(_, path)| path.to_lowercase());
+    notes.dedup();
     let mut read = db.prepare_cached("SELECT text FROM body WHERE rowid = ?1")?;
+    let mut words = db.prepare_cached(
+        "SELECT picture.line, words.text FROM picture JOIN words ON words.path = picture.path
+         WHERE picture.note = ?1 AND words.text <> '' ORDER BY picture.line",
+    )?;
     for (id, path) in notes {
         let text: String = read.query_row([id], |row| row.get(0))?;
-        let Some(lines) = search::lines(&text, parts) else {
+        let pictured: Vec<(u32, String)> = words
+            .query_map([&path], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let Some(lines) = search::lines(&text, &pictured, parts) else {
             continue;
         };
         if results.notes.len() == limit {

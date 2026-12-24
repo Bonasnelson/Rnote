@@ -18,6 +18,7 @@ mod links;
 pub mod media;
 pub mod names;
 pub mod note;
+pub mod ocr;
 mod properties;
 mod query;
 pub mod recovery;
@@ -27,6 +28,7 @@ mod rename;
 #[cfg(test)]
 mod rename_tests;
 mod render;
+pub mod scan;
 mod search;
 mod single;
 mod store;

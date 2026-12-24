@@ -9,10 +9,10 @@ use crate::{
     image::{self, Pictures},
     index::Index,
     links::{Names, name_key},
-    media, note, query, recovery,
+    media, note, ocr, query, recovery,
     recovery::Recovery,
     recycle::recycle,
-    relate, rename, render, single, store, types, views,
+    relate, rename, render, scan, single, store, types, views,
     watch::{Watch, notifier},
     write,
 };
@@ -497,6 +497,22 @@ impl Engine {
 
     pub fn save_image(&mut self, data: &str) -> Answer<String> {
         image::save(&self.open()?.folder, data)
+    }
+
+    /// Keeps a scanned page among the attachments.
+    pub fn keep_scan(&mut self, page: &scan::Page) -> Answer<String> {
+        image::keep(&self.open()?.folder, &page.bytes, "scan", page.extension)
+    }
+
+    pub fn unread_picture(&mut self) -> Option<ocr::Unread> {
+        let open = self.open.as_mut()?;
+        ocr::unread(&open.folder, &mut open.index)
+    }
+
+    pub fn keep_words(&mut self, picture: &ocr::Unread, words: &str) {
+        if let Some(open) = &mut self.open {
+            ocr::keep(&open.folder, &mut open.index, picture, words);
+        }
     }
 
     /// The open folder, to tell whether it is still the same one later.

@@ -348,6 +348,8 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       if (!data) return reject({ kind: "other", message: "This is not a sound recording." });
       return `attachments/recording-${Date.now()}.weba`;
     },
+    // The fake has no scanner: one page each time.
+    scan: () => [`attachments/scan-${Date.now()}.jpg`],
     save_copy: ({ path, text }) => {
       const stem = inside(path).replace(/\.md$/i, "");
       let n = 1;

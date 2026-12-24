@@ -44,12 +44,20 @@ pub(crate) fn parts(query: &str) -> Vec<Part> {
         .collect()
 }
 
-/// The first lines that hold a part, if every part is somewhere in `text`.
-pub(crate) fn lines(text: &str, parts: &[Part]) -> Option<Vec<MatchLine>> {
+/// The first lines that hold a part, if every part is somewhere in `text` or in
+/// the words of its pictures, each given with the line that embeds it.
+pub(crate) fn lines(
+    text: &str,
+    pictured: &[(u32, String)],
+    parts: &[Part],
+) -> Option<Vec<MatchLine>> {
     let mut found = vec![false; parts.len()];
     let mut lines = Vec::new();
     let (mut folded, mut from) = (String::new(), Vec::new());
-    for (number, line) in (1..).zip(text.split('\n')) {
+    let pictured = pictured
+        .iter()
+        .flat_map(|(number, words)| words.split('\n').map(|line| (*number, line)));
+    for (number, line) in (1..).zip(text.split('\n')).chain(pictured) {
         folded.clear();
         // For each byte of `folded`, where its character starts in the line.
         from.clear();
@@ -138,7 +146,7 @@ mod tests {
     use super::*;
 
     fn found(text: &str, query: &str) -> Option<usize> {
-        lines(text, &parts(query)).map(|lines| lines.len())
+        lines(text, &[], &parts(query)).map(|lines| lines.len())
     }
 
     #[test]
