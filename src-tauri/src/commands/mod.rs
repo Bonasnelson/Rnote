@@ -271,10 +271,8 @@ async fn note_names(app: AppHandle) -> Result<Vec<NoteName>, EngineError> {
 }
 
 #[tauri::command]
-async fn search(query: String, limit: u32) -> Result<SearchResults, EngineError> {
-    let _ = query;
-    let _ = limit;
-    Err(EngineError::NotAvailableYet)
+async fn search(app: AppHandle, query: String, limit: u32) -> Result<SearchResults, EngineError> {
+    lock(&engine(&app)?).search(&query, limit)
 }
 
 #[tauri::command]

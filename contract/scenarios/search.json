@@ -1,0 +1,68 @@
+{
+  "name": "search",
+  "phase": 3,
+  "folder": {
+    "files": {
+      "a.md": "Caf\u00e9 au lait\nc++ and go\n\ud83d\ude00 cafe\u0301 again",
+      "B.md": "a cafe\u0301\n",
+      "c.md": "say \"hi\" to the CAF\u00c9 team"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "search", "args": { "query": "cafe", "limit": 50 } },
+        "ok": {
+          "more": false,
+          "incomplete": false,
+          "notes": [
+            {
+              "path": "a.md",
+              "lines": [
+                { "line": 1, "text": "Caf\u00e9 au lait", "start": 0, "end": 4 },
+                { "line": 3, "text": "\ud83d\ude00 cafe\u0301 again", "start": 3, "end": 8 }
+              ]
+            },
+            { "path": "B.md", "lines": [{ "line": 1, "start": 2, "end": 7 }] },
+            { "path": "c.md", "lines": [{ "line": 1, "start": 16, "end": 20 }] }
+          ]
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "search", "args": { "query": "c++", "limit": 50 } },
+        "ok": { "notes": [{ "path": "a.md", "lines": [{ "line": 2, "start": 0, "end": 3 }] }] }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "search", "args": { "query": "GO caf\u00e9", "limit": 50 } },
+        "ok": { "notes": [{ "path": "a.md", "lines": [{ "line": 1 }, { "line": 2, "start": 8, "end": 10 }, { "line": 3 }] }] }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "search", "args": { "query": "\"au lait\"", "limit": 50 } },
+        "ok": { "notes": [{ "path": "a.md" }] }
+      }
+    },
+    { "call": { "request": { "command": "search", "args": { "query": "\"lait au\"", "limit": 50 } }, "ok": { "notes": [] } } },
+    { "call": { "request": { "command": "search", "args": { "query": "\"", "limit": 50 } }, "ok": { "notes": [], "more": false } } },
+    { "call": { "request": { "command": "search", "args": { "query": "  ", "limit": 50 } }, "ok": { "notes": [] } } },
+    { "call": { "request": { "command": "search", "args": { "query": "cafe", "limit": 1 } }, "ok": { "notes": [{ "path": "a.md" }], "more": true } } },
+    { "call": { "request": { "command": "create_note", "args": { "path": "d.md", "text": "a new caf\u00e9" } } } },
+    { "remove": { "path": "a.md" } },
+    { "event": { "name": "note_removed", "payload": { "path": "a.md" } } },
+    {
+      "call": {
+        "request": { "command": "search", "args": { "query": "cafe", "limit": 50 } },
+        "ok": { "notes": [{ "path": "B.md" }, { "path": "c.md" }, { "path": "d.md" }] }
+      }
+    },
+    { "call": { "request": { "command": "rebuild_index", "args": {} } } },
+    { "call": { "request": { "command": "search", "args": { "query": "cafe", "limit": 50 } }, "ok": { "incomplete": true } } }
+  ]
+}

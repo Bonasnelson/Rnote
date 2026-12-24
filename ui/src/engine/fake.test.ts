@@ -7,14 +7,14 @@ import { createFake } from "./fake";
 
 const scenarios = Object.values(
   import.meta.glob<Scenario>("../../../contract/scenarios/*.json", { eager: true, import: "default" }),
-).filter((s) => s.phase <= 2);
+).filter((s) => s.phase <= 3);
 
 const eventNames: (keyof Events)[] = [
   "note_changed", "note_removed", "list_changed", "folder_unavailable", "index_progress", "rename_progress",
 ];
 
 describe("scenarios", () => {
-  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(12));
+  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(13));
 
   it.each(scenarios)("$name", async (scenario) => {
     const fake = createFake(scenario.folder.files as Record<string, string>);
@@ -80,7 +80,7 @@ describe("switches", () => {
     await expect(save).rejects.toEqual({ kind: "read_only" });
   });
 
-  it.each(["rename_note", "search"] as Command[])("says %s is not available yet", async (command) => {
+  it.each(["rename_note", "graph"] as Command[])("says %s is not available yet", async (command) => {
     await expect(createFake({}).call(command, {} as never)).rejects.toEqual({ kind: "not_available_yet" });
   });
 });

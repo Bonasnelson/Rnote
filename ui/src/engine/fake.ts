@@ -8,6 +8,7 @@ import type { NameError } from "../../../contract/types/NameError";
 import type { Results } from "../../../contract/types/Results";
 import type { Args, Command, Engine } from "./engine";
 import { findLinks, nameKey, resolveLink } from "./links";
+import { searchLines } from "./search";
 import { readTags } from "./tags";
 
 type Recovery = { path: string; text: string; baseVersion: string; edit: number };
@@ -93,6 +94,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     return { state: "ready", value: value() };
   };
   const notes = () => [...files.keys()].filter((path) => /\.md$/i.test(path));
+  const byName = (a: string, b: string) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
 
   const handlers: Handlers = {
     open_folder: ({ path }) =>
@@ -152,7 +154,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     note_tags: () =>
       counted(() =>
         notes()
-          .sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))
+          .sort(byName)
           .flatMap((path) => {
             const { tags } = readTags(files.get(path)!);
             return tags.length ? [{ path, tags }] : [];
@@ -165,7 +167,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
         const all = notes();
         return all
           .filter((from) => from.toLowerCase() !== wanted)
-          .sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))
+          .sort(byName)
           .flatMap((from) =>
             findLinks(files.get(from)!)
               .filter(({ target }) => nameKey(target) === nameKey(path) && resolveLink(all, from, target).path.toLowerCase() === wanted)
@@ -180,6 +182,16 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
           .map(({ target }) => resolveLink(notes(), path, target))
           .filter((to) => !seen.has(to.path.toLowerCase()) && !!seen.add(to.path.toLowerCase()));
       }),
+    search: ({ query, limit }) => {
+      if (index.state === "failed") reject({ kind: "other", message: index.reason });
+      const found = notes()
+        .sort(byName)
+        .flatMap((path) => {
+          const lines = searchLines(files.get(path)!, query);
+          return lines ? [{ path, lines }] : [];
+        });
+      return { notes: found.slice(0, limit), more: found.length > limit, incomplete: index.state === "counting" };
+    },
     index_state: () => index,
     rebuild_index: () => {
       setIndex({ state: "counting", done: 0, total: notes().length });

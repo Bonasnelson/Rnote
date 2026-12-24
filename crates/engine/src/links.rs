@@ -94,7 +94,7 @@ fn code_ranges(text: &str) -> Vec<Range<usize>> {
 
 /// The line around `from..to`, and the columns of that stretch in it. A paragraph
 /// is one line, so a long one is cut, or each of its links would copy all of it.
-fn quote(line: &str, from: usize, to: usize) -> (String, u32, u32) {
+pub(crate) fn quote(line: &str, from: usize, to: usize) -> (String, u32, u32) {
     let (mut begin, mut end) = (0, line.len());
     if line.len() > 400 {
         begin = from.saturating_sub(150);

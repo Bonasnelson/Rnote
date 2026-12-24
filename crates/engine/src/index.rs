@@ -1,5 +1,5 @@
-//! What links to what, and which note has which tag. Kept in the app's own
-//! folder and made from the notes, so it can be thrown away at any time.
+//! What links to what, which note has which tag, and the text to search. Kept
+//! in the app's own folder and made from the notes, so it can be thrown away at any time.
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -9,16 +9,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-use rusqlite::Connection;
+use rusqlite::{Connection, ErrorCode};
 
 use crate::{
-    contract::{Counted, IndexState, MatchLine, NoteTags},
+    contract::{Counted, IndexState, MatchLine, NoteTags, SearchHit, SearchResults},
     folder::{Folder, is_online_only},
-    links, note, tags,
+    links, note, search, tags,
 };
 
 /// Raise it when the tables or what is read from a note change.
-const VERSION: i32 = 2;
+const VERSION: i32 = 3;
 /// How long one turn holds the engine, so that a save waits no longer.
 const TURN: Duration = Duration::from_millis(15);
 
@@ -40,16 +40,29 @@ pub(crate) struct Index {
 fn connect(file: &Path) -> rusqlite::Result<Connection> {
     let db = Connection::open(file)?;
     let version: i32 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    let sound: String = db.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
-    if sound != "ok" || !(version == 0 || version == VERSION) {
+    if !(version == 0 || version == VERSION) {
         return Err(rusqlite::Error::InvalidQuery);
+    }
+    // Not the whole file: checking the search table reads every note's text,
+    // half a second at 5,000 notes. Damage there is met by `search`.
+    if version == VERSION {
+        for table in ["note", "link", "tag"] {
+            let check = format!("PRAGMA quick_check({table})");
+            let sound: String = db.query_row(&check, [], |row| row.get(0))?;
+            if sound != "ok" {
+                return Err(rusqlite::Error::InvalidQuery);
+            }
+        }
     }
     // A lost last write is read from the notes again.
     db.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
     if version == 0 {
         db.execute_batch(&format!(
             "BEGIN;
-             CREATE TABLE note (path TEXT PRIMARY KEY, size INTEGER, written INTEGER);
+             CREATE TABLE note (id INTEGER PRIMARY KEY, path TEXT UNIQUE,
+                                size INTEGER, written INTEGER);
+             CREATE VIRTUAL TABLE body
+                 USING fts5(text, tokenize = 'trigram remove_diacritics 1');
              CREATE TABLE link (path TEXT, name TEXT, target TEXT,
                                 line INTEGER, text TEXT, start INTEGER, stop INTEGER);
              CREATE INDEX link_path ON link (path);
@@ -238,6 +251,8 @@ impl Index {
             .execute([path])?;
         db.prepare_cached("DELETE FROM tag WHERE path = ?1")?
             .execute([path])?;
+        db.prepare_cached("DELETE FROM body WHERE rowid = (SELECT id FROM note WHERE path = ?1)")?
+            .execute([path])?;
         db.prepare_cached("DELETE FROM note WHERE path = ?1")?
             .execute([path])?;
         Ok(())
@@ -288,8 +303,10 @@ impl Index {
         for name in tags::read(&text).unwrap_or_default() {
             insert.execute((path, name))?;
         }
-        db.prepare_cached("INSERT INTO note VALUES (?1, ?2, ?3)")?
+        db.prepare_cached("INSERT INTO note (path, size, written) VALUES (?1, ?2, ?3)")?
             .execute((path, stamp.0 as i64, stamp.1 as i64))?;
+        db.prepare_cached("INSERT INTO body (rowid, text) VALUES (?1, ?2)")?
+            .execute((db.last_insert_rowid(), &text))?;
         self.stamps.insert(path.to_owned(), stamp);
         Ok(())
     }
@@ -338,6 +355,33 @@ impl Index {
         Ok(notes)
     }
 
+    /// The notes that hold every part of `query`, by path, `limit` at most.
+    pub fn search(&mut self, query: &str, limit: usize) -> Result<SearchResults, String> {
+        if let Some(reason) = &self.failed {
+            return Err(reason.clone());
+        }
+        let mut results = SearchResults {
+            notes: Vec::new(),
+            more: false,
+            incomplete: !self.queue.is_empty(),
+        };
+        let parts = search::parts(query);
+        if let Some(db) = &self.db
+            && !parts.is_empty()
+            && let Err(error) = fill(db, &parts, limit, &mut results)
+        {
+            // A damaged index stops, so that rebuilding is offered.
+            if matches!(
+                error.sqlite_error_code(),
+                Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)
+            ) {
+                self.failed = Some(error.to_string());
+            }
+            return Err(error.to_string());
+        }
+        Ok(results)
+    }
+
     /// The targets written in one note, in order.
     pub fn targets(&self, path: &str) -> rusqlite::Result<Vec<String>> {
         let Some(db) = &self.db else {
@@ -347,6 +391,45 @@ impl Index {
             .query_map([path], |row| row.get(0))?
             .collect()
     }
+}
+
+fn fill(
+    db: &Connection,
+    parts: &[search::Part],
+    limit: usize,
+    results: &mut SearchResults,
+) -> rusqlite::Result<()> {
+    // Each part is a quoted string, so none of it is read as query syntax.
+    let wanted: Vec<String> = (parts.iter().filter(|part| part.indexed()))
+        .map(|part| format!("\"{}\"", part.written.replace('"', "\"\"")))
+        .collect();
+    let pick = |row: &rusqlite::Row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?));
+    let mut notes: Vec<(i64, String)> = if wanted.is_empty() {
+        db.prepare_cached("SELECT id, path FROM note")?
+            .query_map([], pick)?
+            .collect::<rusqlite::Result<_>>()?
+    } else {
+        db.prepare_cached(
+            "SELECT note.id, note.path FROM body JOIN note ON note.id = body.rowid
+             WHERE body MATCH ?1",
+        )?
+        .query_map([wanted.join(" ")], pick)?
+        .collect::<rusqlite::Result<_>>()?
+    };
+    notes.sort_by_cached_key(|(_, path)| path.to_lowercase());
+    let mut read = db.prepare_cached("SELECT text FROM body WHERE rowid = ?1")?;
+    for (id, path) in notes {
+        let text: String = read.query_row([id], |row| row.get(0))?;
+        let Some(lines) = search::lines(&text, parts) else {
+            continue;
+        };
+        if results.notes.len() == limit {
+            results.more = true;
+            break;
+        }
+        results.notes.push(SearchHit { path, lines });
+    }
+    Ok(())
 }
 
 fn stamps(db: &Connection) -> rusqlite::Result<HashMap<String, (u64, u64)>> {
@@ -592,6 +675,28 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_search_table_stops_the_index_until_it_is_rebuilt() {
+        let (notes, data) = setup("damaged-body", &[("a.md", "some words")]);
+        fill(&mut open(&notes, &data));
+        let db = Connection::open(index_file(&data)).unwrap();
+        db.execute_batch("UPDATE body_data SET block = x'ffffffff' WHERE id > 10")
+            .unwrap();
+        drop(db);
+
+        let mut engine = open(&notes, &data);
+        fill(&mut engine);
+        assert!(engine.search("words", 50).is_err());
+        assert!(matches!(
+            engine.index_state().unwrap(),
+            IndexState::Failed { .. }
+        ));
+
+        engine.rebuild_index().unwrap();
+        fill(&mut engine);
+        assert_eq!(engine.search("words", 50).unwrap().notes.len(), 1);
+    }
+
+    #[test]
     #[ignore = "measurement: run in release with --nocapture"]
     fn indexing_5000() {
         let (notes, data) = setup("measure", &[]);
@@ -621,6 +726,14 @@ mod tests {
             let start = Instant::now();
             let found = linking(&mut engine, "f1/note 1.md").len();
             println!("backlinks: {:?}, {found} found", start.elapsed());
+            // Common, rare and absent; three letters or more, then fewer.
+            for query in ["words in a", "note 4999", "zzzz", "in", "zz"] {
+                let start = Instant::now();
+                let found = engine.search(query, 50).unwrap().notes.len();
+                println!("search {query:?}: {:?}, {found} found", start.elapsed());
+            }
+            let size = fs::metadata(index_file(&data)).unwrap().len();
+            println!("index file: {} MB", size / 1_000_000);
         }
     }
 }

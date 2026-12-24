@@ -34,6 +34,9 @@ struct Open {
     _notifier: Option<RecommendedWatcher>,
 }
 
+/// The most notes one search answers with, whatever is asked for.
+const MOST_FOUND: u32 = 100;
+
 pub struct Engine {
     /// The app's own folder, outside the notes.
     data: PathBuf,
@@ -302,6 +305,13 @@ impl Engine {
         Ok(open.index.counted(Index::tagged))
     }
 
+    /// The notes that hold every word of `query`, with the lines that do.
+    pub fn search(&mut self, query: &str, limit: u32) -> Answer<SearchResults> {
+        let limit = limit.min(MOST_FOUND) as usize;
+        let found = self.open()?.index.search(query, limit);
+        found.map_err(|message| EngineError::Other { message })
+    }
+
     /// Whether to scan again soon, with or without a new notification.
     pub fn waiting(&self) -> bool {
         self.open.as_ref().is_some_and(|open| open.watch.waiting())
@@ -356,6 +366,7 @@ mod tests {
             Call::NoteTags {} => value(engine.note_tags()),
             Call::IndexState {} => value(engine.index_state()),
             Call::RebuildIndex {} => value(engine.rebuild_index()),
+            Call::Search { query, limit } => value(engine.search(&query, limit)),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }
