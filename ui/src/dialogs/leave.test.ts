@@ -8,7 +8,10 @@ afterEach(() => vi.useRealTimers());
 
 async function setup() {
   const fake = createFake({ "a.md": "one\n" });
-  const saver = createSaver(fake, { changed: () => {} });
+  const listed: string[][] = [];
+  // The engine reports no list change for the app's own writes, so the saver has to.
+  const created = async () => void listed.push((await fake.call("list_entries", {})).map((entry) => entry.path));
+  const saver = createSaver(fake, { changed: () => {}, created: () => void created() });
   saver.opened(await fake.call("read_note", { path: "a.md" }));
   const asked: Question[] = [];
   const copied: string[] = [];
@@ -23,7 +26,7 @@ async function setup() {
     });
   };
   const kept = async () => (await fake.call("list_recovery", {})).map((copy) => copy.text);
-  return { fake, saver, asked, copied, moved, leave, kept };
+  return { fake, saver, asked, copied, moved, listed, leave, kept };
 }
 
 it("close_never_drops_unsaved_text", async () => {
@@ -67,6 +70,15 @@ it("closing_a_removed_note_asks_first", async () => {
   expect(asked[0]!.choices.map((c) => c.id)).toEqual(["save_again", "discard", "cancel"]);
   expect(await leave("discard")).toBe("a.md");
   expect(await kept()).toEqual([]);
+});
+
+it("save_again_from_the_close_dialog_brings_the_note_back_to_the_list", async () => {
+  const { fake, saver, listed, leave } = await setup();
+  saver.edited("a.md", "two\n");
+  fake.remove("a.md");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await leave("save_again")).toBe("a.md");
+  expect(listed).toEqual([["a.md"]]);
 });
 
 it("a_note_that_saves_is_let_go_without_a_question", async () => {

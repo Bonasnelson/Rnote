@@ -64,11 +64,14 @@ export function createSaver(
     changed,
     composing = () => false,
     reloaded = () => {},
+    created = () => {},
   }: {
     changed: () => void;
     composing?: () => boolean;
     /** Another program changed a note with no unsaved edits: show what is on disk now. */
     reloaded?: (path: string, note: Disk) => void;
+    /** A removed note's file was written again, which the engine reports to nobody. */
+    created?: () => void;
   },
 ) {
   const notes = new Map<string, Note>();
@@ -128,8 +131,9 @@ export function createSaver(
     if (closed) return;
     // Text still being composed by an input method is not written.
     if (composing()) {
-      clearTimeout(note.idle);
-      note.idle = setTimeout(() => void due(path, note), 200);
+      // On `max`, not `idle`: the next keystroke replaces `idle`, and a spent `max` is never set again.
+      clearTimeout(note.max);
+      note.max = setTimeout(() => void due(path, note), 200);
       return;
     }
     await note.saving;
@@ -296,6 +300,7 @@ export function createSaver(
       try {
         const done = await engine.call("create_note", { path, text: note.text.toString() });
         Object.assign(note, calm, { version: done.version, saved: edit });
+        created();
         if (dirty(note)) schedule(path, note);
         await engine.call("discard_recovery", { path });
       } catch (thrown) {

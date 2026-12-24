@@ -120,6 +120,17 @@ it("ime_composition_is_not_cut", async () => {
   expect(sent).toEqual(["日本\n"]);
 });
 
+it("composing_at_10s_does_not_stop_the_10s_save", async () => {
+  const { saver, sent, compose } = await setup();
+  // Typing that never pauses for a second, composing when the 10 s save falls due.
+  for (let i = 0; i < 30; i++) {
+    compose(i === 19);
+    saver.edited("a.md", `line ${i}\n`);
+    await wait(500);
+  }
+  expect(sent).toEqual(["line 20\n"]);
+});
+
 it("tab_switch_close_and_ctrl_s_save", async () => {
   const { saver, read } = await setup();
   // What a tab switch, a closing tab and Ctrl+S call: no waiting for the timer.

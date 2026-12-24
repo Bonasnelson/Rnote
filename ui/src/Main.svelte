@@ -50,6 +50,7 @@
       update(at, { note: { ...note, path: at } });
       editor?.reload(at, note.text, !!note.readOnly);
     },
+    created: () => void lib.refresh(),
   });
   onMount(() => {
     void lib.open(path);
@@ -348,7 +349,6 @@
         }
         case "save_again":
           await saver.saveAgain(at);
-          await lib.refresh();
           break;
         case "folder_retry":
           await lib.open(path);

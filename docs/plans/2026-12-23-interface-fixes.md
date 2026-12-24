@@ -45,4 +45,4 @@ Minor, not fixed:
 - A lost folder with a note open: the message is still in sight and typing is still kept.
 
 ## Found by the engine review, not part of this request
-"Save again" in the close-tab dialog and the 10 s save during input-method typing: end of `docs/plans/2026-12-23-engine.md`.
+"Save again" in the close-tab dialog and the 10 s save during input-method typing: end of `docs/plans/2026-12-23-engine.md`. Fixed there.
