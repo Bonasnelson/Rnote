@@ -62,7 +62,3 @@ cargo test
 | F6 | Next area |
 | Ctrl+plus, Ctrl+minus, Ctrl+0 | Zoom |
 | Ctrl+, | Settings |
-
-## Documents
-
-- [Design system](DESIGN.md)
