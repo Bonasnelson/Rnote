@@ -16,11 +16,12 @@
   import { base, fast, pop, slow, time } from "../theme/motion";
   import { draw, joined, label, move, type Placed } from "./graph";
 
-  let { graph, idOf, onnode }: {
+  let { graph, idOf, onnode, onwhole }: {
     graph: Graph;
     /** Who a note is, also after a rename. */
     idOf: (path: string) => number;
     onnode: (node: GraphNode) => void;
+    onwhole: () => void;
   } = $props();
 
   const drawing = $derived(draw(graph, steps.two));
@@ -57,6 +58,12 @@
 </script>
 
 <h2>Graph</h2>
+<div class="tools">
+  <button onclick={onwhole}>Whole graph</button>
+  {#if drawing && further}
+    <button onclick={() => (steps.two = !steps.two)}>Show {steps.two ? "1 step" : "2 steps"}</button>
+  {/if}
+</div>
 {#if drawing}
   {const centre = $derived(drawing.nodes[0]!)}
   {const height = $derived(drawing.rows * 32)}
@@ -108,9 +115,6 @@
       </button>
     {/each}
   </div>
-  {#if further}
-    <button class="steps" onclick={() => (steps.two = !steps.two)}>Show {steps.two ? "1 step" : "2 steps"}</button>
-  {/if}
   {#if drawing.more}
     <p in:fade={{ duration: time(base) }}>{drawing.more} more not drawn</p>
   {/if}
@@ -121,7 +125,8 @@
 <style>
   h2 { margin-bottom: var(--md); }
   /* Beside the heading, so it stays under the pointer as the graph grows. */
-  .steps { position: absolute; top: 12px; right: 12px; border-radius: var(--radius-pill); font-weight: 600; }
+  .tools { position: absolute; top: 12px; right: 12px; display: flex; gap: var(--xs); }
+  .tools button { border-radius: var(--radius-pill); font-weight: 600; }
   /* The full width of the margin, past its padding. */
   .graph { position: relative; width: 280px; margin: 0 calc(-1 * var(--md)) var(--sm); }
   svg { position: absolute; inset: 0; animation: spread calc(2 * var(--slow)) var(--out) backwards; }

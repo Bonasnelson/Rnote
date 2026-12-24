@@ -3,12 +3,14 @@
   import { fast, time } from "./motion";
 
   // A native modal dialog: Esc closes it and focus goes back where it was.
-  let { heading, anchor, wide = false, onclose, children }: {
+  let { heading, anchor, wide = false, large = false, onclose, children }: {
     heading: string;
     /** The button to open at: above it, or below one in the top half. Without one the dialog is centred. */
     anchor?: HTMLElement;
     /** The switcher's width; it hangs from the top, so it does not jump as its list changes. */
     wide?: boolean;
+    /** Nearly the whole window, for something that needs the room. */
+    large?: boolean;
     onclose: () => void;
     children: Snippet<[close: () => void]>;
   } = $props();
@@ -30,7 +32,7 @@
 
 <dialog
   bind:this={dialog}
-  class={{ anchored: at, wide }}
+  class={{ anchored: at, wide, large }}
   style:--left={at && `${at.left}px`}
   style:--top={at && (below ? `${at.bottom + 4}px` : "auto")}
   style:--bottom={at && (below ? "auto" : `${innerHeight - at.top + 4}px`)}
@@ -60,6 +62,8 @@
   /* Closed, it only fades: focus and clicks already belong to the page. */
   dialog:not([open]), dialog:not([open])::backdrop { opacity: 0; pointer-events: none; }
   .wide { width: min(560px, 100% - 32px); margin-top: var(--xxl); }
+  .large { width: calc(100% - 64px); max-width: none; height: calc(100% - 96px); max-height: none; }
+  .large[open] { display: flex; flex-direction: column; }
   .anchored {
     margin: 0;
     padding: var(--md);

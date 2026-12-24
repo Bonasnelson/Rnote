@@ -32,6 +32,10 @@
   import { chord } from "./keys";
   import Layout from "./layout/Layout.svelte";
   import { renameNode } from "./margin/graph";
+  import type { Counted } from "../../contract/types/Counted";
+  import type { Graph } from "../../contract/types/Graph";
+  import type { GraphNode } from "../../contract/types/GraphNode";
+  import WholeGraph from "./margin/WholeGraph.svelte";
   import Links, { type NoteLinks } from "./margin/Links.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
   import Bar from "./problems/Bar.svelte";
@@ -506,7 +510,11 @@
   const resolve = (at: string, targets: string[]) => engine.call("resolve_links", { from: linkFrom(at), targets });
   const targets = async (at: string) => ({ from: linkFrom(at), notes: await engine.call("note_names", {}) });
 
+  let wholeGraph = $state(false);
   let noteLinks = $state.raw<NoteLinks>();
+  // The leading "/" reads the path from the top folder.
+  const openNode = (node: GraphNode) =>
+    void (node.missing ? follow({ target: `/${node.path.slice(0, -3)}`, embed: false }) : openNote(node.path));
   let fetches = 0;
   async function countLinks(at: string) {
     const turn = ++fetches;
@@ -960,6 +968,7 @@
     { label: "Close tab", icon: icons.dismiss, keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
     { label: "File list", icon: icons.panelLeft, gap: true, keys: "Ctrl+Shift+E", run: () => void showFiles() },
     { label: "Links and graph", icon: icons.panelRight, keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
+    { label: "Whole graph", icon: icons.graph, run: () => counted && (wholeGraph = true) },
     { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
     { label: "Previous area", keys: "Shift+F6", run: () => layout.cycle(-1) },
     { label: "Zoom in", icon: icons.zoomIn, gap: true, keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
@@ -1022,9 +1031,8 @@
     idOf={ids.of}
     onopen={openAt}
     onfollow={(target) => void follow({ target, embed: editor?.onlyEmbedded(target) ?? false })}
-    onnode={(node) =>
-      // The leading "/" reads the path from the top folder.
-      void (node.missing ? follow({ target: `/${node.path.slice(0, -3)}`, embed: false }) : openNote(node.path))}
+    onnode={openNode}
+    onwhole={() => (wholeGraph = true)}
   />
 {/snippet}
 
@@ -1242,11 +1250,20 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (counted || c.label !== "Links and graph") && (canPreview || c.label !== "Preview"))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (counted || (c.label !== "Links and graph" && c.label !== "Whole graph")) && (canPreview || c.label !== "Preview"))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if switching}
   <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />
 {/if}
+{#if wholeGraph}
+  <WholeGraph
+    load={() => engine.call("full_graph", {}) as Promise<Counted<Graph>>}
+    current={linksOf}
+    onnode={openNode}
+    onclose={() => (wholeGraph = false)}
+  />
+{/if}
+
 {#if settings}
   <Settings
     theme={look.theme}

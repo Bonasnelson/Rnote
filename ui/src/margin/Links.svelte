@@ -14,7 +14,7 @@
   import LocalGraph, { steps } from "./Graph.svelte";
 
   // No `links` while they are read. A `draft` has no file, so nothing is saved to read.
-  let { links, draft, skipped, idOf, onopen, onfollow, onnode }: {
+  let { links, draft, skipped, idOf, onopen, onfollow, onnode, onwhole }: {
     links?: NoteLinks;
     draft: boolean;
     skipped: number;
@@ -23,6 +23,7 @@
     onopen: (path: string, line: number) => void;
     onfollow: (target: string) => void;
     onnode: (node: GraphNode) => void;
+    onwhole: () => void;
   } = $props();
 
   const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -53,7 +54,7 @@
 
 <!-- The graph has its own arrow keys, so it stays outside the rows. -->
 {#if !draft && links && !("failed" in links)}
-  <div class="glass"><LocalGraph graph={links.graph} {idOf} {onnode} /></div>
+  <div class="glass"><LocalGraph graph={links.graph} {idOf} {onnode} {onwhole} /></div>
 {/if}
 <!-- The arrows move between the rows, which are buttons already. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
