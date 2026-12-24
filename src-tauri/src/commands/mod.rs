@@ -356,9 +356,10 @@ async fn views(app: AppHandle) -> Result<ViewList, EngineError> {
 async fn save_views(
     app: AppHandle,
     views: Vec<View>,
+    dashboards: Option<Vec<Dashboard>>,
     base_version: String,
 ) -> Result<ViewList, EngineError> {
-    lock(&engine(&app)?).save_views(&views, &base_version)
+    lock(&engine(&app)?).save_views(&views, dashboards.as_deref(), &base_version)
 }
 
 #[tauri::command]

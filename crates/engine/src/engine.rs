@@ -697,8 +697,13 @@ impl Engine {
         self.within(|open| views::load(&open.folder))
     }
 
-    pub fn save_views(&mut self, views: &[View], base: &str) -> Answer<ViewList> {
-        self.within(|open| views::save(&open.folder, views, base))
+    pub fn save_views(
+        &mut self,
+        views: &[View],
+        dashboards: Option<&[Dashboard]>,
+        base: &str,
+    ) -> Answer<ViewList> {
+        self.within(|open| views::save(&open.folder, views, dashboards, base))
     }
 
     /// A new note with its type, the values and the type's template.
@@ -828,8 +833,9 @@ mod tests {
             Call::Views {} => value(engine.views()),
             Call::SaveViews {
                 views,
+                dashboards,
                 base_version,
-            } => value(engine.save_views(&views, &base_version)),
+            } => value(engine.save_views(&views, dashboards.as_deref(), &base_version)),
             Call::CreateRecord {
                 note_type,
                 path,

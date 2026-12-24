@@ -133,6 +133,27 @@
         },
         "error": { "kind": "conflict" }
       }
+    },
+    { "call": { "request": { "command": "views", "args": {} }, "capture": { "before": "version" }, "ok": { "dashboards": [] } } },
+    {
+      "call": {
+        "request": {
+          "command": "save_views",
+          "args": {
+            "views": [],
+            "dashboards": [{ "name": "Week", "widgets": [{ "view": "Open", "kind": "count" }] }],
+            "baseVersion": "$before"
+          }
+        },
+        "capture": { "v": "version" },
+        "ok": { "dashboards": [{ "name": "Week", "widgets": [{ "view": "Open", "kind": "count" }] }] }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_views", "args": { "views": [], "baseVersion": "$v" } },
+        "ok": { "dashboards": [{ "name": "Week" }] }
+      }
     }
   ]
 }

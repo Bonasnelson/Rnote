@@ -2,6 +2,7 @@
 // Behaves as contract/scenarios describes; crates/engine/src is the real one.
 import type { Assignment } from "../../../contract/types/Assignment";
 import type { Counted } from "../../../contract/types/Counted";
+import type { Dashboard } from "../../../contract/types/Dashboard";
 import type { EngineError } from "../../../contract/types/EngineError";
 import type { Filter } from "../../../contract/types/Filter";
 import type { NoteType } from "../../../contract/types/NoteType";
@@ -311,11 +312,12 @@ export function databaseCalls(notes: Notes) {
   let types: NoteType[] | null = null;
   let typesVersion = "";
   let views: View[] = [];
+  let dashboards: Dashboard[] = [];
   let viewsVersion = "";
 
   const defined = () => types ?? starters();
   const typeList = () => ({ types: defined(), version: typesVersion, problem: null });
-  const viewList = () => ({ views, version: viewsVersion, problem: null });
+  const viewList = () => ({ views, dashboards, version: viewsVersion, problem: null });
 
   const stored = (): Row[] =>
     notes
@@ -357,10 +359,12 @@ export function databaseCalls(notes: Notes) {
     records: () => notes.counted(records),
     query: ({ query, today }: Args<"query">) => notes.counted(() => run(defined(), records(), query, today)),
     views: () => viewList(),
-    save_views: ({ views: next, baseVersion }: Args<"save_views">) => {
+    save_views: ({ views: next, dashboards: boards, baseVersion }: Args<"save_views">) => {
       names(next.map((view) => view.name));
+      names((boards ?? []).map((board) => board.name));
       if (baseVersion !== viewsVersion) reject({ kind: "conflict", version: viewsVersion, theirCopy: null });
       views = structuredClone(next);
+      if (boards) dashboards = structuredClone(boards);
       viewsVersion = notes.version(JSON.stringify(views));
       return viewList();
     },

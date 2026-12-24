@@ -450,9 +450,36 @@ pub struct View {
     pub end: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WidgetKind {
+    /// The view itself, in its layout.
+    View,
+    /// How many records it has.
+    Count,
+    /// How many records each of its groups has.
+    Chart,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Widget {
+    /// The name of a saved view.
+    pub view: String,
+    pub kind: WidgetKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Dashboard {
+    pub name: String,
+    pub widgets: Vec<Widget>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct ViewList {
     pub views: Vec<View>,
+    pub dashboards: Vec<Dashboard>,
     pub version: String,
     pub problem: Option<String>,
 }
@@ -693,6 +720,10 @@ pub enum Call {
     /// `base_version` is the one `views` answered.
     SaveViews {
         views: Vec<View>,
+        /// Left out, the saved dashboards stay.
+        #[serde(default)]
+        #[ts(optional)]
+        dashboards: Option<Vec<Dashboard>>,
         base_version: String,
     },
     /// A new note with its type, the values and the type's template.
