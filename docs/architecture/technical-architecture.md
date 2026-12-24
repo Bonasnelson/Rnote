@@ -134,7 +134,7 @@ Sample: 5,000 notes, about 25 MB, on the development PC. Results are for the app
 
 | Measure | Target | Result, 2026-12-23 |
 |---|---|---|
-| Cold start to typing | under 1.5 s | **Not measured after a reboot.** Warm: 0.89 to 1.13 s until the restored note is on screen (5 runs) |
+| Cold start to typing | under 1.5 s | Met: 1.28 s until the restored note is on screen, 3 minutes after a reboot (1 run). Warm: 0.89 to 1.13 s (5 runs) |
 | First index | under 10 s, window usable meanwhile | Not measured: there is no index yet |
 | Search | under 100 ms | Not measured: there is no search yet |
 | Open a 1 MB note | under 200 ms, typing without visible lag | Met: opens in 34 to 39 ms; a keystroke reaches the screen in 4 ms (median), 9 ms (95th percentile) |
@@ -170,7 +170,7 @@ On the development PC, with the empty app.
 |---|---|
 | Installer | 1.85 MB |
 | Warm start to first paint (5 runs) | 0.60 to 0.65 s |
-| Cold start after a reboot | not measured yet: needs the owner to reboot |
+| Cold start after a reboot | not measured in this phase; measured with the phase 1 app (see the targets table) |
 | Flushed write and `ReplaceFileW`, 1 MB (50 runs, SSD with the user profile) | median 14 ms, 95th percentile 15 ms |
 | The same, 5 MB | median 18 ms, 95th percentile 21 ms |
 
