@@ -14,6 +14,7 @@ mod recycle;
 mod rename;
 #[cfg(test)]
 mod rename_tests;
+mod render;
 mod search;
 mod tags;
 pub mod watch;

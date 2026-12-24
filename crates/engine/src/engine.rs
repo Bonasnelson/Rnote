@@ -10,7 +10,7 @@ use crate::{
     note, recovery,
     recovery::Recovery,
     recycle::recycle,
-    rename,
+    rename, render,
     watch::{Watch, notifier},
     write,
 };
@@ -364,6 +364,13 @@ impl Engine {
     }
 
     /// The notes that link to the one at `path`, asked before it is deleted.
+    /// Wiki links are read as written in the note at `path`.
+    pub fn render(&mut self, path: &str, text: &str) -> Answer<String> {
+        let open = self.open()?;
+        let names = Names::new(open.watch.notes().map(|note| note.0));
+        Ok(render::render(text, |target| names.resolve(path, target)))
+    }
+
     pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
         Ok(match self.backlinks(path)? {
             Counted::Ready { value } => {
@@ -547,6 +554,7 @@ mod tests {
             Call::TakeRenameReport {} => value(engine.take_rename_report()),
             Call::Graph { path, depth } => value(engine.graph(&path, depth)),
             Call::FullGraph {} => value(engine.full_graph()),
+            Call::Render { path, text } => value(engine.render(&path, &text)),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }

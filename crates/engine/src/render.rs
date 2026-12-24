@@ -1,0 +1,235 @@
+//! A note as HTML that is safe to show: nothing written in it runs or loads.
+
+use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TagEnd, html};
+
+use crate::{
+    contract::{LinkStatus, Resolved},
+    links,
+};
+
+/// `text` has `\n` line ends. `resolve` says where a wiki link leads.
+pub(crate) fn render(text: &str, resolve: impl Fn(&str) -> Resolved) -> String {
+    let options = Options::ENABLE_TABLES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_WIKILINKS;
+    let mut events = Vec::new();
+    // For each open link or image: the text that closes it (`None` for the
+    // parser's own end of a link), where its label starts, and the address to
+    // show if the label is empty.
+    let mut open: Vec<(Option<&str>, usize, Option<CowStr>)> = Vec::new();
+    for event in Parser::new_ext(&text[links::body_start(text)..], options) {
+        let event = match event {
+            // Written HTML is shown, not obeyed.
+            Event::Html(text) | Event::InlineHtml(text) => Event::Text(text),
+            Event::Start(Tag::HtmlBlock) => Event::Html("<pre>".into()),
+            Event::End(TagEnd::HtmlBlock) => Event::Html("</pre>\n".into()),
+            Event::Start(
+                Tag::Link {
+                    link_type,
+                    ref dest_url,
+                    ..
+                }
+                | Tag::Image {
+                    link_type,
+                    ref dest_url,
+                    ..
+                },
+            ) => {
+                let image = matches!(event, Event::Start(Tag::Image { .. }));
+                // A link cannot hold another.
+                let inside = open.iter().any(|(close, ..)| *close != Some(""));
+                let (start, close, fallback) = if matches!(link_type, LinkType::WikiLink { .. }) {
+                    // In a table the alias bar is written `\\|`.
+                    let target = dest_url.strip_suffix('\\').unwrap_or(dest_url);
+                    (wiki(&resolve(target.trim())), Some("</a>"), None)
+                } else if !image {
+                    if link_type == LinkType::Email || is_web(dest_url) || is_mail(dest_url) {
+                        open.push((None, events.len(), None));
+                        events.push(event);
+                        continue;
+                    }
+                    (String::new(), Some(""), None)
+                } else if is_web(dest_url) && !inside {
+                    let start = format!("<a href=\"{}\">", escaped(dest_url));
+                    (start, Some("</a>"), Some(dest_url.clone()))
+                } else {
+                    (String::new(), Some(""), Some(dest_url.clone()))
+                };
+                events.push(Event::Html(start.into()));
+                open.push((close, events.len(), fallback));
+                continue;
+            }
+            Event::End(TagEnd::Link | TagEnd::Image) => {
+                let Some((close, label, fallback)) = open.pop() else {
+                    continue;
+                };
+                if let Some(close) = close {
+                    if let Some(address) = fallback.filter(|_| events.len() == label) {
+                        events.push(Event::Text(address));
+                    }
+                    Event::Html(close.into())
+                } else {
+                    Event::End(TagEnd::Link)
+                }
+            }
+            event => event,
+        };
+        events.push(event);
+    }
+    let mut page = String::new();
+    html::push_html(&mut page, events.into_iter());
+    page
+}
+
+fn is_web(address: &str) -> bool {
+    let address = address.to_ascii_lowercase();
+    address.starts_with("http://") || address.starts_with("https://")
+}
+
+fn is_mail(address: &str) -> bool {
+    address.to_ascii_lowercase().starts_with("mailto:")
+}
+
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// The opening tag of a wiki link. It goes nowhere by itself: the preview reads
+/// what it says.
+fn wiki(to: &Resolved) -> String {
+    let status = match to.status {
+        LinkStatus::Found => "found",
+        LinkStatus::Missing => "missing",
+        LinkStatus::Attachment => "attachment",
+    };
+    let heading = to.heading.as_ref().map_or(String::new(), |heading| {
+        format!(" data-heading=\"{}\"", escaped(heading))
+    });
+    format!(
+        "<a class=\"wiki\" href=\"#\" data-target=\"{}\" data-status=\"{status}\" data-path=\"{}\"{heading}>",
+        escaped(&to.target),
+        escaped(&to.path),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::links::Names;
+
+    fn page(text: &str) -> String {
+        let names = Names::new(["Plan.md", "work/Plan.md"]);
+        render(text, |target| names.resolve("work/x.md", target))
+    }
+
+    fn holds(page: &str, parts: &[&str]) {
+        for part in parts {
+            assert!(page.contains(part), "{part} is not in {page}");
+        }
+    }
+
+    #[test]
+    fn markdown_blocks_are_drawn() {
+        let text =
+            "# Title\n\n- [x] done\n\n| a |\n|---|\n| b |\n\n```rust\nif a < b {}\n```\n\n~~old~~";
+        holds(
+            &page(text),
+            &[
+                "<h1>Title</h1>",
+                "<input disabled=\"\" type=\"checkbox\" checked=\"\"/>",
+                "<th>a</th>",
+                "<td>b</td>",
+                "<code class=\"language-rust\">if a &lt; b {}",
+                "<del>old</del>",
+            ],
+        );
+    }
+
+    #[test]
+    fn a_wiki_link_says_where_it_leads() {
+        assert_eq!(
+            page("[[plan]] [[Plan|the plan]] [[New#Part]] [[a.png]]"),
+            concat!(
+                "<p><a class=\"wiki\" href=\"#\" data-target=\"plan\" data-status=\"found\" ",
+                "data-path=\"work/Plan.md\">plan</a> ",
+                "<a class=\"wiki\" href=\"#\" data-target=\"Plan\" data-status=\"found\" ",
+                "data-path=\"work/Plan.md\">the plan</a> ",
+                "<a class=\"wiki\" href=\"#\" data-target=\"New#Part\" data-status=\"missing\" ",
+                "data-path=\"work/New.md\" data-heading=\"Part\">New#Part</a> ",
+                "<a class=\"wiki\" href=\"#\" data-target=\"a.png\" data-status=\"attachment\" ",
+                "data-path=\"a.png\">a.png</a></p>\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_table_alias_and_code_are_read_as_the_editor_reads_them() {
+        holds(
+            &page("| x |\n|---|\n| [[Plan\\|the plan]] |"),
+            &["data-target=\"Plan\" ", ">the plan</a></td>"],
+        );
+        assert_eq!(page("`[[Plan]]`"), "<p><code>[[Plan]]</code></p>\n");
+    }
+
+    #[test]
+    fn front_matter_is_left_out() {
+        assert_eq!(page("---\ntags: [a]\n---\nBody"), "<p>Body</p>\n");
+    }
+
+    #[test]
+    fn hostile_text_is_only_text() {
+        let page = page(concat!(
+            "<script>alert(1)</script>\n\n",
+            "x <img src=y onerror=alert(1)> [go](javascript:alert(1)) [d](DATA:text/html,x) ",
+            "<javascript:alert(2)> [e](&#106;avascript:alert(3)) [f](file:///c:/x) ",
+            "[[a\"><i>]]"
+        ));
+        holds(
+            &page,
+            &[
+                "<pre>&lt;script&gt;alert(1)&lt;/script&gt;",
+                "&lt;img src=y onerror=alert(1)&gt;",
+                " go ",
+                "data-target=\"a&quot;&gt;&lt;i&gt;\"",
+            ],
+        );
+        for never in [
+            "<script", "<img", "<i>", "href=\"j", "href=\"d", "href=\"D", "href=\"f",
+        ] {
+            assert!(!page.contains(never), "{never} is in {page}");
+        }
+    }
+
+    #[test]
+    fn web_and_mail_links_are_kept() {
+        holds(
+            &page("[w](HTTPS://example.com/a?b=1&c=2) <a@example.com> [m](mailto:b@example.com)"),
+            &[
+                "<a href=\"HTTPS://example.com/a?b=1&amp;c=2\">w</a>",
+                "<a href=\"mailto:a@example.com\">a@example.com</a>",
+                "<a href=\"mailto:b@example.com\">m</a>",
+            ],
+        );
+    }
+
+    #[test]
+    fn a_remote_image_is_a_link_and_loads_nothing() {
+        let page = page(concat!(
+            "![cat](https://example.com/c.png) ![](https://example.com/d.png) ![](pic.png) ",
+            "[![b](https://example.com/b.png)](https://example.com)"
+        ));
+        assert_eq!(
+            page,
+            concat!(
+                "<p><a href=\"https://example.com/c.png\">cat</a> ",
+                "<a href=\"https://example.com/d.png\">https://example.com/d.png</a> ",
+                "pic.png ",
+                "<a href=\"https://example.com\">b</a></p>\n"
+            )
+        );
+    }
+}

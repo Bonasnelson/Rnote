@@ -8,7 +8,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11.3"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
-pulldown-cmark = { version = "0.13.6", default-features = false }
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 notify = "9.0.1"
 trash = "=5.4.2"
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }

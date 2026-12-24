@@ -39,6 +39,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         outgoing_links,
         graph,
         full_graph,
+        render,
         note_names,
         note_tags,
         search,
@@ -268,6 +269,11 @@ async fn graph(app: AppHandle, path: String, depth: u8) -> Result<Counted<Graph>
 #[tauri::command]
 async fn full_graph(app: AppHandle) -> Result<Counted<Graph>, EngineError> {
     lock(&engine(&app)?).full_graph()
+}
+
+#[tauri::command]
+async fn render(app: AppHandle, path: String, text: String) -> Result<String, EngineError> {
+    lock(&engine(&app)?).render(&path, &text)
 }
 
 #[tauri::command]

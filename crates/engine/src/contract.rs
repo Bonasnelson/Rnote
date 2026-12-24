@@ -334,6 +334,11 @@ pub enum Call {
     },
     /// The graph of the whole folder; every step in it is 0.
     FullGraph {},
+    /// The note's text, which may be unsaved, as HTML that is safe to show.
+    Render {
+        path: String,
+        text: String,
+    },
     NoteNames {},
     NoteTags {},
     Search {
@@ -372,6 +377,7 @@ pub struct Results {
     pub outgoing_links: Counted<Vec<Resolved>>,
     pub graph: Counted<Graph>,
     pub full_graph: Counted<Graph>,
+    pub render: String,
     pub note_names: Vec<NoteName>,
     /// Every note that has a tag, by path.
     pub note_tags: Counted<Vec<NoteTags>>,
