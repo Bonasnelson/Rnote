@@ -428,14 +428,17 @@
     const turn = ++fetches;
     let found: NoteLinks | undefined;
     try {
-      const [here, out] = await Promise.all([
+      const [here, out, graph] = await Promise.all([
         engine.call("backlinks", { path: at }),
         engine.call("outgoing_links", { path: at }),
+        engine.call("graph", { path: at, depth: 2 }),
       ]);
       if (here.state === "failed") found = { path: at, failed: here.reason };
       else if (out.state === "failed") found = { path: at, failed: out.reason };
+      else if (graph.state === "failed") found = { path: at, failed: graph.reason };
       // While counting again, what was shown stays.
-      else if (here.state === "ready" && out.state === "ready") found = { path: at, here: here.value, out: out.value };
+      else if (here.state === "ready" && out.state === "ready" && graph.state === "ready")
+        found = { path: at, here: here.value, out: out.value, graph: graph.value };
     } catch (error) {
       found = { path: at, failed: reason(error) };
     }
@@ -841,7 +844,7 @@
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
     { label: "File list", gap: true, keys: "Ctrl+Shift+E", run: () => void showFiles() },
-    { label: "Links", keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
+    { label: "Links and graph", keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
     { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
     { label: "Previous area", keys: "Shift+F6", run: () => layout.cycle(-1) },
     { label: "Zoom in", gap: true, keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
@@ -890,6 +893,9 @@
     skipped={index?.state === "ready" ? index.skipped : 0}
     onopen={openAt}
     onfollow={(target) => void follow({ target, embed: editor?.onlyEmbedded(target) ?? false })}
+    onnode={(node) =>
+      // The leading "/" reads the path from the top folder.
+      void (node.missing ? follow({ target: `/${node.path.slice(0, -3)}`, embed: false }) : openNote(node.path))}
   />
 {/snippet}
 
@@ -1079,7 +1085,7 @@
   {/key}
 {/if}
 {#if menu}
-  <Menu commands={counted ? commands : commands.filter((c) => c.label !== "Links")} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={counted ? commands : commands.filter((c) => c.label !== "Links and graph")} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if switching}
   <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />

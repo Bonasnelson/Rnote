@@ -112,7 +112,7 @@
     {/if}
     <main data-zone="note" tabindex="-1" bind:this={noteEl}>{@render note()}</main>
     {#if margin && (marginDocked || panels.over === "margin")}
-      <aside class={["margin", { over: !marginDocked }]} data-zone="margin" aria-label="Links" tabindex="-1" bind:this={marginEl}>
+      <aside class={["margin", { over: !marginDocked }]} data-zone="margin" aria-label="Links and graph" tabindex="-1" bind:this={marginEl}>
         {@render margin()}
       </aside>
     {/if}
@@ -123,7 +123,7 @@
     {/if}
     <div class="state">{@render status?.()}</div>
     {#if margin && !marginDocked}
-      <button aria-expanded={panels.over === "margin"} onclick={() => flip("margin")}>Links</button>
+      <button aria-expanded={panels.over === "margin"} onclick={() => flip("margin")}>Links and graph</button>
     {/if}
   </footer>
 </div>

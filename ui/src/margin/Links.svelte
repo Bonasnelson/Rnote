@@ -1,22 +1,26 @@
 <script lang="ts" module>
   import type { Backlink } from "../../../contract/types/Backlink";
+  import type { Graph } from "../../../contract/types/Graph";
   import type { Resolved } from "../../../contract/types/Resolved";
 
   /** What is known about the links of the note at `path`. */
-  export type NoteLinks = { path: string } & ({ failed: string } | { here: Backlink[]; out: Resolved[] });
+  export type NoteLinks = { path: string } & ({ failed: string } | { here: Backlink[]; out: Resolved[]; graph: Graph });
 </script>
 
 <script lang="ts">
   import { title } from "../files/tree";
   import { notChecked } from "./count";
+  import LocalGraph from "./Graph.svelte";
+  import type { Placed } from "./graph";
 
   // No `links` while they are read. A `draft` has no file, so nothing is saved to read.
-  let { links, draft, skipped, onopen, onfollow }: {
+  let { links, draft, skipped, onopen, onfollow, onnode }: {
     links?: NoteLinks;
     draft: boolean;
     skipped: number;
     onopen: (path: string, line: number) => void;
     onfollow: (target: string) => void;
+    onnode: (node: Placed) => void;
   } = $props();
 
   const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -32,6 +36,10 @@
   }
 </script>
 
+<!-- The graph has its own arrow keys, so it stays outside the rows. -->
+{#if !draft && links && !("failed" in links)}
+  <LocalGraph graph={links.graph} {onnode} />
+{/if}
 <!-- The arrows move between the rows, which are buttons already. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div {onkeydown}>
