@@ -36,11 +36,30 @@ function nameError(name: string): NameError | null {
   return null;
 }
 
+const frontMatter = /^---\r?\n[\s\S]*?\r?\n(---|\.\.\.)\r?(\n|$)/;
+
 /** A rough version of the engine's card text, enough for the interface. */
 function excerptOf(text: string): string {
-  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n(---|\.\.\.)\r?(\n|$)/, "");
+  const body = text.replace(frontMatter, "");
   const plain = body.replace(/^\s*(#+|>|[-*+]|\d+[.)])[ \t]+(\[[ xX]\][ \t]+)?/gm, "").replace(/\*\*|__|~~|`|\[\[|\]\]/g, "");
   return [...plain.replace(/\s+/g, " ").trim()].slice(0, 160).join("");
+}
+
+const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The type of a pasted picture by its first bytes, as crates/engine/src/image.rs tells it. */
+function pictureKind(data: string): string {
+  let bytes = "";
+  try {
+    bytes = atob(data);
+  } catch {
+    reject({ kind: "other", message: "The pasted picture could not be read." });
+  }
+  if (bytes.startsWith("\x89PNG\r\n\x1a\n")) return "png";
+  if (bytes.startsWith("\xff\xd8\xff")) return "jpg";
+  if (/^GIF8[79]a/.test(bytes)) return "gif";
+  if (bytes.startsWith("RIFF") && bytes.slice(8, 12) === "WEBP") return "webp";
+  return reject({ kind: "other", message: "Only PNG, JPEG, GIF and WebP can be pasted." });
 }
 
 function inside(path: string): string {
@@ -57,6 +76,10 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     times.set(path, Date.now());
   };
   const recovery = new Map<string, Recovery>();
+  // Files outside the folder that the user chose, by full path; null once gone.
+  const outside = new Map<string, string | null>();
+  const outsideRecovery = new Map<string, Recovery>();
+  const dialog: { open_file: Results["open_file"] } = { open_file: null };
   const locked = new Map<string, "encoding" | "attribute">();
   const forced = new Map<Command, EngineError>();
   const listeners = new Map<keyof Events, Set<(payload: never) => void>>();
@@ -96,6 +119,70 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
   const notes = () => [...files.keys()].filter((path) => /\.md$/i.test(path));
   const byName = (a: string, b: string) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+  const chosen = (path: string) => [...outside.keys()].find((p) => same(p, path)) ?? reject({ kind: "outside_folder" });
+
+  function keep(into: Map<string, Recovery>, key: string, { text, baseVersion, edit }: Omit<Recovery, "path">) {
+    if ((into.get(key)?.edit ?? -1) < edit) into.set(key, { path: key, text, baseVersion, edit });
+    return null;
+  }
+
+  /** Every link between two notes and the places they name, each by its lowercased path. */
+  function linked() {
+    const all = notes();
+    const places = new Map<string, { path: string; missing: boolean }>();
+    const links = new Map<string, [string, string]>();
+    for (const from of all)
+      for (const { target } of findLinks(files.get(from)!)) {
+        const to = resolveLink(all, from, target);
+        const [near, far] = [from.toLowerCase(), to.path.toLowerCase()];
+        if (to.status === "attachment" || near === far) continue;
+        places.set(near, { path: from, missing: false });
+        if (!places.has(far)) places.set(far, { path: to.path, missing: to.status === "missing" });
+        links.set(JSON.stringify([near, far]), [near, far]);
+      }
+    return { places, links };
+  }
+
+  /** The places with a step, and the links among them, in the engine's order. */
+  function drawn({ places, links }: ReturnType<typeof linked>, steps: Map<string, number>) {
+    const nodes = [...steps].map(([key, step]) => {
+      const place = places.get(key)!;
+      return { path: place.path, name: place.path.split("/").pop()!.slice(0, -3), step, missing: place.missing };
+    });
+    nodes.sort((a, b) => a.step - b.step || byName(a.name, b.name) || byName(a.path, b.path));
+    const edges = [...links.values()]
+      .filter(([from, to]) => steps.has(from) && steps.has(to))
+      .sort(([a, b], [c, d]) => (a === c ? (b < d ? -1 : 1) : a < c ? -1 : 1))
+      .map(([from, to]) => ({ from: places.get(from)!.path, to: places.get(to)!.path }));
+    return { nodes, edges };
+  }
+
+  // shortcut: headings, paragraphs and wiki links only, and the rest is shown as written.
+  // Add more when a screen built on the fake needs it; crates/engine/src/render.rs is the real one.
+  function rendered(path: string, text: string) {
+    const inline = (line: string) =>
+      line
+        .split(/\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/)
+        .map((part, i, parts) => {
+          if (i % 3 === 0) return escaped(part);
+          if (i % 3 === 2) return "";
+          const to = resolveLink(notes(), path, part.trim());
+          const heading = to.heading === null ? "" : ` data-heading="${escaped(to.heading)}"`;
+          return `<a class="wiki" href="#" data-target="${escaped(to.target)}" data-status="${to.status}" data-path="${escaped(to.path)}"${heading}>${escaped(parts[i + 1] ?? part)}</a>`;
+        })
+        .join("");
+    return text
+      .replace(frontMatter, "")
+      .split(/\n\s*\n/)
+      .map((block) => block.trim())
+      .filter(Boolean)
+      .map((block) => {
+        const heading = block.match(/^(#{1,6}) (.*)$/);
+        return heading ? `<h${heading[1]!.length}>${inline(heading[2]!)}</h${heading[1]!.length}>\n` : `<p>${inline(block)}</p>\n`;
+      })
+      .join("");
+  }
 
   /** The note and where a rename would put it, refused as the engine refuses it. */
   function renaming(path: string, newPath: string): [string, string] {
@@ -187,16 +274,48 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       while (find(name()) !== undefined) n++;
       return add(name(), text);
     },
-    keep_unsaved: ({ path, text, baseVersion, edit }) => {
-      const key = find(path) ?? path;
-      if ((recovery.get(key)?.edit ?? -1) < edit) recovery.set(key, { path: key, text, baseVersion, edit });
-      return null;
-    },
+    keep_unsaved: ({ path, text, baseVersion, edit }) => keep(recovery, find(path) ?? path, { text, baseVersion, edit }),
     list_recovery: () => [...recovery.values()].map(({ path, text, baseVersion }) => ({ path, text, baseVersion })),
     discard_recovery: ({ path }) => {
-      recovery.delete(find(path) ?? path);
+      // A full path is a chosen file's.
+      if (/^([a-z]:|\\\\)/i.test(path)) outsideRecovery.delete([...outsideRecovery.keys()].find((p) => same(p, path)) ?? path);
+      else recovery.delete(find(path) ?? path);
       return null;
     },
+    render: ({ path, text }) => rendered(path, text),
+    export_html: ({ path }) => `C:\\Exports\\${inside(path).split("/").pop()!.replace(/\.md$/i, "")}.html`,
+    save_image: ({ data }) => {
+      const kind = pictureKind(data);
+      const stem = `attachments/pasted-${Date.now()}`;
+      let name = `${stem}.${kind}`;
+      for (let n = 2; find(name) !== undefined; n++) name = `${stem}-${n}.${kind}`;
+      put(name, atob(data));
+      return name;
+    },
+    open_file: () => dialog.open_file,
+    read_file: ({ path }) => {
+      const key = chosen(path);
+      const text = outside.get(key)!;
+      const kept = outsideRecovery.get(key);
+      if (text === null && !kept) reject({ kind: "not_found" });
+      return {
+        note: text === null ? null : { path: key, text, version: versionOf(text), readOnly: null },
+        unsaved: kept ? { path: key, text: kept.text, baseVersion: kept.baseVersion } : null,
+      };
+    },
+    save_file: ({ path, text, baseVersion, edit }) => {
+      const key = chosen(path);
+      const stored = outside.get(key)!;
+      // No base version writes a file that is gone back, never over one.
+      if (baseVersion === "") {
+        if (stored !== null) reject({ kind: "already_exists" });
+      } else if (stored === null) reject({ kind: "not_found" });
+      else if (versionOf(stored) !== baseVersion) reject({ kind: "conflict", version: versionOf(stored), theirCopy: null });
+      outside.set(key, text);
+      if ((outsideRecovery.get(key)?.edit ?? Infinity) <= edit) outsideRecovery.delete(key);
+      return { version: versionOf(text) };
+    },
+    keep_file_unsaved: ({ path, text, baseVersion, edit }) => keep(outsideRecovery, chosen(path), { text, baseVersion, edit }),
     note_names: () => notes().map((path) => ({ path, name: path.split("/").pop()!.slice(0, -3) })),
     note_tags: () =>
       counted(() =>
@@ -231,35 +350,22 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       }),
     graph: ({ path, depth }) =>
       counted(() => {
-        const all = notes();
-        const places = new Map<string, { path: string; missing: boolean }>();
-        const links = new Map<string, [string, string]>();
-        for (const from of all)
-          for (const { target } of findLinks(files.get(from)!)) {
-            const to = resolveLink(all, from, target);
-            const [near, far] = [from.toLowerCase(), to.path.toLowerCase()];
-            if (to.status === "attachment" || near === far) continue;
-            places.set(near, { path: from, missing: false });
-            if (!places.has(far)) places.set(far, { path: to.path, missing: to.status === "missing" });
-            links.set(JSON.stringify([near, far]), [near, far]);
-          }
+        const found = linked();
         const centre = path.toLowerCase();
-        if (!places.has(centre)) places.set(centre, { path, missing: find(path) === undefined });
+        if (!found.places.has(centre)) found.places.set(centre, { path, missing: find(path) === undefined });
         const steps = new Map([[centre, 0]]);
         for (let step = 1; step <= Math.min(Math.max(depth, 1), 2); step++)
-          for (const [from, to] of [...links.values()])
+          for (const [from, to] of [...found.links.values()])
             for (const [near, far] of [[from, to], [to, from]] as const)
               if (steps.get(near) === step - 1 && !steps.has(far)) steps.set(far, step);
-        const nodes = [...steps].map(([key, step]) => {
-          const place = places.get(key)!;
-          return { path: place.path, name: place.path.split("/").pop()!.slice(0, -3), step, missing: place.missing };
-        });
-        nodes.sort((a, b) => a.step - b.step || byName(a.name, b.name) || byName(a.path, b.path));
-        const edges = [...links.values()]
-          .filter(([from, to]) => steps.has(from) && steps.has(to))
-          .sort(([a, b], [c, d]) => (a === c ? (b < d ? -1 : 1) : a < c ? -1 : 1))
-          .map(([from, to]) => ({ from: places.get(from)!.path, to: places.get(to)!.path }));
-        return { nodes, edges };
+        return drawn(found, steps);
+      }),
+    full_graph: () =>
+      counted(() => {
+        const found = linked();
+        for (const note of notes())
+          if (!found.places.has(note.toLowerCase())) found.places.set(note.toLowerCase(), { path: note, missing: false });
+        return drawn(found, new Map([...found.places.keys()].map((key) => [key, 0])));
       }),
     delete_preview: ({ path }) => {
       const links = handlers.backlinks!({ path });
@@ -361,6 +467,11 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     },
     /** Puts the index in one state, to see what is shown meanwhile. */
     indexAs: setIndex,
+    /** The next "open file" dialog answers `path`, holding `text`. Again: another program wrote it, or removed it (null). */
+    chooseFile(path: string, text: string | null) {
+      outside.set([...outside.keys()].find((p) => same(p, path)) ?? path, text);
+      dialog.open_file = { kind: "file", path };
+    },
     pendingRecovery(found: Results["pending_recovery"]) {
       pending.splice(0, pending.length, ...found);
     },

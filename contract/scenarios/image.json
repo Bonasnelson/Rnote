@@ -1,0 +1,21 @@
+{
+  "name": "image",
+  "phase": 4,
+  "folder": { "files": { "a.md": "one" } },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "call": { "request": { "command": "save_image", "args": { "data": "iVBORw0KGgo=" } } } },
+    {
+      "call": {
+        "request": { "command": "save_image", "args": { "data": "aGVsbG8=" } },
+        "error": { "kind": "other", "message": "Only PNG, JPEG, GIF and WebP can be pasted." }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_image", "args": { "data": "!!!" } },
+        "error": { "kind": "other", "message": "The pasted picture could not be read." }
+      }
+    }
+  ]
+}

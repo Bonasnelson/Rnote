@@ -1,0 +1,32 @@
+{
+  "name": "single-file",
+  "phase": 4,
+  "folder": { "files": { "a.md": "one" } },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    {
+      "call": {
+        "request": { "command": "read_file", "args": { "path": "C:\\elsewhere\\private.md" } },
+        "error": { "kind": "outside_folder" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_file",
+          "args": { "path": "C:\\elsewhere\\private.md", "text": "two", "baseVersion": "", "edit": 1 }
+        },
+        "error": { "kind": "outside_folder" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "keep_file_unsaved",
+          "args": { "path": "C:\\elsewhere\\private.md", "text": "two", "baseVersion": "", "edit": 1 }
+        },
+        "error": { "kind": "outside_folder" }
+      }
+    }
+  ]
+}

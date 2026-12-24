@@ -1,0 +1,39 @@
+{
+  "name": "full-graph",
+  "phase": 4,
+  "folder": {
+    "files": {
+      "a.md": "[[b]] [[gone]] [[a]] ![[pic.png]]",
+      "b.md": "[[a]]",
+      "sub/alone.md": "no links",
+      "pic.png": "not really a picture"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "full_graph", "args": {} },
+        "ok": {
+          "state": "ready",
+          "value": {
+            "nodes": [
+              { "path": "a.md", "name": "a", "step": 0, "missing": false },
+              { "path": "sub/alone.md", "name": "alone", "step": 0, "missing": false },
+              { "path": "b.md", "name": "b", "step": 0, "missing": false },
+              { "path": "gone.md", "name": "gone", "step": 0, "missing": true }
+            ],
+            "edges": [
+              { "from": "a.md", "to": "b.md" },
+              { "from": "a.md", "to": "gone.md" },
+              { "from": "b.md", "to": "a.md" }
+            ]
+          }
+        }
+      }
+    },
+    { "call": { "request": { "command": "rebuild_index", "args": {} } } },
+    { "call": { "request": { "command": "full_graph", "args": {} }, "ok": { "state": "counting" } } }
+  ]
+}

@@ -6,14 +6,14 @@ import { createFake } from "./fake";
 
 const scenarios = Object.values(
   import.meta.glob<Scenario>("../../../contract/scenarios/*.json", { eager: true, import: "default" }),
-).filter((s) => s.phase <= 3);
+).filter((s) => s.phase <= 4);
 
 const eventNames: (keyof Events)[] = [
   "note_changed", "note_removed", "list_changed", "folder_unavailable", "index_progress", "rename_progress",
 ];
 
 describe("scenarios", () => {
-  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(13));
+  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(20));
 
   it.each(scenarios)("$name", async (scenario) => {
     const fake = createFake(scenario.folder.files as Record<string, string>);
@@ -38,7 +38,9 @@ describe("scenarios", () => {
         if (error !== undefined) await expect(answer).rejects.toMatchObject(error as object);
         else {
           const result = (await answer) as unknown as Record<string, string>;
-          if (ok !== undefined) expect(result).toMatchObject(ok as object);
+          // Some commands answer plain text, which has no fields to match.
+          if (typeof ok === "object") expect(result).toMatchObject(ok as object);
+          else if (ok !== undefined) expect(result).toBe(ok);
           for (const [name, field] of Object.entries(capture ?? {})) vars[name] = result[field as string]!;
         }
       }
@@ -79,6 +81,62 @@ describe("switches", () => {
     await expect(save).rejects.toEqual({ kind: "read_only" });
   });
 
+});
+
+describe("a chosen file", () => {
+  const path = "C:\\Elsewhere\\list.txt";
+  const opened = (text: string | null) => {
+    const fake = createFake({});
+    fake.chooseFile(path, "one");
+    if (text !== "one") fake.chooseFile(path, text);
+    return fake;
+  };
+
+  it("is what the dialog answers, and is read and saved by its full path", async () => {
+    const fake = opened("one");
+    expect(await fake.call("open_file", {})).toEqual({ kind: "file", path });
+    const { note } = await fake.call("read_file", { path });
+    expect(note).toMatchObject({ path, text: "one", readOnly: null });
+    await fake.call("save_file", { path, text: "two", baseVersion: note!.version, edit: 1 });
+    expect((await fake.call("read_file", { path })).note!.text).toBe("two");
+    expect(await fake.call("note_names", {})).toEqual([]);
+  });
+
+  it("is not written over after another program changed it", async () => {
+    const fake = opened("one");
+    const { note } = await fake.call("read_file", { path });
+    fake.chooseFile(path, "theirs");
+    const save = fake.call("save_file", { path, text: "mine", baseVersion: note!.version, edit: 1 });
+    await expect(save).rejects.toMatchObject({ kind: "conflict" });
+    expect((await fake.call("read_file", { path })).note!.text).toBe("theirs");
+  });
+
+  it("keeps unsaved text until it is saved or discarded", async () => {
+    const fake = opened("one");
+    await fake.call("keep_file_unsaved", { path, text: "two", baseVersion: "v", edit: 2 });
+    await fake.call("keep_file_unsaved", { path, text: "older", baseVersion: "v", edit: 1 });
+    expect((await fake.call("read_file", { path })).unsaved).toEqual({ path, text: "two", baseVersion: "v" });
+    expect(await fake.call("pending_recovery", {})).toEqual([]);
+    await fake.call("discard_recovery", { path });
+    expect((await fake.call("read_file", { path })).unsaved).toBeNull();
+  });
+
+  it("that is gone gives back its unsaved text, and is written back only when asked", async () => {
+    const fake = opened("one");
+    await expect(fake.call("save_file", { path, text: "two", baseVersion: "", edit: 1 })).rejects.toMatchObject({ kind: "already_exists" });
+    fake.chooseFile(path, null);
+    await expect(fake.call("read_file", { path })).rejects.toMatchObject({ kind: "not_found" });
+    await fake.call("keep_file_unsaved", { path, text: "two", baseVersion: "v", edit: 2 });
+    const gone = await fake.call("read_file", { path });
+    expect([gone.note, gone.unsaved!.text]).toEqual([null, "two"]);
+    await fake.call("save_file", { path, text: "two", baseVersion: "", edit: 2 });
+    expect(await fake.call("read_file", { path })).toMatchObject({ note: { text: "two" }, unsaved: null });
+  });
+});
+
+it("answers the export with where the page went", async () => {
+  const fake = createFake({ "work/Plan.md": "x" });
+  expect(await fake.call("export_html", { path: "work/Plan.md", text: "x" })).toBe("C:\\Exports\\Plan.html");
 });
 
 it("refuses names Windows or links cannot use", async () => {

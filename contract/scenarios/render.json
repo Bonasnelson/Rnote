@@ -1,0 +1,26 @@
+{
+  "name": "render",
+  "phase": 4,
+  "folder": {
+    "files": {
+      "Home.md": "start",
+      "work/Plan.md": "the plan"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": {
+          "command": "render",
+          "args": {
+            "path": "Home.md",
+            "text": "---\ntags: [a]\n---\n# Title\n\n<b>bold</b> [[plan]] [[Plan|the plan]] [[New#Part]]"
+          }
+        },
+        "ok": "<h1>Title</h1>\n<p>&lt;b&gt;bold&lt;/b&gt; <a class=\"wiki\" href=\"#\" data-target=\"plan\" data-status=\"found\" data-path=\"work/Plan.md\">plan</a> <a class=\"wiki\" href=\"#\" data-target=\"Plan\" data-status=\"found\" data-path=\"work/Plan.md\">the plan</a> <a class=\"wiki\" href=\"#\" data-target=\"New#Part\" data-status=\"missing\" data-path=\"New.md\" data-heading=\"Part\">New#Part</a></p>\n"
+      }
+    }
+  ]
+}

@@ -15,7 +15,7 @@ export function createState(text: string, extra: Extension = []): EditorState {
       keymap.of([...formatKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage }),
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ "aria-label": "Note text" }),
+      EditorView.contentAttributes.of({ "aria-label": "Note text", spellcheck: "true" }),
       highlighter,
       theme,
       extra,
