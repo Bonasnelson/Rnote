@@ -7,6 +7,7 @@ import type { IndexState } from "../../../contract/types/IndexState";
 import type { NameError } from "../../../contract/types/NameError";
 import type { Results } from "../../../contract/types/Results";
 import type { Args, Command, Engine } from "./engine";
+import { databaseCalls } from "./fakeData";
 import { findLinks, nameKey, resolveLink } from "./links";
 import { searchLines } from "./search";
 import { readTags } from "./tags";
@@ -243,6 +244,15 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
   let previewed: { from: string; to: string; versions: Map<string, string> } | null = null;
 
   const handlers: Handlers = {
+    ...databaseCalls({
+      paths: notes,
+      text: (path) => files.get(path)!,
+      read: (path) => handlers.read_note!({ path }),
+      create: (path, text) => add(path, text),
+      save: (path, text, baseVersion) => void handlers.save_note!({ path, text, baseVersion, edit: 0 }),
+      counted,
+      version: versionOf,
+    }),
     open_folder: ({ path }) =>
       path === folder
         ? (setIndex(index), { path: folder, name: folder.split("\\").pop()! })

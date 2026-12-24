@@ -2,6 +2,7 @@
 
 pub mod clip;
 pub mod contract;
+mod date;
 pub mod engine;
 mod excerpt;
 pub mod folder;
@@ -13,6 +14,7 @@ mod links;
 pub mod names;
 pub mod note;
 mod properties;
+mod query;
 pub mod recovery;
 mod recycle;
 mod rename;
@@ -21,8 +23,10 @@ mod rename_tests;
 mod render;
 mod search;
 mod single;
+mod store;
 mod tags;
 mod types;
+mod views;
 pub mod watch;
 pub mod write;
 

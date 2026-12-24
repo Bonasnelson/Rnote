@@ -1,25 +1,23 @@
 //! The note types of a folder, kept in `.rnotes/types.json` beside the notes,
 //! and whether a property's value fits its kind.
 
-use std::{
-    collections::HashSet,
-    fs::{self, File},
-    io::{self, Read},
-    path::{Path, PathBuf},
-};
+use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    contract::{EngineError, NoteType, PropertyDef, PropertyKind, PropertyValue, Record, TypeList},
-    folder::{Folder, io_error, unavailable},
+    contract::{
+        Assignment, EngineError, NoteType, PropertyDef, PropertyKind, PropertyValue, Record,
+        TypeList,
+    },
+    date,
+    folder::Folder,
     index::Properties,
-    note::version,
-    write,
+    properties,
+    store::{self, other},
 };
 
-/// More than this is not a list of types anyone wrote.
-const LIMIT: u64 = 1 << 20;
+const FILE: &str = "types.json";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,14 +26,18 @@ struct Stored {
 }
 
 pub(crate) fn load(folder: &Folder) -> Result<TypeList, EngineError> {
-    let (version, read) = read(&file(folder)?)?;
-    let (types, problem) = match read {
+    let read = store::read::<Stored>(folder, FILE)?;
+    let types = match read.value {
+        None => Ok(starters()),
+        Some(stored) => stored.and_then(|stored| check(&stored.types).map(|()| stored.types)),
+    };
+    let (types, problem) = match types {
         Ok(types) => (types, None),
         Err(problem) => (Vec::new(), Some(problem)),
     };
     Ok(TypeList {
         types,
-        version,
+        version: read.version,
         problem,
     })
 }
@@ -47,86 +49,15 @@ pub(crate) fn save(
     base: &str,
 ) -> Result<TypeList, EngineError> {
     check(types).map_err(other)?;
-    let file = file(folder)?;
-    let (found, _) = read(&file)?;
-    if found != base {
-        return Err(EngineError::Conflict {
-            version: found,
-            their_copy: None,
-        });
-    }
     let stored = Stored {
         types: types.to_vec(),
     };
-    let bytes = serde_json::to_vec_pretty(&stored).map_err(|error| other(error.to_string()))?;
-    if bytes.len() as u64 > LIMIT {
-        return Err(other("too many types to keep".to_owned()));
-    }
-    if found.is_empty() {
-        if let Some(directory) = file.parent() {
-            fs::create_dir_all(directory).map_err(io_error)?;
-        }
-        write::create(&file, &bytes).map_err(io_error)?;
-    } else if let Some(copy) = write::replace(&file, &bytes, base).map_err(io_error)? {
-        return Err(EngineError::Conflict {
-            version: version(&bytes),
-            their_copy: Some(copy),
-        });
-    }
+    let version = store::save(folder, FILE, &stored, base)?;
     Ok(TypeList {
         types: stored.types,
-        version: version(&bytes),
+        version,
         problem: None,
     })
-}
-
-fn other(message: String) -> EngineError {
-    EngineError::Other { message }
-}
-
-/// Where the definitions are, refused if a link stands on the way.
-fn file(folder: &Folder) -> Result<PathBuf, EngineError> {
-    // A folder that is gone must not look like one with no file, or be made again.
-    fs::read_dir(folder.root()).map_err(unavailable)?;
-    let directory = folder.root().join(".rnotes");
-    let file = directory.join("types.json");
-    for path in [&directory, &file] {
-        match fs::symlink_metadata(path) {
-            Ok(found) if found.file_type().is_symlink() => {
-                return Err(EngineError::OutsideFolder);
-            }
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(io_error(error)),
-            _ => {}
-        }
-    }
-    Ok(file)
-}
-
-/// The file's version, empty if there is none, and its types or why not.
-fn read(file: &Path) -> Result<(String, Result<Vec<NoteType>, String>), EngineError> {
-    write::settle(file).map_err(io_error)?;
-    let mut bytes = Vec::new();
-    match File::open(file) {
-        Ok(open) => open
-            .take(LIMIT + 1)
-            .read_to_end(&mut bytes)
-            .map_err(io_error)?,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok((String::new(), Ok(starters())));
-        }
-        Err(error) => return Err(io_error(error)),
-    };
-    // Not all of it was read, so no version of it is given to write over.
-    if bytes.len() as u64 > LIMIT {
-        return Ok((
-            String::new(),
-            Err("the file is larger than 1 MB".to_owned()),
-        ));
-    }
-    let types = serde_json::from_slice::<Stored>(&bytes)
-        .map_err(|error| error.to_string())
-        .and_then(|stored| check(&stored.types).map(|()| stored.types));
-    Ok((version(&bytes), types))
 }
 
 fn check(types: &[NoteType]) -> Result<(), String> {
@@ -165,7 +96,7 @@ fn check(types: &[NoteType]) -> Result<(), String> {
 }
 
 /// Each a name a front matter line can hold, and once whatever its case.
-fn names<'a>(all: impl Iterator<Item = &'a str>) -> Result<(), String> {
+pub(crate) fn names<'a>(all: impl Iterator<Item = &'a str>) -> Result<(), String> {
     let mut seen = HashSet::new();
     for name in all {
         let usable = name.starts_with(char::is_alphanumeric)
@@ -186,6 +117,7 @@ fn starters() -> Vec<NoteType> {
     use PropertyKind::{Date, Number, Select, Status, Text, Url};
     let kind = |name: &str, properties: &[(&str, PropertyKind, &[&str])]| NoteType {
         name: name.to_owned(),
+        template: String::new(),
         properties: (properties.iter())
             .map(|&(name, kind, options)| PropertyDef {
                 name: name.to_owned(),
@@ -257,12 +189,92 @@ pub(crate) fn record(types: &[NoteType], path: String, properties: Properties) -
     })
 }
 
+/// The type called `name`.
+pub(crate) fn named<'a>(types: &'a [NoteType], name: &str) -> Result<&'a NoteType, String> {
+    let wanted = name.to_lowercase();
+    (types.iter())
+        .find(|kind| kind.name.to_lowercase() == wanted)
+        .ok_or_else(|| format!("there is no type {name:?}"))
+}
+
+/// The property of `kind` called `name`, and `value` as it is to be written.
+fn checked<'a>(
+    kind: &'a NoteType,
+    name: &str,
+    value: &str,
+    today: &str,
+) -> Result<(&'a PropertyDef, String), String> {
+    let wanted = name.to_lowercase();
+    let property = (kind.properties.iter())
+        .find(|property| property.name.to_lowercase() == wanted)
+        .ok_or_else(|| format!("{} has no property {name:?}", kind.name))?;
+    let value = match property.kind {
+        PropertyKind::Date => date::resolve(value, today),
+        _ => fits(property, value).then(|| value.to_owned()),
+    };
+    let value = value.ok_or_else(|| format!("the value does not fit {}", property.name))?;
+    Ok((property, value))
+}
+
+/// The text of a new note of that type.
+pub(crate) fn new_record(
+    types: &[NoteType],
+    note_type: &str,
+    values: &[Assignment],
+    today: &str,
+) -> Result<String, String> {
+    let kind = named(types, note_type)?;
+    let mut front = properties::set("", "type", Some(&kind.name))?;
+    let mut given = HashSet::new();
+    for Assignment { name, value } in values {
+        if value.is_empty() {
+            continue;
+        }
+        let (property, value) = checked(kind, name, value, today)?;
+        if !given.insert(&property.name) {
+            return Err(format!("{} is given twice", property.name));
+        }
+        front = properties::set(&front, &property.name, Some(&value))?;
+    }
+    Ok(front + &kind.template)
+}
+
+/// The text of a record with one of its properties set or removed.
+pub(crate) fn assigned(
+    types: &[NoteType],
+    text: &str,
+    name: &str,
+    value: Option<&str>,
+    today: &str,
+) -> Result<String, String> {
+    let written = (properties::read(text).into_iter())
+        .find(|(key, _)| key.to_lowercase() == "type")
+        .and_then(|(_, value)| value)
+        .ok_or("the note has no type")?;
+    let kind = named(types, &written)?;
+    let given = value.filter(|value| !value.is_empty());
+    let (property, value) = match given {
+        Some(value) => {
+            let (property, value) = checked(kind, name, value, today)?;
+            (property, Some(value))
+        }
+        None => {
+            let wanted = name.to_lowercase();
+            let property = (kind.properties.iter())
+                .find(|property| property.name.to_lowercase() == wanted)
+                .ok_or_else(|| format!("{} has no property {name:?}", kind.name))?;
+            (property, None)
+        }
+    };
+    properties::set(text, &property.name, value.as_deref())
+}
+
 /// Whether a written value is one the property's kind takes.
 pub(crate) fn fits(property: &PropertyDef, value: &str) -> bool {
     match property.kind {
         PropertyKind::Text => true,
         PropertyKind::Number => value.parse().is_ok_and(f64::is_finite),
-        PropertyKind::Date => is_date(value),
+        PropertyKind::Date => date::days(value).is_some(),
         PropertyKind::Url => {
             let value = value.to_ascii_lowercase();
             ["http://", "https://", "mailto:"]
@@ -277,28 +289,6 @@ pub(crate) fn fits(property: &PropertyDef, value: &str) -> bool {
             (property.options.iter()).any(|option| option.to_lowercase() == value)
         }
     }
-}
-
-/// `YYYY-MM-DD`, a day the calendar has.
-fn is_date(value: &str) -> bool {
-    let shaped = value.len() == 10
-        && (value.bytes().enumerate()).all(|(at, byte)| match at {
-            4 | 7 => byte == b'-',
-            _ => byte.is_ascii_digit(),
-        });
-    if !shaped {
-        return false;
-    }
-    let part = |from: usize, to: usize| value[from..to].parse::<u32>().unwrap_or(0);
-    let (year, month, day) = (part(0, 4), part(5, 7), part(8, 10));
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let days = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 => 28 + u32::from(leap),
-        _ => 0,
-    };
-    (1..=days).contains(&day)
 }
 
 #[cfg(test)]
@@ -330,6 +320,7 @@ mod tests {
         NoteType {
             name: name.to_owned(),
             properties,
+            template: String::new(),
         }
     }
 

@@ -8,10 +8,10 @@ use crate::{
     image::{self, Pictures},
     index::Index,
     links::{Names, name_key},
-    note, recovery,
+    note, query, recovery,
     recovery::Recovery,
     recycle::recycle,
-    rename, render, single, types,
+    rename, render, single, store, types, views,
     watch::{Watch, notifier},
     write,
 };
@@ -655,6 +655,80 @@ impl Engine {
         }))
     }
 
+    /// The records of one type that the query keeps, in its order.
+    pub fn query(&mut self, query: &Query, today: &str) -> Answer<Counted<QueryResult>> {
+        let open = self.open()?;
+        let defined = types::load(&open.folder)?.types;
+        let found = open.index.counted(|index| {
+            let notes = index.typed()?;
+            Ok((notes.into_iter())
+                .filter_map(|(path, properties)| types::record(&defined, path, properties))
+                .collect::<Vec<_>>())
+        });
+        Ok(match found {
+            Counted::Ready { value } => Counted::Ready {
+                value: query::run(&defined, value, query, today).map_err(store::other)?,
+            },
+            Counted::Counting => Counted::Counting,
+            Counted::Failed { reason } => Counted::Failed { reason },
+        })
+    }
+
+    pub fn views(&mut self) -> Answer<ViewList> {
+        self.within(|open| views::load(&open.folder))
+    }
+
+    pub fn save_views(&mut self, views: &[View], base: &str) -> Answer<ViewList> {
+        self.within(|open| views::save(&open.folder, views, base))
+    }
+
+    /// A new note with its type, the values and the type's template.
+    pub fn create_record(
+        &mut self,
+        note_type: &str,
+        path: &str,
+        values: &[Assignment],
+        today: &str,
+    ) -> Answer<NoteVersion> {
+        let defined = self.within(|open| types::load(&open.folder))?.types;
+        let text = types::new_record(&defined, note_type, values, today).map_err(store::other)?;
+        self.create_note(path, &text)
+    }
+
+    /// Writes one property line of a record, and answers the note as it then is.
+    pub fn set_property(
+        &mut self,
+        path: &str,
+        name: &str,
+        value: Option<&str>,
+        base: Option<&str>,
+        today: &str,
+    ) -> Answer<Note> {
+        let defined = self.within(|open| types::load(&open.folder))?.types;
+        let note = self.within(|open| note::read(&open.folder, path))?;
+        if note.read_only.is_some() {
+            return Err(EngineError::ReadOnly);
+        }
+        if base.is_some_and(|base| base != note.version) {
+            return Err(EngineError::Conflict {
+                version: note.version,
+                their_copy: None,
+            });
+        }
+        let text =
+            types::assigned(&defined, &note.text, name, value, today).map_err(store::other)?;
+        if text == note.text {
+            return Ok(note);
+        }
+        // Edit number 0: no edit of the interface is saved by this.
+        let saved = self.save_note(path, &text, &note.version, 0)?;
+        Ok(Note {
+            text,
+            version: saved.version,
+            ..note
+        })
+    }
+
     /// The notes that hold every word of `query`, with the lines that do.
     pub fn search(&mut self, query: &str, limit: u32) -> Answer<SearchResults> {
         let limit = limit.min(MOST_FOUND) as usize;
@@ -723,6 +797,31 @@ mod tests {
                 base_version,
             } => value(engine.save_note_types(&types, &base_version)),
             Call::Records {} => value(engine.records()),
+            Call::Query { query, today } => value(engine.query(&query, &today)),
+            Call::Views {} => value(engine.views()),
+            Call::SaveViews {
+                views,
+                base_version,
+            } => value(engine.save_views(&views, &base_version)),
+            Call::CreateRecord {
+                note_type,
+                path,
+                values,
+                today,
+            } => value(engine.create_record(&note_type, &path, &values, &today)),
+            Call::SetProperty {
+                path,
+                name,
+                value: given,
+                base_version,
+                today,
+            } => value(engine.set_property(
+                &path,
+                &name,
+                given.as_deref(),
+                base_version.as_deref(),
+                &today,
+            )),
             Call::IndexState {} => value(engine.index_state()),
             Call::RebuildIndex {} => value(engine.rebuild_index()),
             Call::Search { query, limit } => value(engine.search(&query, limit)),

@@ -1,0 +1,138 @@
+{
+  "name": "views",
+  "phase": 4,
+  "folder": {
+    "files": {
+      "a.md": "---\ntype: task\nstatus: done\ndue: 2026-12-01\n---\n",
+      "b.md": "---\ntype: task\nstatus: to do\ndue: 2026-12-30\n---\nText.\n",
+      "c.md": "No front matter.\n"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": {
+          "command": "query",
+          "args": {
+            "query": {
+              "note_type": "task",
+              "filter": { "kind": "is", "property": "due", "op": "less", "value": "today" },
+              "sort": [],
+              "group": null
+            },
+            "today": "2026-12-24"
+          }
+        },
+        "ok": { "state": "ready", "value": { "rows": [{ "path": "a.md" }], "groups": [] } }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "query",
+          "args": {
+            "query": {
+              "note_type": "task",
+              "filter": null,
+              "sort": [{ "property": "status", "descending": false }],
+              "group": "status"
+            },
+            "today": "2026-12-24"
+          }
+        },
+        "ok": {
+          "state": "ready",
+          "value": {
+            "rows": [{ "path": "b.md" }, { "path": "a.md" }],
+            "groups": [
+              { "value": "to do", "paths": ["b.md"] },
+              { "value": "doing", "paths": [] },
+              { "value": "done", "paths": ["a.md"] }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "views", "args": {} },
+        "ok": { "views": [], "version": "", "problem": null }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_views",
+          "args": {
+            "views": [
+              {
+                "name": "Open tasks",
+                "layout": "table",
+                "query": { "note_type": "task", "filter": null, "sort": [], "group": null },
+                "columns": ["status"],
+                "date": null,
+                "end": null
+              }
+            ],
+            "baseVersion": ""
+          }
+        },
+        "ok": { "views": [{ "name": "Open tasks", "layout": "table", "columns": ["status"] }] }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_views", "args": { "views": [], "baseVersion": "" } },
+        "error": { "kind": "conflict" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "create_record",
+          "args": {
+            "noteType": "task",
+            "path": "d.md",
+            "values": [{ "name": "due", "value": "today+1" }],
+            "today": "2026-12-24"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "d.md" } },
+        "ok": { "text": "---\ntype: task\ndue: 2026-12-25\n---\n" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_property",
+          "args": { "path": "b.md", "name": "Status", "value": "doing", "baseVersion": null, "today": "2026-12-24" }
+        },
+        "ok": { "path": "b.md", "text": "---\ntype: task\nstatus: doing\ndue: 2026-12-30\n---\nText.\n" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_property",
+          "args": { "path": "b.md", "name": "status", "value": "later", "baseVersion": null, "today": "2026-12-24" }
+        },
+        "error": { "kind": "other" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_property",
+          "args": { "path": "b.md", "name": "status", "value": "done", "baseVersion": "old", "today": "2026-12-24" }
+        },
+        "error": { "kind": "conflict" }
+      }
+    }
+  ]
+}

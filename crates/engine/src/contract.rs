@@ -256,6 +256,9 @@ pub struct PropertyDef {
 pub struct NoteType {
     pub name: String,
     pub properties: Vec<PropertyDef>,
+    /// The text a new record of this type starts with, after its properties.
+    #[serde(default)]
+    pub template: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -282,6 +285,118 @@ pub struct Record {
     pub path: String,
     pub note_type: String,
     pub values: Vec<PropertyValue>,
+}
+
+/// A condition on the records of one type, or several put together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Filter {
+    All {
+        filters: Vec<Filter>,
+    },
+    Any {
+        filters: Vec<Filter>,
+    },
+    Not {
+        filter: Box<Filter>,
+    },
+    /// `property` may be `name`, the note's name. A date may be `today`,
+    /// `today+N` or `today-N`. `value` is not read for `empty`.
+    Is {
+        property: String,
+        op: Op,
+        #[serde(default)]
+        value: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Op {
+    Equals,
+    Contains,
+    Less,
+    AtMost,
+    Greater,
+    AtLeast,
+    Empty,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Sort {
+    pub property: String,
+    #[serde(default)]
+    pub descending: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Query {
+    pub note_type: String,
+    #[serde(default)]
+    pub filter: Option<Filter>,
+    #[serde(default)]
+    pub sort: Vec<Sort>,
+    #[serde(default)]
+    pub group: Option<String>,
+}
+
+/// The records that share a value, `""` for those with none that can be used.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Group {
+    pub value: String,
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct QueryResult {
+    pub note_type: NoteType,
+    pub rows: Vec<Record>,
+    pub groups: Vec<Group>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Layout {
+    Table,
+    Kanban,
+    Calendar,
+    Timeline,
+    Gallery,
+}
+
+/// A saved query and how it is shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct View {
+    pub name: String,
+    pub layout: Layout,
+    pub query: Query,
+    /// The properties shown, in order; empty for all of them.
+    #[serde(default)]
+    pub columns: Vec<String>,
+    /// The date property a calendar or a timeline places records by.
+    #[serde(default)]
+    pub date: Option<String>,
+    /// The date property a timeline ends a record at.
+    #[serde(default)]
+    pub end: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct ViewList {
+    pub views: Vec<View>,
+    pub version: String,
+    pub problem: Option<String>,
+}
+
+/// A property and the value to give it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Assignment {
+    pub name: String,
+    pub value: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -483,6 +598,33 @@ pub enum Call {
         base_version: String,
     },
     Records {},
+    /// `today` is `YYYY-MM-DD`, as the person's clock has it.
+    Query {
+        query: Query,
+        today: String,
+    },
+    Views {},
+    /// `base_version` is the one `views` answered.
+    SaveViews {
+        views: Vec<View>,
+        base_version: String,
+    },
+    /// A new note with its type, the values and the type's template.
+    CreateRecord {
+        note_type: String,
+        path: String,
+        values: Vec<Assignment>,
+        today: String,
+    },
+    /// Writes one property line of a note; no value removes it. A
+    /// `base_version` makes a note changed since then a conflict.
+    SetProperty {
+        path: String,
+        name: String,
+        value: Option<String>,
+        base_version: Option<String>,
+        today: String,
+    },
     Search {
         query: String,
         limit: u32,
@@ -540,6 +682,11 @@ pub struct Results {
     pub save_note_types: TypeList,
     /// Every note of a defined type, by path.
     pub records: Counted<Vec<Record>>,
+    pub query: Counted<QueryResult>,
+    pub views: ViewList,
+    pub save_views: ViewList,
+    pub create_record: NoteVersion,
+    pub set_property: Note,
     pub search: SearchResults,
     pub index_state: IndexState,
     pub rebuild_index: (),

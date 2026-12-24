@@ -43,6 +43,79 @@ pub(crate) fn read(text: &str) -> Vec<(String, Option<String>)> {
     found
 }
 
+/// `value` as it can be written after a key so that `read` gives it back.
+pub(crate) fn written(value: &str) -> Option<String> {
+    if value.contains(['\n', '\r']) {
+        return None;
+    }
+    let plain = value == value.trim() && !value.starts_with(['"', '\'']);
+    Some(if plain && scalar(value).as_deref() == Some(value) {
+        value.to_owned()
+    } else if !value.contains(['"', '\\']) {
+        format!("\"{value}\"")
+    } else {
+        format!("'{}'", value.replace('\'', "''"))
+    })
+}
+
+/// `text` with the property `name` set, or removed for no value. Only that line
+/// changes. A value that is not understood is left as it is, and said so.
+pub(crate) fn set(text: &str, name: &str, value: Option<&str>) -> Result<String, String> {
+    let line = match value.filter(|value| !value.is_empty()) {
+        Some(value) => {
+            let value = written(value).ok_or("a value is one line")?;
+            Some(format!("{name}: {value}\n"))
+        }
+        None => None,
+    };
+    let body = links::body_start(text);
+    if body == 0 {
+        return Ok(match line {
+            Some(line) => format!("---\n{line}---\n{text}"),
+            None => text.to_owned(),
+        });
+    }
+    let wanted = name.to_lowercase();
+    let lines: Vec<&str> = text[..body].split_inclusive('\n').collect();
+    let found: Vec<(usize, &str)> = (1..lines.len() - 1)
+        .filter_map(|at| {
+            let (key, _) = entry(lines[at].trim_end_matches('\n'))?;
+            (key.to_lowercase() == wanted).then_some((at, key))
+        })
+        .collect();
+    let (replaced, line) = match found[..] {
+        [] => match line {
+            Some(line) => (lines.len() - 1..lines.len() - 1, line),
+            None => return Ok(text.to_owned()),
+        },
+        [(at, key)] => {
+            // What `read` does not understand may go on over further lines.
+            let understood = read(&text[..body])
+                .iter()
+                .any(|(key, value)| key.to_lowercase() == wanted && value.is_some());
+            let empty = entry(lines[at].trim_end_matches('\n'))
+                .and_then(|(_, rest)| scalar(rest))
+                .is_some_and(|value| value.is_empty());
+            let goes_on = lines[at + 1..lines.len() - 1]
+                .iter()
+                .find(|line| !line.trim().is_empty() && !line.trim().starts_with('#'))
+                .is_some_and(|line| line.starts_with([' ', '\t', '-']));
+            if goes_on || !(understood || empty) {
+                return Err(format!(
+                    "{name} is written in a way that is not changed here"
+                ));
+            }
+            // The key stays as it was spelled.
+            let line = line.map(|line| format!("{key}{}", &line[name.len()..]));
+            (at..at + 1, line.unwrap_or_default())
+        }
+        _ => return Err(format!("{name} is written twice")),
+    };
+    let before: usize = lines[..replaced.start].iter().map(|line| line.len()).sum();
+    let after: usize = lines[..replaced.end].iter().map(|line| line.len()).sum();
+    Ok(format!("{}{line}{}", &text[..before], &text[after..]))
+}
+
 /// The key and what follows it, if `line` starts a top-level entry.
 fn entry(line: &str) -> Option<(&str, &str)> {
     if line.starts_with([' ', '\t', '-', '#']) {
@@ -82,7 +155,77 @@ fn scalar(written: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::read;
+    use super::{read, set, written};
+
+    #[test]
+    fn a_written_value_is_read_back() {
+        for value in [
+            "done",
+            "3.5",
+            "null",
+            "~",
+            "a: b",
+            "a #b",
+            "[[A]], [[B]]",
+            " padded ",
+            "it's",
+            "say \"x\"",
+            "a\\b",
+            "- item",
+            "\"quoted\"",
+            "'q'",
+            "https://a.example/x?y=1",
+        ] {
+            let text = format!("---\nkey: {}\n---\n", written(value).unwrap());
+            assert_eq!(
+                read(&text),
+                [("key".to_owned(), Some(value.to_owned()))],
+                "{text}"
+            );
+        }
+        assert_eq!(written("two\nlines"), None);
+    }
+
+    #[test]
+    fn setting_changes_one_line_only() {
+        let text = "---\ntitle: A\nStatus:   to do\nlist:\n  - x\n---\nstatus: body\n";
+        assert_eq!(
+            set(text, "status", Some("done")).unwrap(),
+            "---\ntitle: A\nStatus: done\nlist:\n  - x\n---\nstatus: body\n"
+        );
+        assert_eq!(
+            set(text, "status", None).unwrap(),
+            "---\ntitle: A\nlist:\n  - x\n---\nstatus: body\n"
+        );
+        assert_eq!(
+            set(text, "due", Some("2026-12-24")).unwrap(),
+            "---\ntitle: A\nStatus:   to do\nlist:\n  - x\ndue: 2026-12-24\n---\nstatus: body\n"
+        );
+        assert_eq!(
+            set("Body\n", "due", Some("x")).unwrap(),
+            "---\ndue: x\n---\nBody\n"
+        );
+        assert_eq!(set("Body\n", "due", None).unwrap(), "Body\n");
+        // An empty value is filled in.
+        assert_eq!(
+            set("---\ndue:\n---\n", "due", Some("x")).unwrap(),
+            "---\ndue: x\n---\n"
+        );
+    }
+
+    #[test]
+    fn what_is_not_understood_is_not_overwritten() {
+        for front in [
+            "list:\n  - x",
+            "list: [a]",
+            "list: a\nlist: b",
+            "list: >\n  x",
+        ] {
+            let text = format!("---\n{front}\n---\n");
+            assert!(set(&text, "list", Some("y")).is_err(), "{front}");
+            assert!(set(&text, "list", None).is_err(), "{front}");
+        }
+    }
 
     fn front(lines: &str) -> Vec<(String, Option<String>)> {
         read(&format!("---\n{lines}\n---\nBody\n"))

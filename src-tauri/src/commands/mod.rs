@@ -56,6 +56,11 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         note_types,
         save_note_types,
         records,
+        query,
+        views,
+        save_views,
+        create_record,
+        set_property,
         search,
         index_state,
         rebuild_index,
@@ -298,6 +303,58 @@ async fn save_note_types(
 #[tauri::command]
 async fn records(app: AppHandle) -> Result<Counted<Vec<Record>>, EngineError> {
     lock(&engine(&app)?).records()
+}
+
+#[tauri::command]
+async fn query(
+    app: AppHandle,
+    query: Query,
+    today: String,
+) -> Result<Counted<QueryResult>, EngineError> {
+    lock(&engine(&app)?).query(&query, &today)
+}
+
+#[tauri::command]
+async fn views(app: AppHandle) -> Result<ViewList, EngineError> {
+    lock(&engine(&app)?).views()
+}
+
+#[tauri::command]
+async fn save_views(
+    app: AppHandle,
+    views: Vec<View>,
+    base_version: String,
+) -> Result<ViewList, EngineError> {
+    lock(&engine(&app)?).save_views(&views, &base_version)
+}
+
+#[tauri::command]
+async fn create_record(
+    app: AppHandle,
+    note_type: String,
+    path: String,
+    values: Vec<Assignment>,
+    today: String,
+) -> Result<NoteVersion, EngineError> {
+    lock(&engine(&app)?).create_record(&note_type, &path, &values, &today)
+}
+
+#[tauri::command]
+async fn set_property(
+    app: AppHandle,
+    path: String,
+    name: String,
+    value: Option<String>,
+    base_version: Option<String>,
+    today: String,
+) -> Result<Note, EngineError> {
+    lock(&engine(&app)?).set_property(
+        &path,
+        &name,
+        value.as_deref(),
+        base_version.as_deref(),
+        &today,
+    )
 }
 
 #[tauri::command]

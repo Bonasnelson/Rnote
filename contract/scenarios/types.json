@@ -1,6 +1,6 @@
 {
   "name": "types",
-  "phase": 5,
+  "phase": 4,
   "folder": {
     "files": {
       "a.md": "---\ntype: book\nauthor: Ann\nrating: many\n---\n",
