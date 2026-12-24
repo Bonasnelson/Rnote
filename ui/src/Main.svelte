@@ -14,6 +14,7 @@
   import { draftId, draftName, draftTab, isDraft, saveTarget, writeDraft, type createDrafts } from "./drafts/drafts";
   import Editor from "./editor/Editor.svelte";
   import type { Followed } from "./editor/links";
+  import Preview from "./editor/Preview.svelte";
   import Toolbar from "./editor/Toolbar.svelte";
   import List from "./tags/List.svelte";
   import Row from "./tags/Row.svelte";
@@ -45,7 +46,7 @@
   import { icons } from "./theme/icons";
   import { ripple, spread } from "./theme/motion";
 
-  let { engine, path, drafts, finish, pickSave, onsave, folders, pending, onready, restore, onkeep, onchoose, onforget, look, onlook, tagColors, ontagcolor }: {
+  let { engine, path, drafts, finish, pickSave, openUrl, onsave, folders, pending, onready, restore, onkeep, onchoose, onforget, look, onlook, tagColors, ontagcolor }: {
     engine: Engine;
     /** Null when there is no folder to open. */
     path: string | null;
@@ -54,6 +55,7 @@
     /** A draft to write here once the folder is read; `close` then closes its tab. */
     finish?: { id: number; file: string; close: boolean };
     pickSave: (folder: string | null) => Promise<string | null>;
+    openUrl: (url: string) => Promise<void>;
     /** Switches to another folder, if `ready` says the text here is safe, and writes the draft there. */
     onsave: (ready: () => Promise<boolean>, finish: { id: number; file: string; close: boolean }, folder: string) => Promise<void>;
     /** Recent folders and their kept text, offered while no folder is shown. */
@@ -271,7 +273,38 @@
     await load(at);
     if (!focus || tabs.active !== at || !docs.get(at)?.note) return;
     await tick();
-    editor?.focus();
+    (previewing ? preview : editor)?.focus();
+  }
+
+  /** The note is shown rendered instead of being edited, until switched back. */
+  let previewing = $state(false);
+  let preview = $state<Preview>();
+  /** The engine renders only with a folder open. */
+  const canPreview = $derived(!!active?.note && library.status === "ready");
+  const previewed = $derived.by(() => {
+    // What can change the text of the note on screen, or where its links lead.
+    void saves;
+    void linked;
+    void readTags;
+    const at = tabs.active;
+    if (!previewing || !canPreview || !at || !active?.note) return;
+    const text = isDraft(at) ? (drafts.text(draftId(at)) ?? "") : isTheirs(at) ? active.note.text : saver.text(at);
+    return { path: linkFrom(at), text };
+  });
+
+  async function togglePreview() {
+    if (!canPreview) return;
+    previewing = !previewing;
+    await tick();
+    (previewing ? preview : editor)?.focus();
+  }
+
+  /** An editing command leaves the preview, then acts on the note. */
+  function edit(run: (to: Editor) => void) {
+    if (!active?.note || !editor) return;
+    if (!previewed) return run(editor);
+    previewing = false;
+    void tick().then(() => run(editor!));
   }
 
   let question = $state.raw<{ asked: Question; answer: (choice: Choice) => void }>();
@@ -497,6 +530,7 @@
   });
 
   async function openAt(at: string, line: number) {
+    previewing = false;
     await openNote(at);
     if (tabs.active === at && docs.get(at)?.note) editor?.goToLine(line);
   }
@@ -545,6 +579,8 @@
         } catch (error) {
           if ((error as EngineError).kind !== "already_exists") return refuse(at, nameProblem(error, to.path));
         }
+        // A new note is there to be typed in.
+        previewing = false;
         void lib.refresh();
       }
       // "#Heading" alone is this note, whatever its tab holds.
@@ -552,7 +588,9 @@
       await openNote(path);
       if (refused?.at === path) refused = undefined;
       if (to.heading === null || tabs.active !== path || !docs.get(path)?.note) return;
-      if (!editor?.goToHeading(to.heading)) refuse(path, `No heading “${to.heading}”.`, false);
+      const found = editor?.goToHeading(to.heading);
+      preview?.goToHeading(to.heading);
+      if (!found) refuse(path, `No heading “${to.heading}”.`, false);
     } catch (error) {
       refuse(at, reason(error));
     } finally {
@@ -683,6 +721,7 @@
   function newDraft() {
     const at = draftTab(drafts.add());
     docs = new Map(docs).set(at, draftDoc(at, "", 0));
+    previewing = false;
     void openNote(at);
   }
 
@@ -853,13 +892,14 @@
     { label: "Rename note", icon: icons.rename, keys: "F2", run: () => void change(renameNote, meant()) },
     { label: "Delete note", icon: icons.trash, keys: "Ctrl+Shift+Delete", run: () => void change(deleteNote, meant()) },
     // With no note on screen the view still holds the last one, out of sight.
-    { label: "Undo", icon: icons.undo, gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
-    { label: "Redo", icon: icons.redo, keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
-    { label: "Bold", icon: icons.bold, gap: true, keys: "Ctrl+B", run: () => active?.note && editor?.format("bold") },
-    { label: "Italic", icon: icons.italic, keys: "Ctrl+I", run: () => active?.note && editor?.format("italic") },
-    { label: "Link", icon: icons.link, keys: "Ctrl+K", run: () => active?.note && editor?.format("link") },
-    { label: "Find", icon: icons.search, gap: true, keys: "Ctrl+F", run: () => active?.note && void editor?.openFind(false) },
-    { label: "Replace", icon: icons.replace, keys: "Ctrl+H", run: () => active?.note && void editor?.openFind(true) },
+    { label: "Undo", icon: icons.undo, gap: true, keys: "Ctrl+Z", run: () => edit((to) => to.undoEdit()) },
+    { label: "Redo", icon: icons.redo, keys: "Ctrl+Y", run: () => edit((to) => to.redoEdit()) },
+    { label: "Bold", icon: icons.bold, gap: true, keys: "Ctrl+B", run: () => edit((to) => to.format("bold")) },
+    { label: "Italic", icon: icons.italic, keys: "Ctrl+I", run: () => edit((to) => to.format("italic")) },
+    { label: "Link", icon: icons.link, keys: "Ctrl+K", run: () => edit((to) => to.format("link")) },
+    { label: "Find", icon: icons.search, gap: true, keys: "Ctrl+F", run: () => edit((to) => void to.openFind(false)) },
+    { label: "Replace", icon: icons.replace, keys: "Ctrl+H", run: () => edit((to) => void to.openFind(true)) },
+    { label: "Preview", icon: icons.eye, keys: "Ctrl+E", get current() { return previewing; }, run: () => void togglePreview() },
     { label: "Next tab", icon: icons.next, gap: true, keys: "Ctrl+Tab", run: () => step(1) },
     { label: "Previous tab", icon: icons.previous, keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", icon: icons.dismiss, keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
@@ -960,7 +1000,7 @@
     <p class="empty page">Opening…</p>
   {/if}
   <div class="column">
-    {#if active?.note}
+    {#if active?.note && !previewed}
       <Toolbar {locked} onformat={(what) => editor?.format(what)} />
     {/if}
     {#if lost && active?.note && empty}
@@ -980,7 +1020,10 @@
       {const name = $derived(noteName(tabs.active!))}
       <div class="head" style:--zoom={look.zoom}>
         {#key shownId}<h1 class="title" title={name}>{name}</h1>{/key}
-        <button aria-label="Find" title="Find (Ctrl+F)" onclick={() => void editor?.openFind(false)}>{@html icons.search}</button>
+        {#if canPreview}
+          <button aria-label="Preview" aria-pressed={previewing} title="Preview (Ctrl+E)" onclick={() => void togglePreview()}>{@html icons.eye}</button>
+        {/if}
+        <button aria-label="Find" title="Find (Ctrl+F)" onclick={() => edit((to) => void to.openFind(false))}>{@html icons.search}</button>
         {#if !isDraft(tabs.active!) && !isTheirs(tabs.active!)}
           <button aria-label="Rename note" title="Rename note (F2)" onclick={() => void change(renameNote, tabs.active!)}>{@html icons.rename}</button>
           <button aria-label="Delete note" title="Delete note (Ctrl+Shift+Delete)" onclick={() => void change(deleteNote, tabs.active!)}>{@html icons.trash}</button>
@@ -1002,7 +1045,21 @@
       {/key}
     {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
-    <div class={["open", { away: !active?.note }]}>
+    <div class="open">
+      <!-- First: F6 takes the first thing that shows the note. -->
+      {#if previewed}
+        {#key shownId}
+          <Preview
+            bind:this={preview}
+            {engine}
+            note={previewed}
+            zoom={look.zoom}
+            onfollow={(target) => void follow({ target, embed: false })}
+            onurl={(url) => void openUrl(url).catch((error) => refuse(tabs.active!, reason(error)))}
+          />
+        {/key}
+      {/if}
+      <div class={["editing", { away: !active?.note || previewed }]}>
       <Editor
         bind:this={editor}
         path={active?.note ? tabs.active! : undefined}
@@ -1019,6 +1076,7 @@
         waits={(at) => held.has(at)}
         ontags={(found) => (readTags = { of: shownId, ...found })}
       />
+      </div>
     </div>
   </div>
 {/snippet}
@@ -1128,7 +1186,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={counted ? commands : commands.filter((c) => c.label !== "Links and graph")} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (counted || c.label !== "Links and graph") && (canPreview || c.label !== "Preview"))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if switching}
   <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />
@@ -1158,6 +1216,8 @@
   .head button:hover { background: var(--panel); color: var(--text); }
   .head button :global(svg) { width: 16px; height: 16px; fill: currentColor; }
   /* Two bars in a small window never squeeze the text away: the area scrolls instead. */
-  .open { flex: 1; min-height: calc(var(--xxl) * 2); }
+  .open { position: relative; flex: 1; min-height: calc(var(--xxl) * 2); }
+  .editing { height: 100%; }
   .away { visibility: hidden; }
+  .head button[aria-pressed="true"] { background: var(--panel); color: var(--accent); }
 </style>

@@ -42,6 +42,8 @@ export type Shell = {
   saveDrafts(drafts: Draft[]): Promise<void>;
   /** The file picked in the "Save as" box, which opens in `folder`; null if cancelled. */
   pickSave(folder: string | null): Promise<string | null>;
+  /** Opens a web or mail address in the system's own program. */
+  openUrl(url: string): Promise<void>;
   /** Asks `ready` before the window closes; false keeps it open. Returns how to stop. */
   onClose(ready: () => Promise<boolean>): () => void;
 };
@@ -74,6 +76,7 @@ export function fakeShell(picked: string) {
       return () => void (closing = undefined);
     },
     close,
+    openUrl: async (url) => console.info(url),
     frame: {
       minimize: async () => {},
       toggleMaximize: async () => {

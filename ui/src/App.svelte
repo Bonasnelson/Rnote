@@ -107,6 +107,7 @@
       {drafts}
       finish={showing.finish}
       pickSave={(folder) => shell.pickSave(folder)}
+      openUrl={(url) => shell.openUrl(url)}
       onsave={saveElsewhere}
       folders={folders ?? []}
       {pending}

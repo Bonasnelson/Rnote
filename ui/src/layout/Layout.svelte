@@ -32,7 +32,7 @@
     cards: '[role="combobox"], [role="listbox"]',
     toolbar: '[tabindex="0"]',
     problem: "button",
-    note: ".cm-content",
+    note: ".preview, .cm-content",
     margin: "button",
   };
   const zone = (name: Zone) => app.querySelector<HTMLElement>(`[data-zone="${name}"]:not([inert], [inert] *)`);
