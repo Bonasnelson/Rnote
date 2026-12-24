@@ -7,8 +7,13 @@ use crate::{
     links,
 };
 
-/// `text` has `\n` line ends. `resolve` says where a wiki link leads.
-pub(crate) fn render(text: &str, resolve: impl Fn(&str) -> Resolved) -> String {
+/// `text` has `\n` line ends. `resolve` says where a wiki link leads, and
+/// `picture` gives the data address of a picture in the notes folder.
+pub(crate) fn render(
+    text: &str,
+    resolve: impl Fn(&str) -> Resolved,
+    mut picture: impl FnMut(&str) -> Option<String>,
+) -> String {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
@@ -24,6 +29,24 @@ pub(crate) fn render(text: &str, resolve: impl Fn(&str) -> Resolved) -> String {
             Event::Html(text) | Event::InlineHtml(text) => Event::Text(text),
             Event::Start(Tag::HtmlBlock) => Event::Html("<pre>".into()),
             Event::End(TagEnd::HtmlBlock) => Event::Html("</pre>\n".into()),
+            Event::Start(Tag::Image {
+                link_type,
+                ref dest_url,
+                ..
+            }) if !is_web(dest_url)
+                && let Some(data) = picture(unescaped(dest_url)) =>
+            {
+                open.push((None, events.len() + 1, None));
+                Event::Start(Tag::Image {
+                    link_type: match link_type {
+                        LinkType::WikiLink { .. } => LinkType::Inline,
+                        other => other,
+                    },
+                    dest_url: data.into(),
+                    title: "".into(),
+                    id: "".into(),
+                })
+            }
             Event::Start(
                 Tag::Link {
                     link_type,
@@ -40,9 +63,7 @@ pub(crate) fn render(text: &str, resolve: impl Fn(&str) -> Resolved) -> String {
                 // A link cannot hold another.
                 let inside = open.iter().any(|(close, ..)| *close != Some(""));
                 let (start, close, fallback) = if matches!(link_type, LinkType::WikiLink { .. }) {
-                    // In a table the alias bar is written `\\|`.
-                    let target = dest_url.strip_suffix('\\').unwrap_or(dest_url);
-                    (wiki(&resolve(target.trim())), Some("</a>"), None)
+                    (wiki(&resolve(unescaped(dest_url))), Some("</a>"), None)
                 } else if !image {
                     if link_type == LinkType::Email || is_web(dest_url) || is_mail(dest_url) {
                         open.push((None, events.len(), None));
@@ -60,7 +81,7 @@ pub(crate) fn render(text: &str, resolve: impl Fn(&str) -> Resolved) -> String {
                 open.push((close, events.len(), fallback));
                 continue;
             }
-            Event::End(TagEnd::Link | TagEnd::Image) => {
+            Event::End(end @ (TagEnd::Link | TagEnd::Image)) => {
                 let Some((close, label, fallback)) = open.pop() else {
                     continue;
                 };
@@ -70,7 +91,7 @@ pub(crate) fn render(text: &str, resolve: impl Fn(&str) -> Resolved) -> String {
                     }
                     Event::Html(close.into())
                 } else {
-                    Event::End(TagEnd::Link)
+                    Event::End(end)
                 }
             }
             event => event,
@@ -80,6 +101,12 @@ pub(crate) fn render(text: &str, resolve: impl Fn(&str) -> Resolved) -> String {
     let mut page = String::new();
     html::push_html(&mut page, events.into_iter());
     page
+}
+
+/// A target as meant. In a table the alias bar is written `\|`, which leaves
+/// the backslash behind.
+fn unescaped(target: &str) -> &str {
+    target.strip_suffix('\\').unwrap_or(target).trim()
 }
 
 fn is_web(address: &str) -> bool {
@@ -123,7 +150,11 @@ mod tests {
 
     fn page(text: &str) -> String {
         let names = Names::new(["Plan.md", "work/Plan.md"]);
-        render(text, |target| names.resolve("work/x.md", target))
+        render(
+            text,
+            |target| names.resolve("work/x.md", target),
+            |address| (address == "x.png").then(|| "data:image/png;base64,AA==".to_owned()),
+        )
     }
 
     fn holds(page: &str, parts: &[&str]) {
@@ -213,6 +244,19 @@ mod tests {
                 "<a href=\"mailto:a@example.com\">a@example.com</a>",
                 "<a href=\"mailto:b@example.com\">m</a>",
             ],
+        );
+    }
+
+    #[test]
+    fn a_picture_of_the_folder_is_put_inside() {
+        assert_eq!(
+            page("![a cat](x.png) ![[x.png]] ![[gone.png]] ![](gone.png)"),
+            concat!(
+                "<p><img src=\"data:image/png;base64,AA==\" alt=\"a cat\" /> ",
+                "<img src=\"data:image/png;base64,AA==\" alt=\"x.png\" /> ",
+                "<a class=\"wiki\" href=\"#\" data-target=\"gone.png\" data-status=\"attachment\" ",
+                "data-path=\"gone.png\">gone.png</a> gone.png</p>\n"
+            )
         );
     }
 

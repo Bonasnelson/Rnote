@@ -176,6 +176,15 @@ impl Folder {
     /// The full path of a note, refused unless it stays inside the folder.
     /// The note itself need not exist.
     pub fn note_path(&self, relative: &str) -> Result<PathBuf, EngineError> {
+        self.inner_path(relative, true)
+    }
+
+    /// The same for any file, such as a picture.
+    pub(crate) fn file_path(&self, relative: &str) -> Result<PathBuf, EngineError> {
+        self.inner_path(relative, false)
+    }
+
+    fn inner_path(&self, relative: &str, note: bool) -> Result<PathBuf, EngineError> {
         let parts: Vec<&str> = relative.split('/').collect();
         if parts
             .iter()
@@ -184,7 +193,7 @@ impl Folder {
             return Err(EngineError::OutsideFolder);
         }
         if parts.iter().any(|part| part.starts_with('.'))
-            || !parts.last().is_some_and(|name| is_note(name))
+            || (note && !parts.last().is_some_and(|name| is_note(name)))
         {
             return Err(EngineError::NotFound);
         }

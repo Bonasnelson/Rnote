@@ -5,6 +5,7 @@ use crate::{
     contract::*,
     folder::{Folder, io_error, unavailable},
     graph,
+    image::Pictures,
     index::Index,
     links::{Names, name_key},
     note, recovery,
@@ -368,7 +369,12 @@ impl Engine {
     pub fn render(&mut self, path: &str, text: &str) -> Answer<String> {
         let open = self.open()?;
         let names = Names::new(open.watch.notes().map(|note| note.0));
-        Ok(render::render(text, |target| names.resolve(path, target)))
+        let mut pictures = Pictures::new(&open.folder, path);
+        Ok(render::render(
+            text,
+            |target| names.resolve(path, target),
+            |address| pictures.data(address),
+        ))
     }
 
     pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
