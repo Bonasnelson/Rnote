@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import { readable } from "svelte/store";
   import type { EngineError } from "../../contract/types/EngineError";
   import type { IndexState } from "../../contract/types/IndexState";
   import type { Note } from "../../contract/types/Note";
@@ -7,6 +8,10 @@
   import type { PendingRecovery } from "../../contract/types/PendingRecovery";
   import type { Renamed } from "../../contract/types/Renamed";
   import type { Recovered } from "../../contract/types/Recovered";
+  import { isCanvas } from "./canvas/board";
+  import Canvas from "./canvas/Canvas.svelte";
+  import CanvasList from "./canvas/List.svelte";
+  import { createSheet, type CanvasSheet } from "./canvas/saving";
   import Ask from "./dialogs/Ask.svelte";
   import Rename from "./dialogs/Rename.svelte";
   import { deleteNote, renameNote, reportRename } from "./files/change";
@@ -188,6 +193,55 @@
   let settings = $state(false);
   let switching = $state(false);
 
+  /** One per open canvas tab, which has no note in `docs`. */
+  const sheets = new Map<string, CanvasSheet>();
+  const isBoard = (at: string) => isCanvas(at) && !isDraft(at) && !isFile(at) && !isTheirs(at);
+  function sheetOf(at: string) {
+    let sheet = sheets.get(at);
+    if (!sheet) {
+      sheets.set(at, (sheet = createSheet(engine, at)));
+      void sheet.load();
+    }
+    return sheet;
+  }
+  const canvas = $derived(tabs.active && isBoard(tabs.active) ? sheetOf(tabs.active) : undefined);
+  const canvasState = $derived(canvas?.state ?? readable(undefined));
+  let canvasView = $state<Canvas>();
+  let picking = $state(false);
+  let canvases = $state.raw<string[]>([]);
+  function listCanvases() {
+    if (library.status !== "ready") return void (canvases = []);
+    engine.call("canvases", {}).then((found) => (canvases = found), (error) => console.warn(error));
+  }
+  $effect(() => {
+    void [library.status, $canvasState?.copy];
+    untrack(listCanvases);
+  });
+
+  async function newCanvas() {
+    if (library.status !== "ready") return;
+    let made = "";
+    await askName(
+      "",
+      async (name) => {
+        const stem = name.trim().replace(/\.canvas$/i, "");
+        if (!stem) return "Type a name.";
+        if (/[\\/]/.test(stem)) return "A file name cannot contain / or \\.";
+        const path = `${stem}.canvas`;
+        try {
+          made = (await engine.call("create_canvas", { path })).path;
+          return null;
+        } catch (error) {
+          return nameProblem(error, path);
+        }
+      },
+      { heading: "New canvas", action: "Create" },
+    );
+    if (!made) return;
+    listCanvases();
+    await openNote(made);
+  }
+
   const failed = $derived.by(() => {
     void saves;
     return saver.failed();
@@ -197,6 +251,7 @@
   const noteName = (at: string) => (isDraft(at) ? draftName(draftId(at)) : title(realPath(at)));
   const saveState = $derived.by(() => {
     void saves;
+    if (canvas) return $canvasState?.status === "open" && !$canvasState.readOnly ? $canvasState.saving : undefined;
     if (!tabs.active || !active?.note || isTheirs(tabs.active)) return;
     return isDraft(tabs.active) ? "new" : saver.state(tabs.active);
   });
@@ -280,6 +335,7 @@
 
   /** Reads the note of a tab, once. A failed read is tried again the next time. */
   function load(at: string) {
+    if (isBoard(at)) return void sheetOf(at);
     if (docs.get(at)?.note) return;
     if (!reading.has(at)) reading.set(at, read(at));
     return reading.get(at);
@@ -289,6 +345,7 @@
     layout.dismiss();
     tabs = open(tabs, at);
     await load(at);
+    if (focus && tabs.active === at && isBoard(at)) return void tick().then(() => layout.focusZone("note"));
     if (!focus || tabs.active !== at || !docs.get(at)?.note) return;
     await tick();
     (previewing ? preview : editor)?.focus();
@@ -377,16 +434,27 @@
   }
 
   /** The tab's path once nothing of its note can be lost, or null to keep it. */
-  const release = (at: string) => letGo(saver, at, { ask, moved, copy: copyText });
+  /** The path a tab closes under, or null to keep it open. */
+  async function release(at: string) {
+    if (!isBoard(at)) return letGo(saver, at, { ask, moved, copy: copyText });
+    if ((await sheets.get(at)?.flush()) ?? true) return at;
+    const answer = await ask({
+      heading: `Close “${title(at)}”?`,
+      body: "Its last changes could not be saved. Closing loses them.",
+      choices: [{ id: "cancel", label: "Cancel" }, { id: "discard", label: "Close anyway" }],
+      focus: "cancel",
+    });
+    return answer === "discard" ? at : null;
+  }
 
   /** Notes being renamed or deleted: typing in them waits. */
   let held: ReadonlySet<string> = new Set();
   /** Set while a rename or a delete is under way, so a second one does not start. */
   let changing = false;
   let progress = $state.raw<{ done: number; total: number }>();
-  let naming = $state.raw<{ current: string; check: (name: string) => Promise<string | null>; done: () => void }>();
-  const askName = (current: string, check: (name: string) => Promise<string | null>) =>
-    new Promise<void>((done) => (naming = { current, check, done }));
+  let naming = $state.raw<{ current: string; check: (name: string) => Promise<string | null>; done: () => void; heading?: string; action?: string }>();
+  const askName = (current: string, check: (name: string) => Promise<string | null>, words?: { heading: string; action: string }) =>
+    new Promise<void>((done) => (naming = { current, check, done, ...words }));
 
   /** Waits for the links to be counted. False if the person gave up. */
   function counting(heading: string) {
@@ -483,7 +551,7 @@
   });
 
   async function change(flow: typeof deleteNote | typeof renameNote, at: string | undefined) {
-    if (!at || changing || isDraft(at) || isFile(at) || library.status !== "ready") return;
+    if (!at || changing || isDraft(at) || isFile(at) || isBoard(at) || library.status !== "ready") return;
     changing = true;
     try {
       await flow(realPath(at), acting());
@@ -575,7 +643,7 @@
   /** The note whose earlier versions are on screen. */
   let history = $state.raw<string>();
   /** Only notes of the folder have them kept. */
-  const hasHistory = (at: string) => library.status === "ready" && !isDraft(at) && !isFile(at) && !isTheirs(at);
+  const hasHistory = (at: string) => library.status === "ready" && !isDraft(at) && !isFile(at) && !isTheirs(at) && !isBoard(at);
   async function showHistory(at: string | undefined) {
     if (!at || !hasHistory(at)) return;
     await openNote(at, false);
@@ -741,6 +809,7 @@
     if (!at) return;
     ripple();
     if (isDraft(at)) void saveAs(at);
+    else if (isBoard(at)) void sheets.get(at)?.flush();
     else void saver.save(at);
   }
 
@@ -763,6 +832,7 @@
     const wasShown = tabs.active === at;
     tabs = close(tabs, at);
     saver.drop(at);
+    sheets.delete(at);
     copies.delete(at);
     if (refused?.at === at) refused = undefined;
     editor?.forget(at);
@@ -1012,6 +1082,7 @@
     { label: "New note", icon: icons.compose, keys: "Ctrl+N", run: newDraft },
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
+    { label: "New canvas", icon: icons.graph, run: () => void newCanvas() },
     { label: "Clip web page", icon: icons.clip, run: () => library.status === "ready" && clipper.show() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
     { label: "Open file", icon: icons.openFile, keys: "Ctrl+O", run: () => void openFile() },
@@ -1067,7 +1138,11 @@
 <svelte:window
   {onkeydown}
   onblur={() => void keep()}
-  onfocus={() => void engine.call("rescan", {}).catch(() => {})}
+  onfocus={() => {
+    void engine.call("rescan", {}).catch(() => {});
+    listCanvases();
+    for (const sheet of sheets.values()) void sheet.reread();
+  }}
 />
 
 {#snippet strip()}
@@ -1178,6 +1253,19 @@
     {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
     <div class="open">
+      {#if canvas}
+        {#key canvas}
+          <Canvas
+            bind:this={canvasView}
+            {engine}
+            sheet={canvas}
+            onopen={(at) => void openNote(at)}
+            onfollow={(target) => void follow({ target, embed: false })}
+            onurl={(url) => void openUrl(url).catch((error) => console.warn(error))}
+            onaddnote={() => (picking = true)}
+          />
+        {/key}
+      {/if}
       <!-- First: F6 takes the first thing that shows the note. -->
       {#if previewed}
         {#key shownId}
@@ -1243,6 +1331,7 @@
             searching = false;
           }}
         />
+        <CanvasList paths={canvases} current={tabs.active} onpick={(at) => void openNote(at)} />
         <List
           {tags}
           colors={tagColors}
@@ -1318,6 +1407,8 @@
 
 {#if naming}
   <Rename
+    heading={naming.heading}
+    action={naming.action}
     current={naming.current}
     check={naming.check}
     onclose={() => {
@@ -1349,6 +1440,9 @@
       putVersion(engine, saver, at, text, (next) => tabs.active === at && editor?.replace(next))}
     onclose={() => (history = undefined)}
   />
+{/if}
+{#if picking}
+  <Switcher {engine} heading="Add note" onopen={(at) => void canvasView?.addNote(at)} onclose={() => (picking = false)} />
 {/if}
 {#if switching}
   <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />

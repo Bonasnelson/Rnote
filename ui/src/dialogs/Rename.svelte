@@ -2,7 +2,10 @@
   import Floating from "../theme/Floating.svelte";
   import { icons } from "../theme/icons";
 
-  let { current, check, onclose }: {
+  let { current, check, onclose, heading = "Rename", action = "Rename" }: {
+    heading?: string;
+    /** What the main button says. */
+    action?: string;
     current: string;
     /** What is wrong with the name, or null to take it. */
     check: (name: string) => Promise<string | null>;
@@ -28,7 +31,7 @@
   }
 </script>
 
-<Floating heading="Rename" {onclose}>
+<Floating {heading} {onclose}>
   {#snippet children(close)}
     <form onsubmit={(event) => submit(event, close)}>
       <!-- svelte-ignore a11y_autofocus (the dialog is for this field) -->
@@ -45,7 +48,7 @@
       />
       <p id="rename-problem" class="problem" role="alert">{#if problem}{@html icons.warning}<span>{problem}</span>{/if}</p>
       <div class="actions">
-        <button class="action primary">Rename</button>
+        <button class="action primary">{action}</button>
         <button class="action" type="button" onclick={close}>Cancel</button>
       </div>
     </form>

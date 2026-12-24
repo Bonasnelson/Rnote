@@ -9,7 +9,7 @@
   import { base, time } from "../theme/motion";
   import { rank } from "./rank";
 
-  let { engine, onopen, onclose }: { engine: Engine; onopen: (path: string) => void; onclose: () => void } = $props();
+  let { engine, onopen, onclose, heading = "Go to note" }: { engine: Engine; onopen: (path: string) => void; onclose: () => void; heading?: string } = $props();
 
   /** More than this is not looked through by eye: typing narrows it. */
   const SHOWN = 50;
@@ -49,7 +49,7 @@
   }
 </script>
 
-<Floating heading="Go to note" wide {onclose}>
+<Floating {heading} wide {onclose}>
   {#snippet children(close)}
     <div class="field">
       {@html icons.search}
