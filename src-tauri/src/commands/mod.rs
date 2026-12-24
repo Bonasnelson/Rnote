@@ -50,6 +50,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         keep_file_unsaved,
         note_names,
         note_tags,
+        note_types,
+        save_note_types,
+        records,
         search,
         index_state,
         rebuild_index,
@@ -254,6 +257,25 @@ async fn resolve_links(
 #[tauri::command]
 async fn note_tags(app: AppHandle) -> Result<Counted<Vec<NoteTags>>, EngineError> {
     lock(&engine(&app)?).note_tags()
+}
+
+#[tauri::command]
+async fn note_types(app: AppHandle) -> Result<TypeList, EngineError> {
+    lock(&engine(&app)?).note_types()
+}
+
+#[tauri::command]
+async fn save_note_types(
+    app: AppHandle,
+    types: Vec<NoteType>,
+    base_version: String,
+) -> Result<TypeList, EngineError> {
+    lock(&engine(&app)?).save_note_types(&types, &base_version)
+}
+
+#[tauri::command]
+async fn records(app: AppHandle) -> Result<Counted<Vec<Record>>, EngineError> {
+    lock(&engine(&app)?).records()
 }
 
 #[tauri::command]

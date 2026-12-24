@@ -1,0 +1,209 @@
+{
+  "name": "types",
+  "phase": 5,
+  "folder": {
+    "files": {
+      "a.md": "---\ntype: book\nauthor: Ann\nrating: many\n---\n",
+      "b.md": "---\ntype: film\nseen: true\n---\n"
+    }
+  },
+  "steps": [
+    {
+      "call": {
+        "request": {
+          "command": "open_folder",
+          "args": {
+            "path": "$FOLDER"
+          }
+        }
+      }
+    },
+    {
+      "event": {
+        "name": "index_progress",
+        "payload": {
+          "state": "ready",
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "note_types",
+          "args": {}
+        },
+        "ok": {
+          "version": "",
+          "problem": null
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "records",
+          "args": {}
+        },
+        "ok": {
+          "state": "ready",
+          "value": [
+            {
+              "path": "a.md",
+              "note_type": "book",
+              "values": [
+                {
+                  "name": "author",
+                  "value": "Ann",
+                  "valid": true
+                },
+                {
+                  "name": "rating",
+                  "value": "many",
+                  "valid": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_note_types",
+          "args": {
+            "types": [
+              {
+                "name": "film",
+                "properties": [
+                  {
+                    "name": "seen",
+                    "kind": "checkbox",
+                    "options": []
+                  }
+                ]
+              }
+            ],
+            "baseVersion": ""
+          }
+        },
+        "ok": {
+          "types": [
+            {
+              "name": "film",
+              "properties": [
+                {
+                  "name": "seen",
+                  "kind": "checkbox",
+                  "options": []
+                }
+              ]
+            }
+          ]
+        },
+        "capture": {
+          "v": "version"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "records",
+          "args": {}
+        },
+        "ok": {
+          "state": "ready",
+          "value": [
+            {
+              "path": "b.md",
+              "note_type": "film",
+              "values": [
+                {
+                  "name": "seen",
+                  "value": "true",
+                  "valid": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_note_types",
+          "args": {
+            "types": [],
+            "baseVersion": ""
+          }
+        },
+        "error": {
+          "kind": "conflict"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "note_types",
+          "args": {}
+        },
+        "ok": {
+          "types": [
+            {
+              "name": "film",
+              "properties": [
+                {
+                  "name": "seen",
+                  "kind": "checkbox",
+                  "options": []
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "write": {
+        "path": "b.md",
+        "text": "---\ntype: film\nseen: maybe\n---\n"
+      }
+    },
+    {
+      "event": {
+        "name": "note_changed",
+        "payload": {
+          "path": "b.md"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "records",
+          "args": {}
+        },
+        "ok": {
+          "state": "ready",
+          "value": [
+            {
+              "path": "b.md",
+              "note_type": "film",
+              "values": [
+                {
+                  "name": "seen",
+                  "value": "maybe",
+                  "valid": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

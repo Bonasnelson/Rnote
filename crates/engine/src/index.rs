@@ -14,11 +14,14 @@ use rusqlite::{Connection, ErrorCode};
 use crate::{
     contract::{Counted, IndexState, MatchLine, NoteTags, SearchHit, SearchResults},
     folder::{Folder, is_online_only},
-    links, note, search, tags,
+    links, note, properties, search, tags,
 };
 
+/// Each key of a note's front matter with its value, as `properties::read` gives them.
+pub(crate) type Properties = Vec<(String, Option<String>)>;
+
 /// Raise it when the tables or what is read from a note change.
-const VERSION: i32 = 3;
+const VERSION: i32 = 4;
 /// How long one turn holds the engine, so that a save waits no longer.
 const TURN: Duration = Duration::from_millis(15);
 
@@ -46,7 +49,7 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
     // Not the whole file: checking the search table reads every note's text,
     // half a second at 5,000 notes. Damage there is met by `search`.
     if version == VERSION {
-        for table in ["note", "link", "tag"] {
+        for table in ["note", "link", "tag", "property"] {
             let check = format!("PRAGMA quick_check({table})");
             let sound: String = db.query_row(&check, [], |row| row.get(0))?;
             if sound != "ok" {
@@ -69,6 +72,8 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
              CREATE INDEX link_name ON link (name);
              CREATE TABLE tag (path TEXT, name TEXT);
              CREATE INDEX tag_path ON tag (path);
+             CREATE TABLE property (path TEXT, name TEXT, value TEXT);
+             CREATE INDEX property_path ON property (path);
              PRAGMA user_version = {VERSION};
              COMMIT;"
         ))?;
@@ -260,6 +265,8 @@ impl Index {
             .execute([path])?;
         db.prepare_cached("DELETE FROM tag WHERE path = ?1")?
             .execute([path])?;
+        db.prepare_cached("DELETE FROM property WHERE path = ?1")?
+            .execute([path])?;
         db.prepare_cached("DELETE FROM body WHERE rowid = (SELECT id FROM note WHERE path = ?1)")?
             .execute([path])?;
         db.prepare_cached("DELETE FROM note WHERE path = ?1")?
@@ -312,6 +319,10 @@ impl Index {
         for name in tags::read(&text).unwrap_or_default() {
             insert.execute((path, name))?;
         }
+        let mut insert = db.prepare_cached("INSERT INTO property VALUES (?1, ?2, ?3)")?;
+        for (name, value) in properties::read(&text) {
+            insert.execute((path, name, value))?;
+        }
         db.prepare_cached("INSERT INTO note (path, size, written) VALUES (?1, ?2, ?3)")?
             .execute((path, stamp.0 as i64, stamp.1 as i64))?;
         db.prepare_cached("INSERT INTO body (rowid, text) VALUES (?1, ?2)")?
@@ -339,6 +350,29 @@ impl Index {
             Ok((row.get(0)?, row.get(1)?, at))
         })?
         .collect()
+    }
+
+    /// The properties of every note that names a type, by path.
+    pub fn typed(&self) -> rusqlite::Result<Vec<(String, Properties)>> {
+        let Some(db) = &self.db else {
+            return Ok(Vec::new());
+        };
+        let mut notes: Vec<(String, Properties)> = Vec::new();
+        let mut query = db.prepare_cached(
+            "SELECT path, name, value FROM property
+             WHERE path IN (SELECT path FROM property WHERE name = 'type' COLLATE NOCASE)
+             ORDER BY path COLLATE NOCASE, path, rowid",
+        )?;
+        let mut rows = query.query([])?;
+        while let Some(row) = rows.next()? {
+            let path: String = row.get(0)?;
+            let property = (row.get(1)?, row.get(2)?);
+            match notes.last_mut() {
+                Some(note) if note.0 == path => note.1.push(property),
+                _ => notes.push((path, vec![property])),
+            }
+        }
+        Ok(notes)
     }
 
     /// Every note that has a tag, by path.
@@ -641,6 +675,82 @@ mod tests {
         assert!(matches!(engine.note_tags(), Ok(Counted::Counting)));
         fill(&mut engine);
         assert_eq!(tagged(&mut engine), ["a.md"]);
+    }
+
+    /// Name, value and whether it fits.
+    type Value = (String, Option<String>, bool);
+
+    fn records(engine: &mut Engine) -> Vec<(String, String, Vec<Value>)> {
+        match engine.records().unwrap() {
+            Counted::Ready { value } => (value.into_iter())
+                .map(|record| {
+                    let values = (record.values.into_iter())
+                        .map(|v| (v.name, v.value, v.valid))
+                        .collect();
+                    (record.path, record.note_type, values)
+                })
+                .collect(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn records_are_the_notes_of_a_defined_type_and_follow_the_note() {
+        let book = "---\nType: Book\nrating: many\nAUTHOR: Ann\nstatus:\n  - done\nmine: x\n---\n";
+        let (notes, data) = setup(
+            "records",
+            &[
+                ("b.md", book),
+                ("A.md", "---\ntype: task\n---\n"),
+                ("other.md", "---\ntype: recipe\n---\n"),
+                ("list.md", "---\ntype: [book]\n---\n"),
+                ("plain.md", "type: book\n"),
+            ],
+        );
+        let mut engine = open(&notes, &data);
+        assert!(matches!(engine.records(), Ok(Counted::Counting)));
+        fill(&mut engine);
+        let value = |name: &str, value: Option<&str>, valid| {
+            (name.to_owned(), value.map(str::to_owned), valid)
+        };
+        assert_eq!(
+            records(&mut engine),
+            [
+                ("A.md".to_owned(), "task".to_owned(), vec![]),
+                (
+                    "b.md".to_owned(),
+                    "book".to_owned(),
+                    vec![
+                        value("author", Some("Ann"), true),
+                        value("status", None, false),
+                        value("rating", Some("many"), false),
+                    ]
+                ),
+            ]
+        );
+        // Asking wrote nothing.
+        assert_eq!(fs::read_to_string(notes.0.join("b.md")).unwrap(), book);
+
+        let version = engine.read_note("b.md").unwrap().version;
+        engine.save_note("b.md", "no more", &version, 1).unwrap();
+        assert_eq!(records(&mut engine).len(), 1);
+    }
+
+    #[test]
+    fn an_index_from_before_properties_is_made_again() {
+        let (notes, data) = setup("before-properties", &[("a.md", "---\ntype: task\n---\n")]);
+        fill(&mut open(&notes, &data));
+
+        let older = Connection::open(index_file(&data)).unwrap();
+        older
+            .execute_batch("DROP TABLE IF EXISTS property; PRAGMA user_version = 3")
+            .unwrap();
+        drop(older);
+
+        let mut engine = open(&notes, &data);
+        assert!(matches!(engine.records(), Ok(Counted::Counting)));
+        fill(&mut engine);
+        assert_eq!(records(&mut engine).len(), 1);
     }
 
     #[test]

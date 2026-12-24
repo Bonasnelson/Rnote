@@ -12,11 +12,13 @@ import type { NoteTags } from "./NoteTags";
 import type { NoteVersion } from "./NoteVersion";
 import type { OpenedFile } from "./OpenedFile";
 import type { PendingRecovery } from "./PendingRecovery";
+import type { Record } from "./Record";
 import type { Recovered } from "./Recovered";
 import type { Renamed } from "./Renamed";
 import type { Resolved } from "./Resolved";
 import type { Saved } from "./Saved";
 import type { SearchResults } from "./SearchResults";
+import type { TypeList } from "./TypeList";
 
 /**
  * What each command answers. Every command can instead fail with `EngineError`.
@@ -53,4 +55,8 @@ save_file: Saved, keep_file_unsaved: null, note_names: Array<NoteName>,
 /**
  * Every note that has a tag, by path.
  */
-note_tags: Counted<Array<NoteTags>>, search: SearchResults, index_state: IndexState, rebuild_index: null, };
+note_tags: Counted<Array<NoteTags>>, note_types: TypeList, save_note_types: TypeList, 
+/**
+ * Every note of a defined type, by path.
+ */
+records: Counted<Array<Record>>, search: SearchResults, index_state: IndexState, rebuild_index: null, };

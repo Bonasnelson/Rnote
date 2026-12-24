@@ -10,6 +10,7 @@ mod index;
 mod links;
 pub mod names;
 pub mod note;
+mod properties;
 pub mod recovery;
 mod recycle;
 mod rename;
@@ -19,6 +20,7 @@ mod render;
 mod search;
 mod single;
 mod tags;
+mod types;
 pub mod watch;
 pub mod write;
 

@@ -11,7 +11,7 @@ use crate::{
     note, recovery,
     recovery::Recovery,
     recycle::recycle,
-    rename, render, single,
+    rename, render, single, types,
     watch::{Watch, notifier},
     write,
 };
@@ -587,6 +587,27 @@ impl Engine {
         Ok(open.index.counted(Index::tagged))
     }
 
+    /// The folder's note types.
+    pub fn note_types(&mut self) -> Answer<TypeList> {
+        self.within(|open| types::load(&open.folder))
+    }
+
+    pub fn save_note_types(&mut self, types: &[NoteType], base: &str) -> Answer<TypeList> {
+        self.within(|open| types::save(&open.folder, types, base))
+    }
+
+    /// Every note whose `type` is a defined one, with the properties it has.
+    pub fn records(&mut self) -> Answer<Counted<Vec<Record>>> {
+        let open = self.open()?;
+        let defined = types::load(&open.folder)?.types;
+        Ok(open.index.counted(|index| {
+            let notes = index.typed()?;
+            Ok((notes.into_iter())
+                .filter_map(|(path, properties)| types::record(&defined, path, properties))
+                .collect())
+        }))
+    }
+
     /// The notes that hold every word of `query`, with the lines that do.
     pub fn search(&mut self, query: &str, limit: u32) -> Answer<SearchResults> {
         let limit = limit.min(MOST_FOUND) as usize;
@@ -646,6 +667,12 @@ mod tests {
             Call::Backlinks { path } => value(engine.backlinks(&path)),
             Call::OutgoingLinks { path } => value(engine.outgoing_links(&path)),
             Call::NoteTags {} => value(engine.note_tags()),
+            Call::NoteTypes {} => value(engine.note_types()),
+            Call::SaveNoteTypes {
+                types,
+                base_version,
+            } => value(engine.save_note_types(&types, &base_version)),
+            Call::Records {} => value(engine.records()),
             Call::IndexState {} => value(engine.index_state()),
             Call::RebuildIndex {} => value(engine.rebuild_index()),
             Call::Search { query, limit } => value(engine.search(&query, limit)),

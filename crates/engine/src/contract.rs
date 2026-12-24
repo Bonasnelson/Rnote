@@ -208,6 +208,64 @@ pub struct NoteTags {
     pub tags: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PropertyKind {
+    Text,
+    Number,
+    /// `YYYY-MM-DD`.
+    Date,
+    /// `http`, `https` or `mailto`.
+    Url,
+    /// `true` or `false`.
+    Checkbox,
+    Status,
+    Select,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct PropertyDef {
+    pub name: String,
+    pub kind: PropertyKind,
+    /// What a status or a select may hold; empty for the other kinds.
+    #[serde(default)]
+    pub options: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct NoteType {
+    pub name: String,
+    pub properties: Vec<PropertyDef>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct TypeList {
+    pub types: Vec<NoteType>,
+    /// Of the definitions file; empty while there is none.
+    pub version: String,
+    /// Why the file could not be read; `types` is then empty.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PropertyValue {
+    pub name: String,
+    /// As written. None: written in a form that is not understood.
+    pub value: Option<String>,
+    /// Whether it fits the property's kind.
+    pub valid: bool,
+}
+
+/// A note of a defined type, with the properties it has, in the type's order.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Record {
+    pub path: String,
+    pub note_type: String,
+    pub values: Vec<PropertyValue>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct GraphNode {
     pub path: String,
@@ -387,6 +445,13 @@ pub enum Call {
     },
     NoteNames {},
     NoteTags {},
+    NoteTypes {},
+    /// `base_version` is the one `note_types` answered.
+    SaveNoteTypes {
+        types: Vec<NoteType>,
+        base_version: String,
+    },
+    Records {},
     Search {
         query: String,
         limit: u32,
@@ -437,6 +502,10 @@ pub struct Results {
     pub note_names: Vec<NoteName>,
     /// Every note that has a tag, by path.
     pub note_tags: Counted<Vec<NoteTags>>,
+    pub note_types: TypeList,
+    pub save_note_types: TypeList,
+    /// Every note of a defined type, by path.
+    pub records: Counted<Vec<Record>>,
     pub search: SearchResults,
     pub index_state: IndexState,
     pub rebuild_index: (),
