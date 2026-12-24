@@ -1,5 +1,6 @@
 //! Files, parsing, index, search, links and graph data. No Tauri here.
 
+pub mod clip;
 pub mod contract;
 pub mod engine;
 mod excerpt;
