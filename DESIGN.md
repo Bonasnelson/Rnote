@@ -40,7 +40,7 @@ components:
 ---
 ## Overview
 Margin: a note is a page, and what connects to it is written beside it. Calm, precise, quick. For daily keyboard writers on a Windows desktop; roomy text, compact panels.
-References: iA Writer (narrow column, quiet window), Obsidian (links, graph beside the note, folder shown in completion), Bear (backlinks quote their line).
+References: iA Writer (quiet window), Obsidian (links, graph beside the note, folder shown in completion), Bear (backlinks quote their line).
 The one memorable thing: Markdown marks hang left of the text edge, so words align while the source stays visible.
 
 ## Colors
@@ -54,7 +54,7 @@ Marks (`#`, `-`, `>`, numbers) hang in the gutter in `muted`. Inline marks (`**`
 H4 to H6 look like H3; their marks tell them apart. Code blocks use the code font on `panel`; tables and front matter use the code font, front matter in `muted`. Task boxes (`[ ]`) stay in the line in `muted` after the hanging `-`. Marks wider than the gutter are not hung: they stay in the line at the text edge.
 
 ## Layout
-Three areas: file list (220px), writing column (up to 620px, about 70 characters, gutter at least 64px), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words.
+Three areas: file list (220px), writing column (fills the rest of the window, 64px gutter on each side), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words.
 - 1200px and wider: all three.
 - 900 to 1199px: the margin closes; the "Links and graph" status line button and a shortcut open it over the page.
 - Below 900px: the file list closes the same way, with a "Notes" button. Smallest window 720 x 480, or the screen's work area if smaller.

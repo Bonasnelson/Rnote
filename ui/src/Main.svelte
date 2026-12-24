@@ -545,7 +545,7 @@
 <style>
   .empty { margin: 0 0 var(--lg); color: var(--muted); }
   /* Where the first line of a note is. */
-  .page { position: absolute; inset: 0 0 auto; padding: var(--xl) calc(max(0px, (100% - 748px) / 2) + 64px); }
+  .page { position: absolute; inset: 0 0 auto; padding: var(--xl) 64px; }
   .buttons { display: flex; flex-wrap: wrap; gap: var(--sm); }
   .column { display: flex; flex-direction: column; height: 100%; }
   /* Two bars in a small window never squeeze the text away: the area scrolls instead. */
