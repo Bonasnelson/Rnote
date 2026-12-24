@@ -19,7 +19,7 @@ use crate::{
     index::Index,
     links::{self, Names, name_key},
     names::check_name,
-    note,
+    note, relate,
     watch::Watch,
     write,
 };
@@ -162,9 +162,12 @@ impl Change {
             (note, note)
         };
         let mut new = text.to_owned();
+        // Those of the front matter come first; `links::find` takes the body's.
+        let mut places = relate::front_names(text);
+        places.extend(links::find(text).into_iter().map(|link| link.name));
         // From the end, so that the places of the links before stay right.
-        for link in links::find(text).iter().rev() {
-            let written = &text[link.name.clone()];
+        for place in places.iter().rev() {
+            let written = &text[place.clone()];
             if written.is_empty() {
                 continue;
             }
@@ -179,7 +182,7 @@ impl Change {
             }
             let replacement = self.written(is_at, written, meant);
             if replacement != written {
-                new.replace_range(link.name.clone(), &replacement);
+                new.replace_range(place.clone(), &replacement);
             }
         }
         (new != text).then_some(new)
@@ -212,7 +215,9 @@ pub(crate) fn linking(
     let sources = index.counted(|index| {
         let mut found = index.named(&name_key(from))?;
         found.extend(index.named(&name_key(to))?);
-        Ok(found.into_iter().map(|link| link.0).collect::<Vec<_>>())
+        let mut found: Vec<String> = found.into_iter().map(|link| link.0).collect();
+        found.extend(index.related()?);
+        Ok(found)
     });
     let sources = match sources {
         Counted::Ready { value } => value,

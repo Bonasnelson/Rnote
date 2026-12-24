@@ -7,6 +7,7 @@ mod date;
 pub mod engine;
 mod excerpt;
 pub mod folder;
+mod formula;
 mod graph;
 mod history;
 mod image;
@@ -18,6 +19,7 @@ mod properties;
 mod query;
 pub mod recovery;
 mod recycle;
+mod relate;
 mod rename;
 #[cfg(test)]
 mod rename_tests;

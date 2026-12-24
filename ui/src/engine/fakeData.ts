@@ -61,7 +61,19 @@ function resolveDate(value: string, today: string): string | null {
   return new Date(moved * 86_400_000).toISOString().slice(0, 10);
 }
 
+const computed = (p: PropertyDef) => p.kind === "rollup" || p.kind === "formula";
+
+/** The names in a value that is only wiki links, or null. */
+function linkNames(value: string): string[] | null {
+  const item = "\\[\\[[^\\[\\]]+\\]\\]";
+  if (!new RegExp(`^\\s*${item}(\\s*,\\s*${item})*\\s*$`).test(value)) return null;
+  const names = [...value.matchAll(/\[\[([^[\]]+)\]\]/g)].map((m) => m[1]!.split("|")[0]!.split("#")[0]!.trim());
+  return names.every(Boolean) ? names : null;
+}
+
 function fits(kind: PropertyDef, value: string): boolean {
+  if (kind.kind === "relation") return linkNames(value) !== null;
+  if (computed(kind)) return true;
   if (kind.kind === "text") return true;
   if (kind.kind === "number") return value.trim() === value && value !== "" && Number.isFinite(Number(value));
   if (kind.kind === "date") return days(value) !== null;
@@ -132,6 +144,7 @@ type Key = number | string;
 
 function keyOf(kind: PropertyDef, value: string): Key | null {
   if (!fits(kind, value)) return null;
+  if (computed(kind)) return Number.isFinite(Number(value)) ? Number(value) : lower(value);
   if (kind.kind === "number") return Number(value);
   if (kind.kind === "checkbox") return lower(value) === "true" ? 1 : 0;
   if (kind.kind === "status" || kind.kind === "select") return kind.options.findIndex((o) => lower(o) === lower(value));
@@ -142,6 +155,89 @@ function keyOf(kind: PropertyDef, value: string): Key | null {
 function compare(a: Key | null, b: Key | null, descending = false): number {
   if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
   return (a < b ? -1 : a > b ? 1 : 0) * (descending ? -1 : 1);
+}
+
+const valueOf = (row: Row, name: string) => row.values.find((v) => v.valid && lower(v.name) === lower(name))?.value ?? null;
+
+function rolled(p: PropertyDef, linked: Row[]): string | null {
+  if (p.aggregate === "count") return String(linked.length);
+  const all = linked.flatMap((row) => valueOf(row, p.of!) ?? []);
+  const round = (n: number) => String(Math.round(n * 1e10) / 1e10);
+  const sum = all.reduce((total, v) => total + Number(v), 0);
+  const checked = all.filter((v) => lower(v) === "true").length;
+  if (p.aggregate === "sum") return round(sum);
+  if (p.aggregate === "checked") return String(checked);
+  if (p.aggregate === "percent_checked") return linked.length ? String(Math.round((checked * 10_000) / linked.length) / 100) : null;
+  if (!all.length) return null;
+  if (p.aggregate === "average") return round(sum / all.length);
+  // Numbers by size; dates are written so that their text order is their order.
+  const sorted = [...all].sort((a, b) => (Number.isFinite(Number(a)) ? Number(a) - Number(b) : a < b ? -1 : 1));
+  return p.aggregate === "min" ? sorted[0]! : sorted[sorted.length - 1]!;
+}
+
+/** Links both ways, what blocks each record, and the rollups. */
+// shortcut: formulas are not worked out here; the engine does that.
+function relate(types: NoteType[], rows: Row[], paths: string[]): Row[] {
+  const at = new Map(rows.map((row) => [row.path, row]));
+  const properties = (row: Row) => types.find((t) => t.name === row.note_type)!.properties;
+  const led = (name: string) => {
+    const wanted = lower(name.replace(/^\/|\.md$/gi, ""));
+    const found = paths
+      .filter((path) => {
+        const bare = lower(path.slice(0, -3));
+        return name.includes("/") ? bare === wanted : bare.split("/").pop() === wanted;
+      })
+      .sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0];
+    return found === undefined ? undefined : at.get(found);
+  };
+  for (const row of rows)
+    for (const p of properties(row)) {
+      const written = p.kind === "relation" ? valueOf(row, p.name) : null;
+      if (written === null) continue;
+      const linked = [...new Set(linkNames(written)!.map(led))].filter(
+        (other): other is Row => !!other && lower(other.note_type) === lower(p.target ?? ""),
+      );
+      row.links.push({ name: p.name, paths: linked.map((other) => other.path) });
+      for (const other of p.depends ? linked : [])
+        if (lower(valueOf(other, p.depends!.property) ?? "") !== lower(p.depends!.done) && !row.blocked_by.includes(other.path))
+          row.blocked_by.push(other.path);
+    }
+  const forward = new Map(rows.map((row) => [row.path, [...row.links]]));
+  for (const t of types)
+    for (const p of t.properties.filter((p) => p.kind === "relation"))
+      for (const row of rows.filter((row) => row.note_type === t.name))
+        for (const path of forward.get(row.path)!.find((link) => link.name === p.name)?.paths ?? []) {
+          const other = at.get(path)!;
+          const name = `${t.name}.${p.name}`;
+          const entry = other.links.find((link) => link.name === name);
+          if (entry) entry.paths.push(row.path);
+          else other.links.push({ name, paths: [row.path] });
+        }
+  const needs = (row: Row) =>
+    properties(row)
+      .filter((p) => p.depends)
+      .flatMap((p) => row.links.find((link) => link.name === p.name)?.paths ?? []);
+  for (const row of rows) {
+    const seen = new Set<string>();
+    const next = needs(row);
+    while (next.length && !row.cycle) {
+      const path = next.pop()!;
+      if (path === row.path) row.cycle = true;
+      else if (!seen.has(path)) {
+        seen.add(path);
+        next.push(...needs(at.get(path)!));
+      }
+    }
+  }
+  for (const row of rows)
+    row.values = properties(row).flatMap((p) => {
+      if (!computed(p)) return row.values.filter((v) => v.name === p.name);
+      if (p.kind === "formula") return [{ name: p.name, value: null, valid: false }];
+      const linked = row.links.find((link) => lower(link.name) === lower(p.via ?? ""))?.paths ?? [];
+      const value = rolled(p, linked.map((path) => at.get(path)!));
+      return value === null ? [] : [{ name: p.name, value, valid: true }];
+    });
+  return rows;
 }
 
 function run(types: NoteType[], records: Row[], query: Query, today: string): QueryResult {
@@ -221,7 +317,7 @@ export function databaseCalls(notes: Notes) {
   const typeList = () => ({ types: defined(), version: typesVersion, problem: null });
   const viewList = () => ({ views, version: viewsVersion, problem: null });
 
-  const records = (): Row[] =>
+  const stored = (): Row[] =>
     notes
       .paths()
       .sort((a, b) => (lower(a) < lower(b) ? -1 : 1))
@@ -230,16 +326,18 @@ export function databaseCalls(notes: Notes) {
         const named = written.get("type");
         const kind = named && defined().find((t) => lower(t.name) === lower(named));
         if (!kind) return [];
-        const values = kind.properties.flatMap((p) => {
+        const values = kind.properties.filter((p) => !computed(p)).flatMap((p) => {
           const value = written.get(lower(p.name));
           return value === undefined ? [] : [{ name: p.name, value, valid: fits(p, value) }];
         });
-        return [{ path, note_type: kind.name, values }];
+        return [{ path, note_type: kind.name, values, links: [], blocked_by: [], cycle: false }];
       });
+  const records = () => relate(defined(), stored(), notes.paths());
 
   /** The property of the type and the value as it is to be written. */
   function checked(kind: NoteType, name: string, value: string | null, today: string) {
     const found = kind.properties.find((p) => lower(p.name) === lower(name)) ?? refuse(`${kind.name} has no property "${name}"`);
+    if (computed(found)) refuse(`${found.name} is worked out, not written`);
     if (value === null || value === "") return { name: found.name, value: null };
     const made = found.kind === "date" ? resolveDate(value, today) : fits(found, value) ? value : null;
     return { name: found.name, value: made ?? refuse(`the value does not fit ${found.name}`) };

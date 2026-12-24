@@ -1,0 +1,78 @@
+{
+  "name": "relations",
+  "phase": 4,
+  "folder": {
+    "files": {
+      "P.md": "---\ntype: project\n---\n",
+      "a.md": "---\ntype: job\nproject: \"[[P]]\"\ndone: true\npoints: 3\n---\n",
+      "b.md": "---\ntype: job\nproject: \"[[P|the project]]\"\nneeds: \"[[a]], [[c]]\"\npoints: 5\n---\n",
+      "c.md": "---\ntype: job\nneeds: \"[[c]]\"\n---\n"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": {
+          "command": "save_note_types",
+          "args": {
+            "types": [
+              {
+                "name": "project",
+                "properties": [
+                  { "name": "points", "kind": "rollup", "options": [], "via": "job.project", "of": "points", "aggregate": "sum" }
+                ],
+                "template": ""
+              },
+              {
+                "name": "job",
+                "properties": [
+                  { "name": "project", "kind": "relation", "options": [], "target": "project" },
+                  { "name": "needs", "kind": "relation", "options": [], "target": "job", "depends": { "property": "done", "done": "true" } },
+                  { "name": "done", "kind": "checkbox", "options": [] },
+                  { "name": "points", "kind": "number", "options": [] }
+                ],
+                "template": ""
+              }
+            ],
+            "baseVersion": ""
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "records", "args": {} },
+        "ok": {
+          "state": "ready",
+          "value": [
+            {
+              "path": "a.md",
+              "links": [{ "name": "project", "paths": ["P.md"] }, { "name": "job.needs", "paths": ["b.md"] }],
+              "blocked_by": [],
+              "cycle": false
+            },
+            {
+              "path": "b.md",
+              "links": [{ "name": "project", "paths": ["P.md"] }, { "name": "needs", "paths": ["a.md", "c.md"] }],
+              "blocked_by": ["c.md"],
+              "cycle": false
+            },
+            {
+              "path": "c.md",
+              "links": [{ "name": "needs", "paths": ["c.md"] }, { "name": "job.needs", "paths": ["b.md", "c.md"] }],
+              "blocked_by": ["c.md"],
+              "cycle": true
+            },
+            {
+              "path": "P.md",
+              "values": [{ "name": "points", "value": "8", "valid": true }],
+              "links": [{ "name": "job.project", "paths": ["a.md", "b.md"] }]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

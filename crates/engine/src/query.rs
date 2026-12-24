@@ -1,6 +1,6 @@
 //! Filtering, sorting and grouping the records of one type.
 
-use std::cmp::Ordering;
+use std::{cmp::Ordering, mem::discriminant};
 
 use crate::{
     contract::{
@@ -36,11 +36,16 @@ fn key(property: &PropertyDef, value: &str) -> Option<Key> {
                 .iter()
                 .position(|option| lower(option) == value)? as f64,
         ),
+        // What is worked out is a number or a text, value by value.
+        PropertyKind::Rollup | PropertyKind::Formula => match value.parse() {
+            Ok(number) => Key::Number(number),
+            Err(_) => Key::Text(value),
+        },
         _ => Key::Text(value),
     })
 }
 
-fn value_of<'a>(record: &'a Record, name: &str) -> Option<&'a str> {
+pub(crate) fn value_of<'a>(record: &'a Record, name: &str) -> Option<&'a str> {
     let name = lower(name);
     (record.values.iter())
         .find(|value| value.valid && lower(&value.name) == name)
@@ -140,7 +145,9 @@ fn passes(test: &Test, record: &Record) -> bool {
             .text(record)
             .is_some_and(|text| lower(text).contains(part)),
         Test::Compare(field, op, wanted) => {
-            let Some(order) = field.key(record).and_then(|key| key.partial_cmp(wanted)) else {
+            // A number is neither before nor after a text.
+            let key = (field.key(record)).filter(|key| discriminant(key) == discriminant(wanted));
+            let Some(order) = key.and_then(|key| key.partial_cmp(wanted)) else {
                 return false;
             };
             match op {
@@ -267,6 +274,7 @@ mod tests {
             name: name.to_owned(),
             kind,
             options: options.iter().map(|&o| o.to_owned()).collect(),
+            ..PropertyDef::default()
         };
         NoteType {
             name: "task".to_owned(),
@@ -290,6 +298,9 @@ mod tests {
                     valid: true,
                 })
                 .collect(),
+            links: Vec::new(),
+            blocked_by: Vec::new(),
+            cycle: false,
         }
     }
 

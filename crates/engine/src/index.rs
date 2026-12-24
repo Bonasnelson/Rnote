@@ -352,6 +352,16 @@ impl Index {
         .collect()
     }
 
+    /// The notes with a link in a property.
+    pub fn related(&self) -> rusqlite::Result<Vec<String>> {
+        let Some(db) = &self.db else {
+            return Ok(Vec::new());
+        };
+        let mut query =
+            db.prepare_cached("SELECT DISTINCT path FROM property WHERE value LIKE '%[[%'")?;
+        query.query_map([], |row| row.get(0))?.collect()
+    }
+
     /// The properties of every note that names a type, by path.
     pub fn typed(&self) -> rusqlite::Result<Vec<(String, Properties)>> {
         let Some(db) = &self.db else {

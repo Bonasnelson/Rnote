@@ -176,3 +176,24 @@ fn a_new_name_cannot_move_the_note() {
     }
     assert!(notes.0.join("old.md").exists());
 }
+
+#[test]
+fn links_in_front_matter_follow_a_rename() {
+    let (notes, data) = setup(
+        "relation",
+        &[
+            ("old.md", ""),
+            (
+                "a.md",
+                "---\ntype: task\nparent: \"[[old|it]], [[b]]\"\nsaid: \"see [[old]]\"\n---\n",
+            ),
+            ("b.md", ""),
+        ],
+    );
+    let mut engine = open(&notes, &data);
+    engine.rename_note("old.md", "new.md", |_| {}).unwrap();
+    assert_eq!(
+        text(&notes, "a.md"),
+        "---\ntype: task\nparent: \"[[new|it]], [[b]]\"\nsaid: \"see [[old]]\"\n---\n"
+    );
+}

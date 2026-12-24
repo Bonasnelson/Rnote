@@ -226,9 +226,10 @@ pub struct NoteTags {
     pub tags: Vec<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum PropertyKind {
+    #[default]
     Text,
     Number,
     /// `YYYY-MM-DD`.
@@ -239,9 +240,36 @@ pub enum PropertyKind {
     Checkbox,
     Status,
     Select,
+    /// Wiki links to records of one type: `[[A]], [[B]]`.
+    Relation,
+    /// Worked out from the records of a relation. Read only.
+    Rollup,
+    /// Worked out from the record's other values. Read only.
+    Formula,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Aggregate {
+    Count,
+    Sum,
+    Average,
+    Min,
+    Max,
+    Checked,
+    PercentChecked,
+}
+
+/// Makes a relation a dependency: a record is blocked by the linked records
+/// whose `property` is not `done`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Depends {
+    pub property: String,
+    pub done: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 pub struct PropertyDef {
     pub name: String,
@@ -249,6 +277,31 @@ pub struct PropertyDef {
     /// What a status or a select may hold; empty for the other kinds.
     #[serde(default)]
     pub options: Vec<String>,
+    /// Of a relation: the type it links to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub target: Option<String>,
+    /// Of a relation: set to make it a dependency.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub depends: Option<Depends>,
+    /// Of a rollup: a relation of this type, or `type.relation` of records
+    /// that link here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub via: Option<String>,
+    /// Of a rollup: a property of those records; none for a count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub of: Option<String>,
+    /// Of a rollup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub aggregate: Option<Aggregate>,
+    /// Of a formula.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub formula: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -285,6 +338,19 @@ pub struct Record {
     pub path: String,
     pub note_type: String,
     pub values: Vec<PropertyValue>,
+    /// The records its relations lead to, then those whose relations lead here.
+    pub links: Vec<RecordLinks>,
+    /// The records it depends on that are not done.
+    pub blocked_by: Vec<String>,
+    /// Whether it depends on itself, directly or through others.
+    pub cycle: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RecordLinks {
+    /// A relation of this type, or `type.relation` for the other direction.
+    pub name: String,
+    pub paths: Vec<String>,
 }
 
 /// A condition on the records of one type, or several put together.

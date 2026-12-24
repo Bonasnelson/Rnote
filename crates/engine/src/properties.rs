@@ -117,7 +117,7 @@ pub(crate) fn set(text: &str, name: &str, value: Option<&str>) -> Result<String,
 }
 
 /// The key and what follows it, if `line` starts a top-level entry.
-fn entry(line: &str) -> Option<(&str, &str)> {
+pub(crate) fn entry(line: &str) -> Option<(&str, &str)> {
     if line.starts_with([' ', '\t', '-', '#']) {
         return None;
     }

@@ -12,7 +12,7 @@ use crate::{
     note, query, recovery,
     recovery::Recovery,
     recycle::recycle,
-    rename, render, single, store, types, views,
+    relate, rename, render, single, store, types, views,
     watch::{Watch, notifier},
     write,
 };
@@ -669,24 +669,21 @@ impl Engine {
     pub fn records(&mut self) -> Answer<Counted<Vec<Record>>> {
         let open = self.open()?;
         let defined = types::load(&open.folder)?.types;
-        Ok(open.index.counted(|index| {
-            let notes = index.typed()?;
-            Ok((notes.into_iter())
-                .filter_map(|(path, properties)| types::record(&defined, path, properties))
-                .collect())
-        }))
+        let names = Names::new(open.watch.notes().map(|note| note.0));
+        // This call has no today: a formula that needs it has no value here.
+        Ok(open
+            .index
+            .counted(|index| Ok(relate::records(&defined, index.typed()?, &names, ""))))
     }
 
     /// The records of one type that the query keeps, in its order.
     pub fn query(&mut self, query: &Query, today: &str) -> Answer<Counted<QueryResult>> {
         let open = self.open()?;
         let defined = types::load(&open.folder)?.types;
-        let found = open.index.counted(|index| {
-            let notes = index.typed()?;
-            Ok((notes.into_iter())
-                .filter_map(|(path, properties)| types::record(&defined, path, properties))
-                .collect::<Vec<_>>())
-        });
+        let names = Names::new(open.watch.notes().map(|note| note.0));
+        let found = open
+            .index
+            .counted(|index| Ok(relate::records(&defined, index.typed()?, &names, today)));
         Ok(match found {
             Counted::Ready { value } => Counted::Ready {
                 value: query::run(&defined, value, query, today).map_err(store::other)?,

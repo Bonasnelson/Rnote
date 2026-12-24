@@ -13,7 +13,7 @@ use crate::{
     date,
     folder::Folder,
     index::Properties,
-    properties,
+    properties, relate,
     store::{self, other},
 };
 
@@ -92,7 +92,7 @@ fn check(types: &[NoteType]) -> Result<(), String> {
             }
         }
     }
-    Ok(())
+    relate::check(types)
 }
 
 /// Each a name a front matter line can hold, and once whatever its case.
@@ -123,6 +123,7 @@ fn starters() -> Vec<NoteType> {
                 name: name.to_owned(),
                 kind,
                 options: options.iter().map(|&option| option.to_owned()).collect(),
+                ..PropertyDef::default()
             })
             .collect(),
     };
@@ -173,6 +174,7 @@ pub(crate) fn record(types: &[NoteType], path: String, properties: Properties) -
         .iter()
         .find(|kind| kind.name.to_lowercase() == named)?;
     let values = (kind.properties.iter())
+        .filter(|property| !computed(property.kind))
         .filter_map(|property| {
             let value = written(&property.name)?.1.clone();
             Some(PropertyValue {
@@ -186,7 +188,22 @@ pub(crate) fn record(types: &[NoteType], path: String, properties: Properties) -
         path,
         note_type: kind.name.clone(),
         values,
+        links: Vec::new(),
+        blocked_by: Vec::new(),
+        cycle: false,
     })
+}
+
+/// Whether the value is worked out and never written.
+pub(crate) fn computed(kind: PropertyKind) -> bool {
+    matches!(kind, PropertyKind::Rollup | PropertyKind::Formula)
+}
+
+fn written_by_hand(property: &PropertyDef) -> Result<(), String> {
+    if computed(property.kind) {
+        return Err(format!("{} is worked out, not written", property.name));
+    }
+    Ok(())
 }
 
 /// The type called `name`.
@@ -208,6 +225,7 @@ fn checked<'a>(
     let property = (kind.properties.iter())
         .find(|property| property.name.to_lowercase() == wanted)
         .ok_or_else(|| format!("{} has no property {name:?}", kind.name))?;
+    written_by_hand(property)?;
     let value = match property.kind {
         PropertyKind::Date => date::resolve(value, today),
         _ => fits(property, value).then(|| value.to_owned()),
@@ -263,6 +281,7 @@ pub(crate) fn assigned(
             let property = (kind.properties.iter())
                 .find(|property| property.name.to_lowercase() == wanted)
                 .ok_or_else(|| format!("{} has no property {name:?}", kind.name))?;
+            written_by_hand(property)?;
             (property, None)
         }
     };
@@ -288,6 +307,8 @@ pub(crate) fn fits(property: &PropertyDef, value: &str) -> bool {
             let value = value.to_lowercase();
             (property.options.iter()).any(|option| option.to_lowercase() == value)
         }
+        PropertyKind::Relation => relate::link_names(value).is_some(),
+        PropertyKind::Rollup | PropertyKind::Formula => true,
     }
 }
 
@@ -313,6 +334,7 @@ mod tests {
             name: name.to_owned(),
             kind,
             options: options.iter().map(|&option| option.to_owned()).collect(),
+            ..PropertyDef::default()
         }
     }
 
