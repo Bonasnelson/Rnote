@@ -78,6 +78,16 @@ export function bar(problem: Problem | undefined): Bar | undefined {
   }
 }
 
+/** A single file has no folder to put a copy in. */
+export function withoutCopies(shown: Bar): Bar {
+  const keeps = shown.actions.map((action) => !["save_copy", "retry_copy", "keep_both"].includes(action));
+  return {
+    ...shown,
+    actions: shown.actions.filter((_, i) => keeps[i]),
+    hint: shown.hint?.filter((_, i) => keeps[i]),
+  };
+}
+
 /** Shown over the read-only tab of the version on disk. */
 export function theirsBar(name: string): Bar {
   return { text: `This is the version on disk, read only. Your text is on the “${name}” tab.`, actions: ["back"] };

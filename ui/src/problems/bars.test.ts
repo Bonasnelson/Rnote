@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createFake } from "../engine/fake";
 import { createSaver } from "../save/saver";
-import { bar, theirsBar } from "./bars";
+import { bar, theirsBar, withoutCopies } from "./bars";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -202,4 +202,16 @@ it("their_version_says_where_your_text_is", () => {
     text: "This is the version on disk, read only. Your text is on the “a” tab.",
     actions: ["back"],
   });
+});
+
+it("offers no copy for a single file, which has no folder to hold one", () => {
+  const shown = withoutCopies(bar({ kind: "changed" })!);
+  expect(shown.actions).toEqual(["view_theirs", "use_theirs", "keep_mine"]);
+  // Each hint line stays with its action.
+  expect(shown.hint).toEqual([
+    "View theirs opens their version, read only.",
+    "Use theirs replaces your text; Ctrl+Z brings yours back.",
+    "Keep mine replaces the file.",
+  ]);
+  expect(withoutCopies(bar({ kind: "failed", error: { kind: "other", message: "no" } })!).actions).toEqual(["retry", "copy_all"]);
 });

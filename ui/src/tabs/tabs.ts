@@ -73,7 +73,7 @@ export function labels(paths: readonly string[]) {
   const names = paths.map((path) => name(path).toLowerCase());
   return paths.map((path, i) => {
     const same = names.indexOf(names[i]!) !== names.lastIndexOf(names[i]!);
-    const parent = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
+    const parent = path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"), 0));
     return { path, name: name(path), folder: same && !isDraft(path) ? parent || "Notes folder" : "" };
   });
 }

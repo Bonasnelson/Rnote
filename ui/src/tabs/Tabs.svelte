@@ -3,6 +3,7 @@
   import { expoOut } from "svelte/easing";
   import Menu from "../menu/Menu.svelte";
   import { isDraft } from "../drafts/drafts";
+  import { isFile } from "../save/outside";
   import { icons } from "../theme/icons";
   import { base, out, pop, slow, still, time } from "../theme/motion";
   import { isTheirs, labels, realPath, type Tabs } from "./tabs";
@@ -178,7 +179,7 @@
           role="tab"
           aria-selected={item.path === tabs.active}
           tabindex={item.path === tabs.active ? 0 : -1}
-          title={isDraft(item.path) ? item.name : `${root}\\${realPath(item.path).replaceAll("/", "\\")}`}
+          title={isDraft(item.path) ? item.name : isFile(item.path) ? realPath(item.path) : `${root}\\${realPath(item.path).replaceAll("/", "\\")}`}
           onpointerdown={(event) => event.button === 0 && (dragged = item.path)}
           onclick={() => onopen(item.path)}
           oncontextmenu={(event) => {
@@ -239,8 +240,8 @@
       { label: "Close", keys: "Ctrl+W", run: () => onclose(path) },
       { label: "Move left", run: () => move(path, -1) },
       { label: "Move right", run: () => move(path, 1) },
-      // A draft has no file, and "theirs" is only a view of one.
-      ...(isDraft(path) || isTheirs(path) ? [] : [
+      // A draft has no file, "theirs" is only a view of one, and a single file is not the folder's to change.
+      ...(isDraft(path) || isTheirs(path) || isFile(path) ? [] : [
         { label: "Rename", gap: true, keys: "F2", run: () => onrename(path) },
         { label: "Delete", keys: "Ctrl+Shift+Delete", run: () => ondelete(path) },
       ]),

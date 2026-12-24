@@ -39,7 +39,8 @@
   import Links, { type NoteLinks } from "./margin/Links.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
   import Bar from "./problems/Bar.svelte";
-  import { bar, theirsBar, type Answer, type Bar as Notice } from "./problems/bars";
+  import { bar, theirsBar, withoutCopies, type Answer, type Bar as Notice } from "./problems/bars";
+  import { isFile, withFiles } from "./save/outside";
   import { createSaver } from "./save/saver";
   import Search from "./search/Search.svelte";
   import Settings from "./settings/Settings.svelte";
@@ -84,7 +85,7 @@
   /** Counts the saver's changes, so what is read from it is read again. */
   let saves = $state(0);
   // svelte-ignore state_referenced_locally
-  const saver = createSaver(engine, {
+  const saver = createSaver(withFiles(engine), {
     changed: () => saves++,
     composing: () => editor?.composing() ?? false,
     reloaded(at, note) {
@@ -202,7 +203,8 @@
       refused?.at === tabs.active ? { text: refused.text, actions: ["dismiss"], failure: refused.failure } : undefined;
     if (isDraft(tabs.active)) return said;
     if (isTheirs(tabs.active)) return said ?? theirsBar(title(realPath(tabs.active)));
-    return bar(saver.problem(tabs.active)) ?? said;
+    const found = bar(saver.problem(tabs.active));
+    return (found && isFile(tabs.active) ? withoutCopies(found) : found) ?? said;
   });
   const empty = $derived(emptyPage(library));
   const lost = $derived(library.status === "lost");
@@ -234,7 +236,14 @@
     const wait = setTimeout(() => update(at, { slow: true }), 200);
     const file = realPath(at);
     try {
-      let note = await engine.call("read_note", { path: file });
+      let note: Note;
+      if (isFile(file)) {
+        // Text of a chosen file that was never saved comes with the file, not from the folder's list.
+        const found = await engine.call("read_file", { path: file });
+        if (found.unsaved && !isTheirs(at)) copies.set(at, { ...found.unsaved, path: at });
+        if (!found.note) throw { kind: "not_found" } satisfies EngineError;
+        note = found.note;
+      } else note = await engine.call("read_note", { path: file });
       // A tab closed while its note was read leaves nothing behind.
       if (!tabs.paths.includes(at)) return;
       if (!isTheirs(at)) {
@@ -310,8 +319,8 @@
     if (!canPreview) return;
     const at = tabs.active!;
     try {
-      // A draft has no file yet; its name still names the page.
-      const path = isDraft(at) ? `${noteName(at)}.md` : realPath(at);
+      // A draft or a single file is not in the folder; its name still names the page.
+      const path = isDraft(at) || isFile(at) ? `${noteName(at)}.md` : realPath(at);
       const written = (await engine.call("export_html", { path, text: textOf(at) })) as string | null;
       if (written) refuse(at, `Exported to ${written}`, false);
     } catch (error) {
@@ -470,7 +479,7 @@
   });
 
   async function change(flow: typeof deleteNote | typeof renameNote, at: string | undefined) {
-    if (!at || changing || isDraft(at) || library.status !== "ready") return;
+    if (!at || changing || isDraft(at) || isFile(at) || library.status !== "ready") return;
     changing = true;
     try {
       await flow(realPath(at), acting());
@@ -505,6 +514,10 @@
   /** A pasted picture goes into the folder's attachments; the note gets its path. */
   async function savePicture(picture: Blob) {
     const at = tabs.active!;
+    if (isFile(at)) {
+      refuse(at, "Pictures can only be pasted into a note in the folder.", false);
+      return null;
+    }
     if (library.status !== "ready") {
       refuse(at, "To paste a picture, first save the note into a folder (Ctrl+S).", false);
       return null;
@@ -520,8 +533,8 @@
     }
   }
 
-  /** A draft has no file, so its links are read from the top folder. */
-  const linkFrom = (at: string) => (isDraft(at) ? "" : realPath(at));
+  /** A draft or a single file is not in the folder, so its links are read from the top folder. */
+  const linkFrom = (at: string) => (isDraft(at) || isFile(at) ? "" : realPath(at));
   const resolve = (at: string, targets: string[]) => engine.call("resolve_links", { from: linkFrom(at), targets });
   const targets = async (at: string) => ({ from: linkFrom(at), notes: await engine.call("note_names", {}) });
 
@@ -552,7 +565,11 @@
     if (found && turn === fetches) noteLinks = found;
   }
   /** The file whose links the margin shows. */
-  const linksOf = $derived(tabs.active && active?.note && !isDraft(tabs.active) ? realPath(tabs.active) : undefined);
+  /** A single file is not in the folder, so it has no links or graph to show. */
+  const hasMargin = $derived(counted && !!active?.note && !isFile(tabs.active!));
+  const linksOf = $derived(
+    tabs.active && active?.note && !isDraft(tabs.active) && !isFile(tabs.active) ? realPath(tabs.active) : undefined,
+  );
   $effect(() => {
     void linked;
     const at = linksOf;
@@ -740,6 +757,17 @@
     if (!wasShown) return;
     if (tabs.active) void openNote(tabs.active);
     else void tick().then(() => layout.focusZone("note"));
+  }
+
+  /** One file from anywhere, edited where it is. */
+  async function openFile() {
+    try {
+      const chosen = await engine.call("open_file", {});
+      if (chosen) await openNote(chosen.path);
+    } catch (error) {
+      if (!tabs.active) newDraft();
+      refuse(tabs.active!, `Can't open the file. ${reason(error)}`);
+    }
   }
 
   const step = (by: 1 | -1) => {
@@ -963,6 +991,7 @@
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
+    { label: "Open file", icon: icons.openFile, keys: "Ctrl+O", run: () => void openFile() },
     { label: "Open folder", icon: icons.folder, keys: "Ctrl+Shift+O", run: () => choose() },
     { label: "Go to note", icon: icons.goTo, keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
     { label: "Search all notes", icon: icons.search, keys: "Ctrl+Shift+F", run: () => void search() },
@@ -983,7 +1012,7 @@
     { label: "Previous tab", icon: icons.previous, keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", icon: icons.dismiss, keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
     { label: "File list", icon: icons.panelLeft, gap: true, keys: "Ctrl+Shift+E", run: () => void showFiles() },
-    { label: "Links and graph", icon: icons.panelRight, keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
+    { label: "Links and graph", icon: icons.panelRight, keys: "Ctrl+Shift+M", run: () => hasMargin && layout.show("margin") },
     { label: "Whole graph", icon: icons.graph, run: () => counted && (wholeGraph = true) },
     { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
     { label: "Previous area", keys: "Shift+F6", run: () => layout.cycle(-1) },
@@ -1103,7 +1132,7 @@
           <button aria-label="Preview" aria-pressed={previewing} title="Preview (Ctrl+E)" onclick={() => void togglePreview()}>{@html icons.eye}</button>
         {/if}
         <button aria-label="Find" title="Find (Ctrl+F)" onclick={() => edit((to) => void to.openFind(false))}>{@html icons.search}</button>
-        {#if !isDraft(tabs.active!) && !isTheirs(tabs.active!)}
+        {#if !isDraft(tabs.active!) && !isTheirs(tabs.active!) && !isFile(tabs.active!)}
           <button aria-label="Rename note" title="Rename note (F2)" onclick={() => void change(renameNote, tabs.active!)}>{@html icons.rename}</button>
           <button aria-label="Delete note" title="Delete note (Ctrl+Shift+Delete)" onclick={() => void change(deleteNote, tabs.active!)}>{@html icons.trash}</button>
         {/if}
@@ -1166,7 +1195,7 @@
   tabs={strip}
   {tools}
   note={page}
-  margin={counted && active?.note ? margin : undefined}
+  margin={hasMargin ? margin : undefined}
 >
   {#snippet list()}
     <Sidebar focus={library.status === "ready" && !library.entries.some((e) => e.kind === "note")} oncreate={newDraft} onsearch={library.status === "none" || library.status === "unreadable" ? undefined : () => void search()}>
@@ -1266,7 +1295,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (counted || (c.label !== "Links and graph" && c.label !== "Whole graph")) && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if switching}
   <Switcher {engine} onopen={(at) => void openNote(at)} onclose={() => (switching = false)} />
