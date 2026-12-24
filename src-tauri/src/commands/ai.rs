@@ -176,9 +176,19 @@ pub async fn models() -> Result<Vec<String>, EngineError> {
     if status != 200 {
         return Err(other("Ollama did not list its models."));
     }
-    Ok((body["models"].as_array().into_iter().flatten())
+    Ok(chat_models(&body))
+}
+
+/// An embedding model cannot answer. An Ollama too old to say what a model
+/// can do keeps all of them.
+fn chat_models(listed: &Value) -> Vec<String> {
+    (listed["models"].as_array().into_iter().flatten())
+        .filter(|model| {
+            (model["capabilities"].as_array())
+                .is_none_or(|can| can.iter().any(|what| what == "completion"))
+        })
         .filter_map(|model| model["name"].as_str().map(str::to_owned))
-        .collect())
+        .collect()
 }
 
 async fn target(app: &AppHandle) -> Result<(Target, Limits), EngineError> {
@@ -434,6 +444,8 @@ fn local_body(model: &str, ask: &Ask) -> Value {
     let mut body = json!({
         "model": model,
         "stream": false,
+        // A thinking model can spend all the waiting time before it answers.
+        "think": false,
         "options": { "num_ctx": LOCAL_CONTEXT },
         "messages": [
             { "role": "system", "content": ask.system },
@@ -522,6 +534,27 @@ mod tests {
         let path = std::env::temp_dir().join(format!("rnotes-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         path
+    }
+
+    #[test]
+    fn a_local_model_is_asked_not_to_think_first() {
+        let ask = Ask {
+            system: SUMMARISE,
+            text: "x".into(),
+            schema: None,
+        };
+        assert_eq!(local_body("m", &ask)["think"], false);
+    }
+
+    #[test]
+    fn a_model_that_cannot_chat_is_not_offered() {
+        let listed = json!({ "models": [
+            { "name": "embed:latest", "capabilities": ["embedding"] },
+            { "name": "talk:9b", "capabilities": ["completion", "tools"] },
+            { "name": "old:latest" },
+        ] });
+        assert_eq!(chat_models(&listed), ["talk:9b", "old:latest"]);
+        assert!(chat_models(&Value::Null).is_empty());
     }
 
     #[test]
