@@ -1,0 +1,46 @@
+{
+  "name": "delete",
+  "phase": 3,
+  "folder": {
+    "files": {
+      "a.md": "see [[b]] and [[b|again]]\n",
+      "b.md": "the one to delete\n",
+      "c.md": "also [[b]]\n"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "delete_preview", "args": { "path": "b.md" } },
+        "ok": { "state": "ready", "value": ["a.md", "c.md"] }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "read_note", "args": { "path": "b.md" } },
+        "capture": { "v1": "version" }
+      }
+    },
+    { "call": { "request": { "command": "delete_note", "args": { "path": "b.md" } } } },
+    {
+      "call": {
+        "request": { "command": "save_note", "args": { "path": "b.md", "text": "back\n", "baseVersion": "$v1", "edit": 1 } },
+        "error": { "kind": "not_found" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "delete_note", "args": { "path": "b.md" } },
+        "error": { "kind": "not_found" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "outgoing_links", "args": { "path": "c.md" } },
+        "ok": { "state": "ready", "value": [{ "path": "b.md", "status": "missing" }] }
+      }
+    }
+  ]
+}

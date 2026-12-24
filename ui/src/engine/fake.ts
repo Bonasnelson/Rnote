@@ -182,6 +182,16 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
           .map(({ target }) => resolveLink(notes(), path, target))
           .filter((to) => !seen.has(to.path.toLowerCase()) && !!seen.add(to.path.toLowerCase()));
       }),
+    delete_preview: ({ path }) => {
+      const links = handlers.backlinks!({ path });
+      return links.state === "ready" ? { state: "ready", value: [...new Set(links.value.map((link) => link.path))] } : links;
+    },
+    delete_note: ({ path }) => {
+      const found = existing(path);
+      files.delete(found);
+      recovery.delete(found);
+      return null;
+    },
     search: ({ query, limit }) => {
       if (index.state === "failed") reject({ kind: "other", message: index.reason });
       const found = notes()

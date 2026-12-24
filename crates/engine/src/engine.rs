@@ -3,11 +3,12 @@
 
 use crate::{
     contract::*,
-    folder::{Folder, unavailable},
+    folder::{Folder, io_error, unavailable},
     index::Index,
     links::{Names, name_key},
     note, recovery,
     recovery::Recovery,
+    recycle::recycle,
     watch::{Watch, notifier},
     write,
 };
@@ -299,6 +300,36 @@ impl Engine {
         }))
     }
 
+    /// The notes that link to the one at `path`, asked before it is deleted.
+    pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
+        Ok(match self.backlinks(path)? {
+            Counted::Ready { value } => {
+                let mut linking: Vec<String> = value.into_iter().map(|link| link.path).collect();
+                // Sorted by note already, so one that links twice is beside itself.
+                linking.dedup();
+                Counted::Ready { value: linking }
+            }
+            Counted::Counting => Counted::Counting,
+            Counted::Failed { reason } => Counted::Failed { reason },
+        })
+    }
+
+    /// Moves a note to the Recycle Bin, and drops its recovery copy.
+    pub fn delete_note(&mut self, path: &str) -> Answer<()> {
+        self.within(|open| {
+            let file = open.folder.note_path(path)?;
+            // Never a folder, whatever it is named.
+            if !fs::metadata(&file).map_err(io_error)?.is_file() {
+                return Err(EngineError::NotFound);
+            }
+            recycle(&file)?;
+            open.watch.forget(path);
+            open.index.remove(path);
+            note_failure(open.recovery.discard(path));
+            Ok(())
+        })
+    }
+
     /// Every note that has a tag, with its tags.
     pub fn note_tags(&mut self) -> Answer<Counted<Vec<NoteTags>>> {
         let open = self.open()?;
@@ -367,6 +398,8 @@ mod tests {
             Call::IndexState {} => value(engine.index_state()),
             Call::RebuildIndex {} => value(engine.rebuild_index()),
             Call::Search { query, limit } => value(engine.search(&query, limit)),
+            Call::DeletePreview { path } => value(engine.delete_preview(&path)),
+            Call::DeleteNote { path } => value(engine.delete_note(&path)),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }
@@ -501,6 +534,64 @@ mod tests {
             engine.scan(Instant::now())[..],
             [Event::FolderUnavailable(_)]
         ));
+    }
+
+    #[test]
+    fn a_deleted_note_leaves_no_recovery_copy_and_no_event() {
+        let notes = TestDir::new("engine-delete-notes");
+        let data = TestDir::new("engine-delete-data");
+        notes.write("b.md", "one\n");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        engine.open_folder(notes.0.to_str().unwrap()).unwrap();
+        let version = engine.read_note("b.md").unwrap().version;
+        engine.keep_unsaved("b.md", "two\n", &version, 1).unwrap();
+
+        engine.delete_note("b.md").unwrap();
+
+        assert!(!notes.0.join("b.md").exists());
+        let mut now = Instant::now();
+        for _ in 0..2 {
+            now += Duration::from_millis(500);
+            assert!(engine.scan(now).is_empty());
+        }
+        assert!(engine.list_recovery().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_note_that_cannot_be_recycled_stays_as_it_was() {
+        let notes = TestDir::new("engine-nobin-notes");
+        let data = TestDir::new("engine-nobin-data");
+        notes.write("no-bin.md", "one\n");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        engine.open_folder(notes.0.to_str().unwrap()).unwrap();
+        engine.keep_unsaved("no-bin.md", "two\n", "v1", 1).unwrap();
+
+        assert!(matches!(
+            engine.delete_note("no-bin.md"),
+            Err(EngineError::RecycleBinUnavailable)
+        ));
+
+        assert_eq!(
+            fs::read_to_string(notes.0.join("no-bin.md")).unwrap(),
+            "one\n"
+        );
+        assert_eq!(engine.list_recovery().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_folder_named_like_a_note_is_not_deleted() {
+        let notes = TestDir::new("engine-delfolder-notes");
+        let data = TestDir::new("engine-delfolder-data");
+        notes.write("x.md/kept.md", "one\n");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        engine.open_folder(notes.0.to_str().unwrap()).unwrap();
+
+        assert!(matches!(
+            engine.delete_note("x.md"),
+            Err(EngineError::NotFound)
+        ));
+
+        assert!(notes.0.join("x.md/kept.md").exists());
     }
 
     #[test]

@@ -215,15 +215,13 @@ async fn rename_note(path: String, new_path: String) -> Result<Renamed, EngineEr
 }
 
 #[tauri::command]
-async fn delete_preview(path: String) -> Result<Counted<Vec<String>>, EngineError> {
-    let _ = path;
-    Err(EngineError::NotAvailableYet)
+async fn delete_preview(app: AppHandle, path: String) -> Result<Counted<Vec<String>>, EngineError> {
+    lock(&engine(&app)?).delete_preview(&path)
 }
 
 #[tauri::command]
-async fn delete_note(path: String) -> Result<(), EngineError> {
-    let _ = path;
-    Err(EngineError::NotAvailableYet)
+async fn delete_note(app: AppHandle, path: String) -> Result<(), EngineError> {
+    lock(&engine(&app)?).delete_note(&path)
 }
 
 #[tauri::command]

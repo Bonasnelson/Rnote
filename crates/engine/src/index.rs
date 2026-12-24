@@ -169,6 +169,15 @@ impl Index {
         });
     }
 
+    /// For a note the app has just removed.
+    pub fn remove(&mut self, path: &str) {
+        let queued = self.queue.len();
+        self.queue.retain(|waiting| waiting != path);
+        self.total -= queued - self.queue.len();
+        self.again.retain(|waiting| waiting != path);
+        self.write(|index, db| index.forget(db, path));
+    }
+
     pub fn indexing(&self) -> bool {
         self.failed.is_none() && !(self.queue.is_empty() && self.again.is_empty())
     }

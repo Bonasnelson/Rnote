@@ -121,6 +121,15 @@ impl Watch {
         known.text = Some(text.to_owned());
     }
 
+    /// Call when the app itself has removed a note: no scan reports it, and no
+    /// recovery copy is made of it.
+    pub fn forget(&mut self, path: &str) {
+        let key = path.to_lowercase();
+        self.known.remove(&key);
+        self.pending.remove(&key);
+        self.owed.retain(|note| note.path.to_lowercase() != key);
+    }
+
     /// Each note's path, size and write time, as last seen.
     pub(crate) fn notes(&self) -> impl Iterator<Item = (&str, u64, u64)> {
         self.known
