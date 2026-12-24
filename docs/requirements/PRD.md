@@ -6,7 +6,7 @@ User: someone who writes linked notes daily and works from the keyboard.
 
 ## 1. Notes folder
 I want to point the app at a folder of Markdown files so my notes stay mine.
-- Opening a folder lists its `.md` files and subfolders. Other files are not listed, nor are hidden or dot folders such as `.obsidian` and `.trash`.
+- Opening a folder lists its `.md` files and the subfolders that hold one. Other files are not listed, nor are hidden or dot folders such as `.obsidian` and `.trash`.
 - A new note is a file in the folder; its title is the file name.
 - An empty folder says so and offers "New note".
 - A folder that cannot be read says why and offers to choose another.

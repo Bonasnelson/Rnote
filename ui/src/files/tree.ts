@@ -10,8 +10,13 @@ const leaf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export const title = (path: string) => leaf(path).replace(/\.md$/i, "");
 
 export function rows(entries: readonly Entry[], open: ReadonlySet<string>): Row[] {
+  // A folder with no note anywhere below it is noise in a notes list.
+  const used = new Set<string>();
+  for (const { path, kind } of entries)
+    if (kind === "note") for (let i = path.indexOf("/"); i > 0; i = path.indexOf("/", i + 1)) used.add(path.slice(0, i));
   const children = new Map<string, Entry[]>();
   for (const entry of entries) {
+    if (entry.kind === "folder" && !used.has(entry.path)) continue;
     const parent = entry.path.slice(0, Math.max(entry.path.lastIndexOf("/"), 0));
     const list = children.get(parent);
     if (list) list.push(entry);

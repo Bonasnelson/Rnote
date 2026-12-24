@@ -24,10 +24,17 @@ it("bad_name_says_why", async () => {
 });
 
 it("list_sorts_folders_first", () => {
-  const entries = [note("b.md"), note("A.md"), folder("z"), note("z/2.md"), note("z/10.md"), folder("z/in")];
+  const entries = [note("b.md"), note("A.md"), folder("z"), note("z/2.md"), note("z/10.md"), folder("z/in"), note("z/in/x.md")];
   const names = (open: string[]) => rows(entries, new Set(open)).map((r) => `${r.depth}:${r.name}`);
   expect(names([])).toEqual(["0:z", "0:A", "0:b"]);
   expect(names(["z"])).toEqual(["0:z", "1:in", "1:2", "1:10", "0:A", "0:b"]);
+});
+
+it("list_hides_folders_without_notes", () => {
+  const entries = [folder("code"), folder("code/src"), folder("work"), folder("work/2026"), note("work/2026/plan.md")];
+  const all = rows(entries, new Set(["code", "work"]));
+  expect(all.map((r) => `${r.depth}:${r.name} ${r.pos}/${r.size}`)).toEqual(["0:work 1/1", "1:2026 1/1"]);
+  expect(rows([folder("code"), folder("code/src")], new Set())).toEqual([]);
 });
 
 it("large_list_renders_visible_rows_only", () => {

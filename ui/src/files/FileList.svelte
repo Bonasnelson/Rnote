@@ -58,7 +58,7 @@
     <p class="empty">Reading folder…</p>
   <!-- A folder that cannot be read says so on the page, not here too. -->
   {:else if library.status !== "unreadable"}
-    {#if !library.entries.length}
+    {#if !all.length}
       <p class="empty">This folder has no notes.</p>
       <button class="action" {@attach claim} onclick={onnew}>New note</button>
     {:else}
