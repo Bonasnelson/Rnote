@@ -1,17 +1,23 @@
 <script lang="ts">
   import type { PendingRecovery } from "../../contract/types/PendingRecovery";
+  import { createDrafts } from "./drafts/drafts";
   import type { Engine } from "./engine/engine";
   import Main from "./Main.svelte";
   import { applyTheme } from "./settings/theme";
   import { nameOf, sameFolder, startFolder, type Look, type Recent, type Shell, type Tab } from "./start/shell";
-  import Start from "./start/Start.svelte";
 
   let { engine, shell }: { engine: Engine; shell: Shell } = $props();
 
   let folders = $state.raw<Recent[]>();
   let pending = $state.raw<PendingRecovery[]>([]);
   // A new object each time, so picking the same folder again reads it again.
-  let showing = $state.raw<{ path: string }>();
+  type Finish = { id: number; file: string; close: boolean };
+  let showing = $state.raw<{ path: string | null; finish?: Finish }>();
+  // svelte-ignore state_referenced_locally
+  const drafts = createDrafts(shell);
+  // Drafts that cannot be read now are read again before the first write, so none is lost.
+  // svelte-ignore state_referenced_locally
+  const draftsRead = drafts.load().catch((error) => console.warn(error));
 
   let look = $state.raw<Look>({ theme: "windows", zoom: 1 });
   $effect(() => applyTheme(look.theme, document.documentElement));
@@ -21,15 +27,21 @@
     void shell.saveLook(next).catch((error) => console.warn(error));
   }
 
+  async function show(path: string | null) {
+    await draftsRead;
+    showing = { path };
+  }
   // svelte-ignore state_referenced_locally
   shell.load().then(
     ({ theme, zoom, folders: found }) => {
       look = { theme, zoom };
       folders = found;
-      const path = startFolder(found);
-      if (path) showing = { path };
+      void show(startFolder(found));
     },
-    () => (folders = []),
+    () => {
+      folders = [];
+      void show(null);
+    },
   );
   // svelte-ignore state_referenced_locally
   engine.call("pending_recovery", {}).then(
@@ -39,25 +51,35 @@
 
   // The title bar and taskbar say which folder is open.
   $effect(() => {
-    if (showing) void shell.setTitle(`${nameOf(showing.path)} - RNotes`).catch((error) => console.warn(error));
+    if (!showing) return;
+    const title = showing.path ? `${nameOf(showing.path)} - RNotes` : "RNotes";
+    void shell.setTitle(title).catch((error) => console.warn(error));
   });
 
   let main = $state<Main>();
   // With no folder open there is no text to lose.
-  $effect(() => shell.onClose(async () => (await main?.leave()) ?? true));
+  $effect(() => shell.onClose(async () => (await main?.quit()) ?? true));
 
-  async function choose(ready = async () => true) {
-    const path = await shell.pickFolder();
+  async function choose(ready = async () => true, picked?: string) {
+    const path = picked ?? (await shell.pickFolder());
     if (path && (await ready())) showing = { path };
+  }
+
+  async function saveElsewhere(ready: () => Promise<boolean>, finish: Finish, path: string) {
+    if (await ready()) showing = { path, finish };
+  }
+
+  async function reload() {
+    folders = (await shell.load()).folders;
   }
 
   async function forget(path: string) {
     await shell.forgetFolder(path);
-    folders = (await shell.load()).folders;
+    await reload();
   }
 
   // Forgetting a folder on the next start is the only loss if this cannot be written.
-  const remember = (path: string) => void shell.openFolder(path).catch((error) => console.warn(error));
+  const remember = (path: string) => void shell.openFolder(path).then(reload).catch((error) => console.warn(error));
   // Read again each time: the list from the start is stale once folders were switched.
   const savedTabs = async (path: string) => (await shell.load()).folders.find((f) => sameFolder(f.path, path));
   const saveTabs = (path: string, tabs: Tab[], active: string | null) =>
@@ -70,14 +92,19 @@
       bind:this={main}
       {engine}
       path={showing.path}
+      {drafts}
+      finish={showing.finish}
+      pickSave={(folder) => shell.pickSave(folder)}
+      onsave={saveElsewhere}
+      folders={folders ?? []}
+      {pending}
+      onforget={forget}
       onready={remember}
-      restore={() => savedTabs(showing!.path)}
-      onkeep={(tabs, active) => saveTabs(showing!.path, tabs, active)}
+      restore={() => savedTabs(showing!.path!)}
+      onkeep={(tabs, active) => saveTabs(showing!.path!, tabs, active)}
       onchoose={choose}
       {look}
       {onlook}
     />
   {/key}
-{:else if folders}
-  <Start {folders} {pending} onchoose={() => choose()} onopen={(path) => (showing = { path })} onforget={forget} />
 {/if}

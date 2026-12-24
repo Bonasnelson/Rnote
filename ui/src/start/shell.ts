@@ -3,6 +3,9 @@ export type Tab = { path: string; cursor: number };
 export type Saved = { tabs: Tab[]; active: string | null };
 export type Recent = { path: string; available: boolean } & Partial<Saved>;
 
+/** A note that has no file yet. */
+export type Draft = { id: number; text: string; cursor: number };
+
 export type Theme = "windows" | "light" | "dark";
 /** How the app looks: its theme and the zoom of note text. */
 export type Look = { theme: Theme; zoom: number };
@@ -20,6 +23,10 @@ export type Shell = {
   saveTabs(path: string, tabs: Tab[], active: string | null): Promise<void>;
   /** The folder the person picked, or null if they cancelled. */
   pickFolder(): Promise<string | null>;
+  loadDrafts(): Promise<Draft[]>;
+  saveDrafts(drafts: Draft[]): Promise<void>;
+  /** The file picked in the "Save as" box, which opens in `folder`; null if cancelled. */
+  pickSave(folder: string | null): Promise<string | null>;
   /** Asks `ready` before the window closes; false keeps it open. Returns how to stop. */
   onClose(ready: () => Promise<boolean>): () => void;
 };
@@ -38,6 +45,8 @@ export function fakeShell(picked: string) {
   let look: Look = { theme: "windows", zoom: 1 };
   let closing: (() => Promise<boolean>) | undefined;
   let shown = "";
+  let drafts: Draft[] = [];
+  let saveAs: string | null = null;
   const without = (path: string) => folders.filter((folder) => !sameFolder(folder.path, path));
   return {
     onClose(ready) {
@@ -58,5 +67,10 @@ export function fakeShell(picked: string) {
       void (folders = folders.map((f) => (sameFolder(f.path, path) ? { ...f, tabs, active } : f))),
     forgetFolder: async (path) => void (folders = without(path)),
     pickFolder: async () => picked,
-  } satisfies Shell & { close(): Promise<boolean>; title(): string };
+    loadDrafts: async () => structuredClone(drafts),
+    saveDrafts: async (next) => void (drafts = structuredClone(next)),
+    pickSave: async (_folder) => saveAs,
+    /** What the person picks in the next "Save as" box. */
+    savesAs: (path: string | null) => void (saveAs = path),
+  } satisfies Shell & { close(): Promise<boolean>; title(): string; savesAs(path: string | null): void };
 }

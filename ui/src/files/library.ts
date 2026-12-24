@@ -5,7 +5,7 @@ import { reason } from "./problems";
 
 export type Library = {
   path: string;
-  status: "reading" | "ready" | "unreadable" | "lost";
+  status: "none" | "reading" | "ready" | "unreadable" | "lost";
   reason: string;
   entries: Entry[];
 };
@@ -31,7 +31,9 @@ export function createLibrary(engine: Engine, changed: (state: Library) => void)
   ];
 
   return {
-    async open(path: string) {
+    /** Null when there is no folder to open: notes are then only drafts. */
+    async open(path: string | null) {
+      if (path === null) return set({ status: "none" });
       if (path !== state.path) {
         read = false;
         set({ path, entries: [], status: "reading", reason: "" });
@@ -48,10 +50,14 @@ export function createLibrary(engine: Engine, changed: (state: Library) => void)
   };
 }
 
+/** Why the file list has no folder to show. */
+export const folderProblem = ({ path, status, reason }: Library) =>
+  status === "unreadable" ? `Can't read ${path}. ${reason}` : undefined;
+
 /** What the note area says with no note open, and the way out it offers. */
-export function emptyPage({ path, status, reason, entries }: Library): { text: string; fix?: "new" | "choose" | "retry" } | undefined {
+export function emptyPage({ path, status, reason, entries }: Library): { text: string; fix?: "new" | "retry" } | undefined {
   if (status === "reading") return;
-  if (status === "unreadable") return { text: `Can't read ${path}. ${reason}`, fix: "choose" };
+  if (status === "none" || status === "unreadable") return { text: "No note open. Ctrl+N writes a new one.", fix: "new" };
   if (status === "lost")
     return { text: `Can't reach ${path}. RNotes has deleted no note, and keeps what you type. ${reason}`, fix: "retry" };
   if (!entries.length) return { text: "This folder has no notes. Ctrl+N writes the first one.", fix: "new" };

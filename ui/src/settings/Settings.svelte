@@ -4,7 +4,7 @@
 
   let { theme, folder, ontheme, onchoose, onclose }: {
     theme: Theme;
-    folder: string;
+    folder: string | null;
     ontheme: (theme: Theme) => void;
     onchoose: () => void;
     onclose: () => void;
@@ -30,13 +30,13 @@
       {/each}
     </fieldset>
     <h3>Notes folder</h3>
-    <p>{folder}</p>
+    <p>{folder ?? "No folder open"}</p>
     <button
       class="action"
       onclick={() => {
         close();
         onchoose();
-      }}>Change folder</button
+      }}>{folder ? "Change folder" : "Open folder"}</button
     >
     <div class="actions">
       <button class="action primary" onclick={close}>Done</button>

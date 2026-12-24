@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import Menu from "../menu/Menu.svelte";
+  import { isDraft } from "../drafts/drafts";
   import { icons } from "../theme/icons";
   import { labels, realPath, type Tabs } from "./tabs";
 
@@ -95,7 +96,7 @@
           role="tab"
           aria-selected={item.path === tabs.active}
           tabindex={item.path === tabs.active ? 0 : -1}
-          title={`${root}\\${realPath(item.path).replaceAll("/", "\\")}`}
+          title={isDraft(item.path) ? item.name : `${root}\\${realPath(item.path).replaceAll("/", "\\")}`}
           onpointerdown={(event) => event.button === 0 && (dragged = item.path)}
           onclick={() => onopen(item.path)}
           oncontextmenu={(event) => {

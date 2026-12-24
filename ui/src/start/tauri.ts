@@ -1,7 +1,7 @@
 // The real engine and shell, behind the same two interfaces as the fakes.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Engine } from "../engine/engine";
 import type { Session, Shell } from "./shell";
 
@@ -21,6 +21,13 @@ export const shell: Shell = {
   forgetFolder: (path) => invoke("session_forget_folder", { path }),
   saveTabs: (path, tabs, active) => invoke("session_save_tabs", { path, tabs, active }),
   pickFolder: () => open({ directory: true }),
+  loadDrafts: () => invoke("session_load_drafts"),
+  saveDrafts: (drafts) => invoke("session_save_drafts", { drafts }),
+  pickSave: (folder) =>
+    save({
+      defaultPath: folder ? `${folder}\\Untitled.md` : "Untitled.md",
+      filters: [{ name: "Markdown", extensions: ["md"] }],
+    }),
   onClose(ready) {
     const stop = listen("close_requested", async () => {
       if (await ready()) await invoke("session_close");

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { draftTab } from "../drafts/drafts";
 import { close, cycle, labels, move, none, open, place, theirs } from "./tabs";
 
 const three = ["a.md", "b.md", "c.md"].reduce(open, none);
@@ -37,4 +38,10 @@ it("same_names_show_folder", () => {
 
 it("their_version_has_its_own_tab_name", () => {
   expect(labels(["a.md", theirs("a.md")]).map((tab) => tab.name)).toEqual(["a", "a (theirs)"]);
+});
+
+it("draft_tabs_are_named_untitled", () => {
+  const tabs = labels([draftTab(1), draftTab(2), "Untitled.md"]);
+  // A draft is in no folder, even beside a note of the same name.
+  expect(tabs.map((tab) => [tab.name, tab.folder])).toEqual([["Untitled", ""], ["Untitled 2", ""], ["Untitled", "Notes folder"]]);
 });

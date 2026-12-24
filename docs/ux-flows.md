@@ -5,11 +5,11 @@ Behaviour comes from `docs/requirements/PRD.md`, look from `DESIGN.md`. Approved
 ## Screens
 | Screen | Holds | Opens from |
 |---|---|---|
-| Start | "Choose folder", recent folders, notices about folders | first run, or no usable folder |
-| Main | tabs under the Windows title bar, file list, formatting toolbar, note, margin, status line | a folder |
+| Main | tabs under the Windows title bar, file list, formatting toolbar, note, margin, status line | starting the app |
+| No folder (in the file list's place) | "No folder open", "Open folder", recent folders, notices about folders | no usable folder |
 | Search (in the file list's place) | query, results | Ctrl+Shift+F |
 | Quick switcher (floating) | query, note names | Ctrl+P |
-| New note (floating) | name field, target folder | Ctrl+N, or following a link whose name cannot be used |
+| Save as (the Windows box) | name and folder of an untitled note | Ctrl+S on one, or "Save" when closing it |
 | Rename (floating) | name field with the current name, errors under it | F2, tab or file context menu |
 | Menu (floating) | every command with its shortcut | status line "Menu" button |
 | Find bar (over the note column) | find, count, match case; Ctrl+H adds a replace row | Ctrl+F, Ctrl+H |
@@ -27,9 +27,9 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 **Completion:** lists note names from the file list, so it works while indexing. Enter inserts `[[name]]`, with the folder path when the bare name would reach another note, and puts the caret after `]]`. Typing `|` or `#` closes the list.
 
 ## Journeys
-1. **First run:** Start, choose folder, main window. An empty folder offers "New note".
-2. **Write and link:** Ctrl+N, name, Enter. Write, type `[[`, choose with arrows, Enter. The margin updates.
-3. **Link first, write later:** type `[[New idea]]`, Ctrl+Enter on it. The note is created beside the current one (or in the folder the link names, made if missing) and opens. If the name cannot be used, New note opens with it and says why.
+1. **First run:** the main window opens with an empty "Untitled" note, ready to type in. Ctrl+S asks for the name and folder; that folder opens and lists the note.
+2. **Write and link:** Ctrl+N. Write, type `[[`, choose with arrows, Enter. Ctrl+S names it. The margin updates.
+3. **Link first, write later:** type `[[New idea]]`, Ctrl+Enter on it. The note is created beside the current one (or in the folder the link names, made if missing) and opens. If the name cannot be used, the app says why.
 4. **Find:** Ctrl+P by name, or Ctrl+Shift+F by words. Enter opens at the match.
 5. **Follow connections:** F6 to the margin, arrows, Enter. A backlink opens at its line.
 6. **Rename:** F2 (file list or editor), type, Enter. If notes link to it, confirm the number. Affected notes are saved first; typing in them waits while the status line shows "Updating 12 of 40". Notes that could not be updated are named.
@@ -40,7 +40,7 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 |---|---|---|---|
 | File list | "Reading folder…" | "This folder has no notes." New note | none; the note area says it |
 | Notes folder lost | | | In the note area, above an open note: "Can't reach <path>. RNotes has deleted no note, and keeps what you type. <reason>" Try again, Choose another. No note counts as deleted; typing is kept as recovery text. |
-| Start | | "Choose a folder of notes." | A missing folder says why, with "Remove from list". Recovery text for it: "Unsaved text from <folder> is kept. It comes back when the folder opens." |
+| No folder | | "No folder open" Open folder. Writing still works | A folder that cannot be read says why. A missing folder says why, with "Remove from list". Recovery text for it: "Unsaved text from <folder> is kept. It comes back when the folder opens." |
 | Restored tab | | | "“X” is no longer here." Close |
 | Note | shown only if opening takes over 200ms | "No note open. Ctrl+P opens one, Ctrl+N writes a new one." New note | "Can't open “X”. <reason>" |
 | Links here | margin hidden | "No notes link here yet. Type [[ in another note to link to this one." | "Can't count links. <reason>" |
@@ -68,6 +68,7 @@ Shown as a bar above the text, not a dialog. It stays until answered, and typing
 | Moved or deleted outside | "This note was moved or deleted outside RNotes. Your text is still here." | Save again, Close |
 | Read only | "Read only. <reason>." | Dismiss |
 | After a crash | "Restored text that was not saved before the app closed." | Keep restored, Use saved file |
+| Untitled note not saved | "Not saved. “X” already exists." or "Not saved. <reason>" | Dismiss |
 
 - The conflict bar explains each action on its own line. "Keep mine" says it replaces the file; "Use theirs" says it replaces your text, and Ctrl+Z brings yours back.
 - A failed save, and a lost folder, have a red icon; every other bar has a warning icon.
@@ -79,7 +80,7 @@ Shown as a bar above the text, not a dialog. It stays until answered, and typing
 - Every note with restored text opens a tab.
 
 ## Status line
-Save state ("Saved", "Saving…", "Not saved") and index state ("Indexing…", "Index failed. <reason>" with Rebuild, "Updating 12 of 40") have separate places. A screen reader announces "Not saved" at once and does not repeat "Saved". It holds the "Menu" button, and buttons for any closed panel: "Notes" (file list) and "Links and graph" (margin).
+Save state ("Saved", "Saving…", "Not saved", and "Not saved yet" for an untitled note) and index state ("Indexing…", "Index failed. <reason>" with Rebuild, "Updating 12 of 40") have separate places. A screen reader announces "Not saved" at once and does not repeat "Saved". It holds the "Menu" button, and buttons for any closed panel: "Notes" (file list) and "Links and graph" (margin).
 
 ## Dialogs
 Esc cancels. Focus starts on the primary action, except on delete and on anything that discards text, where it starts on Cancel.
@@ -93,6 +94,8 @@ Esc cancels. Focus starts on the primary action, except on delete and on anythin
 | Renamed to “Y” | "2 notes updated. Not updated: “Z” (read-only)." Also shown after a rename finished at start, if anything failed. | Close |
 | “X” is not saved | "<reason>" | Save a copy, Keep for later, Cancel |
 | Close “X”? | "The file is gone and its text is saved nowhere else." | Save again, Discard text, Cancel |
+| Save “Untitled”? | "It has no file yet. “Don't save” deletes its text." An empty note closes without asking. | Save, Don't save, Cancel |
+| Close RNotes? | "Your untitled notes could not be written to disk. Closing loses what is not saved there." | Cancel, Close anyway |
 
 "“X” is not saved" appears when closing a tab, switching folder or closing the app would leave text that cannot be written (failed save or unanswered conflict). "Keep for later" keeps a recovery copy, restored the next time the folder opens. If that copy cannot be written either, the app stays open and offers "Copy all text".
 
@@ -105,7 +108,7 @@ A name that cannot be used says why under the field: "A file name cannot contain
 | Ctrl+N / Ctrl+P | New note / quick switcher |
 | Ctrl+Shift+F | Search all notes |
 | Ctrl+F / Ctrl+H | Find / replace in the note; Enter and Shift+Enter move |
-| Ctrl+S | Save now |
+| Ctrl+S | Save now; an untitled note asks where |
 | Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W | Next tab, previous tab, close tab |
 | Ctrl+Enter | Open the link under the caret |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
@@ -118,7 +121,7 @@ A name that cannot be used says why under the field: "A file name cannot contain
 | Delete (file list) | Delete the note |
 | Ctrl+Shift+Delete | Delete the current note |
 | Shift+F10 | Context menu (file list, tabs) |
-| Ctrl+Shift+O / Ctrl+, | Choose folder / settings |
+| Ctrl+Shift+O / Ctrl+, | Open folder / settings |
 | Esc | Close the topmost floating thing and return to the note |
 
 No Ctrl+Alt shortcuts: on many keyboards AltGr sends the same keys. Tab indents inside the note; F6 is the way out. The toolbar is one Tab stop: Left, Right, Home and End move between its buttons, Enter presses one and focus returns to the note.

@@ -7,10 +7,11 @@ User: someone who writes linked notes daily and works from the keyboard.
 ## 1. Notes folder
 I want to point the app at a folder of Markdown files so my notes stay mine.
 - Opening a folder lists its `.md` files and the subfolders that hold one. Other files are not listed, nor are hidden or dot folders such as `.obsidian` and `.trash`.
-- A new note is a file in the folder; its title is the file name.
+- The app opens ready to type, without asking for a folder.
+- A new note is "Untitled" until it is saved. Saving asks for the name and folder; the note is then a file in that folder and its title is the file name. Saving never replaces an existing file.
 - An empty folder says so and offers "New note".
-- A folder that cannot be read says why and offers to choose another.
-- Recent folders are listed on start, and the last folder reopens.
+- A folder that cannot be read says why and offers to open another. Writing still works.
+- The last folder reopens. With no folder open, recent folders are listed in the file list's place.
 - A folder that becomes unreachable says so, and its notes are not treated as deleted.
 - One app window: a second start focuses it.
 
@@ -19,6 +20,7 @@ I want several notes open so I can move between them.
 - Open, close, switch and reorder tabs from the keyboard; reorder also by dragging or from the tab menu.
 - A tab whose note is not saved is marked.
 - Opening an already open note switches to its tab.
+- Restarting brings back untitled notes with their text.
 - Restarting restores tabs, the active tab, cursor positions and window position.
 
 ## 3. Markdown editing
@@ -39,6 +41,7 @@ I want to find and change text in the open note.
 ## 5. Autosave and crash recovery
 I want never to think about saving and never to lose text.
 - Changes are saved 1 second after typing stops, at the latest every 10 seconds while typing, and on tab switch and close. Ctrl+S saves now.
+- An untitled note has no file. Its text is kept in the app's data folder 1 second after typing stops. Closing its tab asks "Save", "Don't save" or "Cancel"; closing the app keeps it and asks nothing.
 - Closing a note, switching folder or quitting never drops text that could not be saved without asking.
 - The app shows whether the note is saved. Saving is quiet; failure is not.
 - A failed save says what failed, keeps the text, and offers retry and "save a copy".
@@ -111,4 +114,4 @@ I want to remove a note without losing it for good. Added to the MVP by the owne
 - If the Recycle Bin is not available (for example on a network drive), nothing is deleted and the app says why.
 
 ## Decisions by the owner
-All behaviours above were approved on 2026-12-23, including the review fixes. One menu button lists every command with its shortcut. Moving notes between folders, and renaming or deleting folders, is not in the MVP.
+All behaviours above were approved on 2026-12-23, including the review fixes. One menu button lists every command with its shortcut. Moving notes between folders, and renaming or deleting folders, is not in the MVP. On 2026-12-23 the owner decided the app starts like Windows Notepad: no folder is needed to write, and it is asked only when a new note is saved.

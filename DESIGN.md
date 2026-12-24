@@ -54,11 +54,11 @@ Marks (`#`, `-`, `>`, numbers) hang in the gutter in `muted`. Inline marks (`**`
 H4 to H6 look like H3; their marks tell them apart. Code blocks use the code font on `panel`; tables and front matter use the code font, front matter in `muted`. Task boxes (`[ ]`) stay in the line in `muted` after the hanging `-`. Marks wider than the gutter are not hung: they stay in the line at the text edge.
 
 ## Layout
-Three areas: file list (220px), writing column (fills the rest of the window, 64px gutter on each side), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words.
+Three areas: file list (220px), writing column (fills the rest of the window, 64px gutter on each side), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words ("Not saved yet" for an untitled note).
 - 1200px and wider: all three.
 - 900 to 1199px: the margin closes; the "Links and graph" status line button and a shortcut open it over the page.
 - Below 900px: the file list closes the same way, with a "Notes" button. Smallest window 720 x 480, or the screen's work area if smaller.
-Either panel can be closed at any width. The margin and its button appear only once links are counted. The folder's name stands above the file list. The column never gets narrower than 480px before a panel closes.
+Either panel can be closed at any width. The margin and its button appear only once links are counted. The folder's name stands above the file list. There is no start screen: with no folder open, or one that cannot be read, the file list's place says so, with "Open folder" and the recent folders. The column never gets narrower than 480px before a panel closes.
 
 ## Elevation & Depth
 Flat. Areas differ by tone. One shadow only, for things that float: completion, quick switcher, dialogs, overlaid panels.

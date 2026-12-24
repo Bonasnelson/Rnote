@@ -1,4 +1,5 @@
 // Which notes are open, in what order, and which one is shown.
+import { draftId, draftName, isDraft } from "../drafts/drafts";
 import { title } from "../files/tree";
 
 export type Tabs = { paths: string[]; active: string | null };
@@ -48,11 +49,12 @@ export const realPath = (path: string) => path.split("|")[0]!;
 
 /** Tab names; two notes of one name also say which folder each is in. */
 export function labels(paths: readonly string[]) {
-  const name = (path: string) => title(realPath(path)) + (isTheirs(path) ? " (theirs)" : "");
+  const name = (path: string) =>
+    isDraft(path) ? draftName(draftId(path)) : title(realPath(path)) + (isTheirs(path) ? " (theirs)" : "");
   const names = paths.map((path) => name(path).toLowerCase());
   return paths.map((path, i) => {
     const same = names.indexOf(names[i]!) !== names.lastIndexOf(names[i]!);
     const parent = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
-    return { path, name: name(path), folder: same ? parent || "Notes folder" : "" };
+    return { path, name: name(path), folder: same && !isDraft(path) ? parent || "Notes folder" : "" };
   });
 }

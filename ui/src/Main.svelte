@@ -2,38 +2,52 @@
   import { onMount, tick, untrack } from "svelte";
   import type { EngineError } from "../../contract/types/EngineError";
   import type { Note } from "../../contract/types/Note";
+  import type { PendingRecovery } from "../../contract/types/PendingRecovery";
   import type { Recovered } from "../../contract/types/Recovered";
   import Ask from "./dialogs/Ask.svelte";
-  import { letGo, type Choice, type Question } from "./dialogs/leave";
+  import { letGo, letGoDraft, type Choice, type Question } from "./dialogs/leave";
+  import { draftId, draftName, draftTab, isDraft, saveTarget, writeDraft, type createDrafts } from "./drafts/drafts";
   import Editor from "./editor/Editor.svelte";
   import Toolbar from "./editor/Toolbar.svelte";
   import type { Engine } from "./engine/engine";
   import FileList from "./files/FileList.svelte";
-  import { createLibrary, emptyPage, type Library } from "./files/library";
-  import NewNote from "./files/NewNote.svelte";
+  import { createLibrary, emptyPage, folderProblem, type Library } from "./files/library";
+  import NoFolder from "./files/NoFolder.svelte";
   import { reason } from "./files/problems";
   import { title } from "./files/tree";
   import { chord } from "./keys";
   import Layout from "./layout/Layout.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
   import Bar from "./problems/Bar.svelte";
-  import { bar, theirsBar, type Answer } from "./problems/bars";
+  import { bar, theirsBar, type Answer, type Bar as Notice } from "./problems/bars";
   import { createSaver } from "./save/saver";
   import Settings from "./settings/Settings.svelte";
-  import type { Look, Saved, Tab } from "./start/shell";
+  import type { Look, Recent, Saved, Tab } from "./start/shell";
   import { close, cycle, isTheirs, move, none, open, place, realPath, theirs, type Tabs } from "./tabs/tabs";
   import Status from "./status/Status.svelte";
   import TabStrip from "./tabs/Tabs.svelte";
   import { icons } from "./theme/icons";
 
-  let { engine, path, onready, restore, onkeep, onchoose, look, onlook }: {
+  let { engine, path, drafts, finish, pickSave, onsave, folders, pending, onready, restore, onkeep, onchoose, onforget, look, onlook }: {
     engine: Engine;
-    path: string;
+    /** Null when there is no folder to open. */
+    path: string | null;
+    /** Notes with no file yet. They belong to no folder, so they outlive this view. */
+    drafts: ReturnType<typeof createDrafts>;
+    /** A draft to write here once the folder is read; `close` then closes its tab. */
+    finish?: { id: number; file: string; close: boolean };
+    pickSave: (folder: string | null) => Promise<string | null>;
+    /** Switches to another folder, if `ready` says the text here is safe, and writes the draft there. */
+    onsave: (ready: () => Promise<boolean>, finish: { id: number; file: string; close: boolean }, folder: string) => Promise<void>;
+    /** Recent folders and their kept text, offered while no folder is shown. */
+    folders: Recent[];
+    pending: PendingRecovery[];
+    onforget: (path: string) => void;
     onready: (path: string) => void;
     restore: () => Promise<Partial<Saved> | undefined>;
     onkeep: (tabs: Tab[], active: string | null) => Promise<void>;
-    /** Picks another folder and switches to it if `ready` says the text here is safe. */
-    onchoose: (ready: () => Promise<boolean>) => void;
+    /** Switches to `picked`, or to a folder the person picks, if `ready` says the text here is safe. */
+    onchoose: (ready: () => Promise<boolean>, picked?: string) => void;
     look: Look;
     onlook: (look: Look) => void;
   } = $props();
@@ -62,13 +76,30 @@
   });
 
   let recorded = false;
+  let offered = false;
   $effect(() => {
-    if (recorded || library.status !== "ready") return;
-    recorded = true;
-    onready(path);
-    untrack(() => void bringBack());
-    // With the file list closed nothing has taken the focus the start screen held.
-    void tick().then(() => document.activeElement === document.body && layout.focusZone("note"));
+    const { status } = library;
+    if (status === "reading" || status === "lost") return;
+    untrack(() => {
+      if (status === "ready") {
+        if (recorded) return;
+        recorded = true;
+        onready(path!);
+        void bringBack();
+        // With the file list closed nothing has taken the focus.
+        void tick().then(() => document.activeElement === document.body && layout.focusZone("note"));
+      } else if (!offered) {
+        // Without a folder there are still the notes that were never saved.
+        offered = true;
+        const mine = draftTabs();
+        tabs = { paths: [...tabs.paths, ...mine], active: tabs.active ?? mine.at(-1) ?? null };
+        if (finish) {
+          tabs = open(tabs, draftTab(finish.id));
+          refuse(draftTab(finish.id), `Not saved. Can't read ${path}.`);
+        }
+        void settle();
+      }
+    });
   });
 
   let layout: Layout;
@@ -90,27 +121,31 @@
   /** The button the menu opened from, while it is open. */
   let menu = $state.raw<HTMLElement>();
   let settings = $state(false);
-  /** The folder a new note is offered in, while the box is open. */
-  let asking = $state<string>();
 
   const failed = $derived.by(() => {
     void saves;
     return saver.failed();
   });
+  /** Why a draft could not be saved, shown above it. */
+  let refused = $state.raw<{ at: string; text: string }>();
+  const noteName = (at: string) => (isDraft(at) ? draftName(draftId(at)) : title(realPath(at)));
   const saveState = $derived.by(() => {
     void saves;
-    return tabs.active && active?.note && !isTheirs(tabs.active) ? saver.state(tabs.active) : undefined;
+    if (!tabs.active || !active?.note || isTheirs(tabs.active)) return;
+    return isDraft(tabs.active) ? "new" : saver.state(tabs.active);
   });
-  const problem = $derived.by(() => {
+  const problem = $derived.by((): Notice | undefined => {
     void saves;
     if (!tabs.active || !active?.note) return;
+    if (isDraft(tabs.active)) {
+      return refused?.at === tabs.active ? { text: refused.text, actions: ["dismiss"], failure: true } : undefined;
+    }
     return isTheirs(tabs.active) ? theirsBar(title(realPath(tabs.active))) : bar(saver.problem(tabs.active));
   });
   const empty = $derived(emptyPage(library));
   const lost = $derived(library.status === "lost");
-  const failedFolder = $derived(lost || library.status === "unreadable");
 
-  // Coming from the start screen, focus would be nowhere.
+  // With nothing else focused, the way out of a lost folder takes it.
   const claim = (element: HTMLElement) =>
     untrack(() => {
       if (document.activeElement === document.body) element.focus();
@@ -214,13 +249,88 @@
   /** The tab's path once nothing of its note can be lost, or null to keep it. */
   const release = (at: string) => letGo(saver, at, { ask, moved, copy: copyText });
 
+  function refuse(at: string, text: string) {
+    refused = { at, text };
+    return undefined;
+  }
+
+  /** Writes a draft as `file` in the open folder. Its tab becomes the note's, with its undo history. */
+  async function put(at: string, file: string) {
+    refused = undefined;
+    // A tab of that name still holding text is of a file that is gone: its text is nowhere else.
+    if (docs.get(file)?.note) return refuse(at, `Not saved. “${title(file)}” is open in another tab.`);
+    const done = await writeDraft(engine, drafts, draftId(at), file);
+    if ("problem" in done) return refuse(at, done.problem!);
+    tabs = close(tabs, file);
+    editor?.forget(file);
+    saver.opened({ path: file, version: done.version, text: done.written, readOnly: null });
+    if (done.now !== done.written) saver.edited(file, done.now);
+    moved(at, file);
+    const parts = file.split("/");
+    expanded = new Set([...expanded, ...parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("/"))]);
+    selected = file;
+    return file;
+  }
+
+  /** Set while the "Save as" box is open and the note is being written. */
+  let filing = false;
+
+  /** Asks where and writes the draft there. The note's tab once it is written in this folder. */
+  async function saveAs(at: string, closing = false) {
+    if (filing || library.status === "reading") return;
+    filing = true;
+    try {
+      const here = library.status === "unreadable" ? null : path;
+      const picked = await pickSave(here);
+      if (!picked) return;
+      const target = saveTarget(here, picked);
+      if (target.folder === here) return await put(at, target.path);
+      // Another folder: this view goes away first, so nothing of it is written there.
+      await onsave(leave, { id: draftId(at), file: target.path, close: closing }, target.folder!);
+    } catch (error) {
+      refuse(at, `Not saved. ${reason(error)}`);
+    } finally {
+      filing = false;
+    }
+  }
+
+  async function finishSave() {
+    if (!finish || !tabs.paths.includes(draftTab(finish.id))) return;
+    tabs = open(tabs, draftTab(finish.id));
+    const file = await put(draftTab(finish.id), finish.file);
+    if (file && finish.close) return shut(file);
+    await tick();
+    editor?.focus();
+  }
+
+  function saveNow() {
+    const at = tabs.active;
+    if (!at) return;
+    if (isDraft(at)) void saveAs(at);
+    else void saver.save(at);
+  }
+
   async function shut(tab: string) {
+    if (isDraft(tab)) {
+      const id = draftId(tab);
+      let written: string | undefined;
+      const done = await letGoDraft({
+        name: draftName(id),
+        text: drafts.text(id) ?? "",
+        ask,
+        save: async () => !!(written = await saveAs(tab, true)),
+      });
+      if (done === "keep") return;
+      if (done === "saved") tab = written!;
+      else drafts.drop(id);
+    }
     const at = await release(tab);
     if (at === null || !tabs.paths.includes(at)) return;
     const wasShown = tabs.active === at;
     tabs = close(tabs, at);
     saver.drop(at);
     copies.delete(at);
+    if (refused?.at === at) refused = undefined;
     editor?.forget(at);
     docs = new Map(docs);
     docs.delete(at);
@@ -248,35 +358,70 @@
     }
   }
 
+  const draftDoc = (at: string, text: string, caret: number): Doc => ({
+    note: { path: at, text, version: "", readOnly: null },
+    caret,
+  });
+
+  /** The drafts with no tab here yet, now ready to be shown in one. */
+  function draftTabs() {
+    const found = drafts.list().filter((draft) => !tabs.paths.includes(draftTab(draft.id)));
+    const added = found.map((d) => [draftTab(d.id), draftDoc(draftTab(d.id), d.text, d.cursor)] as const);
+    docs = new Map([...docs, ...added]);
+    return added.map(([at]) => at);
+  }
+
+  function newDraft() {
+    const at = draftTab(drafts.add());
+    docs = new Map(docs).set(at, draftDoc(at, "", 0));
+    void openNote(at);
+  }
+
+  /** With nothing open there is an empty note to type in, as in Notepad. */
+  async function settle() {
+    if (!tabs.paths.length) return newDraft();
+    if (!tabs.active) return;
+    void load(tabs.active);
+    if (!isDraft(tabs.active)) return;
+    await tick();
+    editor?.focus();
+  }
+
   async function bringBack() {
     let saved: Partial<Saved> | undefined;
+    let known = true;
     try {
       saved = await restore();
     } catch (error) {
       // Saving stays off, so what is in the settings file is left alone.
+      known = false;
       console.warn(error);
-      return recover();
     }
     const kept = saved?.tabs ?? [];
     const paths = kept.map((tab) => tab.path);
     docs = new Map([...kept.map((tab) => [tab.path, { caret: tab.cursor }] as const), ...docs]);
-    // Notes opened while this was loading stay open and in front.
+    const mine = draftTabs();
+    // Notes opened while this was loading stay open and in front. No saved one in front means a draft was.
     tabs = {
-      paths: [...paths, ...tabs.paths.filter((p) => !paths.includes(p))],
-      active: tabs.active ?? saved?.active ?? paths[0] ?? null,
+      paths: [...paths, ...tabs.paths.filter((p) => !paths.includes(p)), ...mine],
+      active: tabs.active ?? saved?.active ?? mine.at(-1) ?? paths[0] ?? null,
     };
-    restored = true;
+    restored = known;
     await recover();
-    if (tabs.active) void load(tabs.active);
+    await finishSave();
+    await settle();
   }
 
+  const caretAt = (at: string) => editor?.caretOf(at) ?? docs.get(at)?.caret ?? 0;
+
   function keep() {
+    for (const at of tabs.paths.filter(isDraft)) drafts.place(draftId(at), caretAt(at));
     if (!restored) return;
     return onkeep(
       tabs.paths
-        .filter((p) => !isTheirs(p))
-        .map((p) => ({ path: p, cursor: editor?.caretOf(p) ?? docs.get(p)?.caret ?? 0 })),
-      tabs.active && realPath(tabs.active),
+        .filter((p) => !isTheirs(p) && !isDraft(p))
+        .map((p) => ({ path: p, cursor: caretAt(p) })),
+      tabs.active && !isDraft(tabs.active) ? realPath(tabs.active) : null,
     );
   }
   $effect(() => {
@@ -300,9 +445,27 @@
     })().finally(() => (leaving = undefined)));
   }
 
-  function choose() {
+  function choose(picked?: string) {
     void keep();
-    onchoose(leave);
+    onchoose(leave, picked);
+  }
+
+  function edited(at: string, text: { toString(): string }) {
+    if (isDraft(at)) drafts.edit(draftId(at), text);
+    else saver.edited(at, text);
+  }
+
+  /** Before the window closes: true once every note and draft is on disk, or the person gives them up. */
+  export async function quit() {
+    if (!(await leave())) return false;
+    if (await drafts.flush()) return true;
+    const answer = await ask({
+      heading: "Close RNotes?",
+      body: "Your untitled notes could not be written to disk. Closing loses what is not saved there.",
+      choices: [{ id: "cancel", label: "Cancel" }, { id: "discard", label: "Close anyway" }],
+      focus: "cancel",
+    });
+    return answer === "discard";
   }
 
   let answering = false;
@@ -326,7 +489,8 @@
           await copyText(saver.text(at));
           break;
         case "dismiss":
-          saver.dismiss(at);
+          if (isDraft(at)) refused = undefined;
+          else saver.dismiss(at);
           break;
         case "keep_mine":
         case "keep_restored":
@@ -370,29 +534,10 @@
     }
   }
 
-  function askNew() {
-    if (library.status !== "ready") return;
-    const at = selected || tabs.active || "";
-    const isFolder = library.entries.some((e) => e.path === at && e.kind === "folder");
-    asking = isFolder ? at : at.slice(0, Math.max(at.lastIndexOf("/"), 0));
-  }
-
-  async function create(at: string) {
-    await engine.call("create_note", { path: at, text: null });
-    await lib.refresh();
-  }
-
-  function created(at: string) {
-    const parts = at.split("/");
-    expanded = new Set([...expanded, ...parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("/"))]);
-    selected = at;
-    void openNote(at);
-  }
-
   const commands: Command[] = [
-    { label: "New note", keys: "Ctrl+N", run: askNew },
-    { label: "Save now", keys: "Ctrl+S", run: () => tabs.active && void saver.save(tabs.active) },
-    { label: "Choose folder", keys: "Ctrl+Shift+O", run: choose },
+    { label: "New note", keys: "Ctrl+N", run: newDraft },
+    { label: "Save now", keys: "Ctrl+S", run: saveNow },
+    { label: "Open folder", keys: "Ctrl+Shift+O", run: () => choose() },
     // With no note on screen the view still holds the last one, out of sight.
     { label: "Undo", gap: true, keys: "Ctrl+Z", run: () => active?.note && editor?.undoEdit() },
     { label: "Redo", keys: "Ctrl+Y", run: () => active?.note && editor?.redoEdit() },
@@ -433,7 +578,7 @@
 {#snippet strip()}
   <TabStrip
     {tabs}
-    root={path}
+    root={path ?? ""}
     marked={failed}
     onopen={openNote}
     onclose={shut}
@@ -446,19 +591,17 @@
   <!-- A lost folder comes before a note that could not be read: that is why it could not. -->
   {#if !active?.note && empty && (lost || !tabs.active)}
     <div class="page">
-      {#if failedFolder}
+      {#if lost}
         <p class="problem" role="alert">{@html icons.warning}{empty.text}</p>
       {:else}
         <p class="empty">{empty.text}</p>
       {/if}
       <div class="buttons">
         {#if empty.fix === "new"}
-          <button class="action primary" onclick={askNew}>New note</button>
-        {:else if empty.fix === "choose"}
-          <button class="action primary" {@attach claim} onclick={choose}>Choose another</button>
+          <button class="action primary" onclick={newDraft}>New note</button>
         {:else if empty.fix === "retry"}
           <button class="action primary" {@attach claim} onclick={() => lib.open(path)}>Try again</button>
-          <button class="action" onclick={choose}>Choose another</button>
+          <button class="action" onclick={() => choose()}>Choose another</button>
         {/if}
       </div>
     </div>
@@ -484,7 +627,7 @@
     {#if problem}
       <!-- Keyed, so another note's bar or another problem is announced anew. -->
       {#key `${tabs.active} ${problem.text}`}
-        <Bar name={title(realPath(tabs.active!))} bar={problem} onanswer={answer} />
+        <Bar name={noteName(tabs.active!)} bar={problem} onanswer={answer} />
       {/key}
     {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
@@ -497,7 +640,7 @@
         readOnly={locked}
         zoom={look.zoom}
         onzoom={(zoom) => onlook({ ...look, zoom })}
-        onedit={saver.edited}
+        onedit={edited}
       />
     </div>
   </div>
@@ -509,14 +652,25 @@
   note={page}
 >
   {#snippet list()}
-    <FileList
-      {library}
-      current={tabs.active ?? undefined}
-      bind:selected
-      bind:expanded
-      onopen={openNote}
-      onnew={askNew}
-    />
+    {#if library.status === "none" || library.status === "unreadable"}
+      <NoFolder
+        problem={folderProblem(library)}
+        {folders}
+        {pending}
+        onchoose={() => choose()}
+        onopen={choose}
+        {onforget}
+      />
+    {:else}
+      <FileList
+        {library}
+        current={tabs.active && !isDraft(tabs.active) ? tabs.active : undefined}
+        bind:selected
+        bind:expanded
+        onopen={openNote}
+        onnew={newDraft}
+      />
+    {/if}
   {/snippet}
   {#snippet status()}
     <button aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>Menu</button>
@@ -541,16 +695,6 @@
     onclose={() => (settings = false)}
   />
 {/if}
-{#if asking !== undefined}
-  <NewNote
-    folders={library.entries.filter((e) => e.kind === "folder").map((e) => e.path)}
-    folder={asking}
-    {create}
-    oncreated={created}
-    onclose={() => (asking = undefined)}
-  />
-{/if}
-
 <style>
   .empty { margin: 0 0 var(--lg); color: var(--muted); }
   /* Where the first line of a note is. */

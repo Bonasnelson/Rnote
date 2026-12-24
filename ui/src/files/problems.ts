@@ -45,11 +45,3 @@ export function nameProblem(error: unknown, path: string): string {
       return "This name is too long.";
   }
 }
-
-export function newNotePath(folder: string, name: string): { path: string } | { problem: string } {
-  // The engine reads a slash as a folder, so a typed one is refused.
-  const slash = name.match(/[\\/]/);
-  if (slash) return { problem: cannotContain(slash[0]) };
-  const file = /\.md$/i.test(name) ? name : `${name}.md`;
-  return { path: folder ? `${folder}/${file}` : file };
-}

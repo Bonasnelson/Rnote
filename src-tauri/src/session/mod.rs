@@ -1,8 +1,10 @@
 //! Settings, open tabs, window and recent folders.
 //! Command names here start with `session_`; `main.rs` routes by that prefix.
 
+mod drafts;
 mod store;
 
+use drafts::{Draft, Drafts};
 use std::sync::atomic::{AtomicBool, Ordering};
 use store::{Place, Session, Store, Tab, Theme};
 use tauri::{
@@ -69,6 +71,16 @@ fn session_save_look(
     store.change(|data| data.set_look(theme, zoom))
 }
 
+#[tauri::command(async)]
+fn session_load_drafts(files: State<'_, Drafts>) -> Result<Vec<Draft>, String> {
+    files.load()
+}
+
+#[tauri::command(async)]
+fn session_save_drafts(files: State<'_, Drafts>, drafts: Vec<Draft>) -> Result<(), String> {
+    files.save(&drafts)
+}
+
 /// None lets the window follow Windows.
 fn native(theme: Theme) -> Option<tauri::Theme> {
     match theme {
@@ -86,6 +98,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         session_forget_folder,
         session_save_tabs,
         session_save_look,
+        session_load_drafts,
+        session_save_drafts,
         session_hold_close,
         session_close
     ]
@@ -93,8 +107,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
 
 pub fn setup(app: &mut App) -> tauri::Result<()> {
     // %APPDATA%\RNotes, as the architecture names it.
-    let file = app.path().config_dir()?.join("RNotes").join("session.json");
-    let store = Store::open(file);
+    let data = app.path().config_dir()?.join("RNotes");
+    let store = Store::open(data.join("session.json"));
+    app.manage(Drafts::new(data.join("drafts.json")));
     if let Some(window) = app.get_webview_window("main") {
         window.set_theme(native(store.data().theme))?;
         restore(&window, store.data().window)?;

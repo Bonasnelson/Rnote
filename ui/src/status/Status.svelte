@@ -3,10 +3,10 @@
   import { icons } from "../theme/icons";
   import { countShown } from "./count";
 
-  // `state` is of the note on screen; `failed` counts every note that could not be written.
-  let { state, failed }: { state?: SaveState; failed: number } = $props();
+  // `state` is of the note on screen ("new": it has no file yet); `failed` counts every note that could not be written.
+  let { state, failed }: { state?: SaveState | "new"; failed: number } = $props();
 
-  const words = { saved: "Saved", saving: "Saving…", failed: "Not saved" };
+  const words = { saved: "Saved", saving: "Saving…", failed: "Not saved", new: "Not saved yet" };
   const count = $derived(countShown(state, failed));
 </script>
 

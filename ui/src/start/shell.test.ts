@@ -20,3 +20,21 @@ it("open_tabs_are_kept_for_each_folder", async () => {
   await shell.openFolder("C:\\Notes");
   expect((await shell.load()).folders[0]).toMatchObject({ tabs: [{ path: "a.md", cursor: 4 }], active: "a.md" });
 });
+
+it("drafts_are_kept", async () => {
+  const shell = fakeShell("C:\\Notes");
+  expect(await shell.loadDrafts()).toEqual([]);
+  const draft = { id: 1, text: "first", cursor: 5 };
+  await shell.saveDrafts([draft]);
+  draft.text = "typed after the write";
+  expect(await shell.loadDrafts()).toEqual([{ id: 1, text: "first", cursor: 5 }]);
+  await shell.saveDrafts([]);
+  expect(await shell.loadDrafts()).toEqual([]);
+});
+
+it("save_as_gives_what_the_person_picked", async () => {
+  const shell = fakeShell("C:\\Notes");
+  expect(await shell.pickSave(null)).toBeNull();
+  shell.savesAs("C:\\Notes\\a.md");
+  expect(await shell.pickSave("C:\\Notes")).toBe("C:\\Notes\\a.md");
+});

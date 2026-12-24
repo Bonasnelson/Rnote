@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createFake } from "../engine/fake";
 import { createSaver } from "../save/saver";
-import { letGo, type Choice, type Question } from "./leave";
+import { letGo, letGoDraft, type Choice, type Question } from "./leave";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -86,4 +86,31 @@ it("a_note_that_saves_is_let_go_without_a_question", async () => {
   saver.edited("a.md", "two\n");
   expect(await leave()).toBe("a.md");
   expect(asked).toEqual([]);
+});
+
+const closeDraft = async (text: string, answer: Choice, writes = true) => {
+  const asked: Question[] = [];
+  let saves = 0;
+  const done = await letGoDraft({
+    name: "Untitled",
+    text,
+    ask: async (question) => (asked.push(question), answer),
+    save: async () => (saves++, writes),
+  });
+  return { done, asked, saves };
+};
+
+it("closing_a_draft_with_text_asks", async () => {
+  const { done, asked, saves } = await closeDraft("milk", "cancel");
+  expect([done, saves]).toEqual(["keep", 0]);
+  expect(asked[0]).toMatchObject({ heading: "Save “Untitled”?", focus: "save" });
+  expect(asked[0]!.choices.map((choice) => choice.label)).toEqual(["Save", "Don't save", "Cancel"]);
+  expect((await closeDraft("milk", "discard")).done).toBe("drop");
+  expect(await closeDraft("milk", "save")).toMatchObject({ done: "saved", saves: 1 });
+  // Cancelled in the "Save as" box, or the write failed: the tab stays.
+  expect((await closeDraft("milk", "save", false)).done).toBe("keep");
+});
+
+it("an_empty_draft_closes_silently", async () => {
+  expect(await closeDraft("", "cancel")).toEqual({ done: "drop", asked: [], saves: 0 });
 });

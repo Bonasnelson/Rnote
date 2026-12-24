@@ -3,7 +3,7 @@ import { reason } from "../files/problems";
 import { title } from "../files/tree";
 import type { createSaver } from "../save/saver";
 
-export type Choice = "save_copy" | "keep" | "save_again" | "discard" | "copy_all" | "cancel";
+export type Choice = "save" | "save_copy" | "keep" | "save_again" | "discard" | "copy_all" | "cancel";
 export type Question = {
   heading: string;
   body: string;
@@ -13,6 +13,30 @@ export type Question = {
 };
 
 const cancel = { id: "cancel", label: "Cancel" } as const;
+
+/** A draft has no file: "drop" its tab and text, "saved" once it has one, or "keep" the tab. */
+export async function letGoDraft({
+  name,
+  text,
+  ask,
+  save,
+}: {
+  name: string;
+  text: string;
+  ask: (question: Question) => Promise<Choice>;
+  /** False if the person cancelled, or it could not be written. */
+  save: () => Promise<boolean>;
+}): Promise<"drop" | "saved" | "keep"> {
+  if (!text) return "drop";
+  const answer = await ask({
+    heading: `Save “${name}”?`,
+    body: "It has no file yet. “Don't save” deletes its text.",
+    choices: [{ id: "save", label: "Save" }, { id: "discard", label: "Don't save" }, cancel],
+    focus: "save",
+  });
+  if (answer === "discard") return "drop";
+  return answer === "save" && (await save()) ? "saved" : "keep";
+}
 
 /**
  * Returns the path the note now has once nothing of it can be lost, or null to keep its tab.

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "../../../contract/types/Entry";
 import { createFake } from "../engine/fake";
-import { createLibrary, emptyPage, type Library } from "./library";
-import { nameProblem, newNotePath } from "./problems";
+import { createLibrary, emptyPage, folderProblem, type Library } from "./library";
+import { nameProblem } from "./problems";
 import { rows, shown, step } from "./tree";
 
 const note = (path: string): Entry => ({ path, kind: "note" });
@@ -17,10 +17,6 @@ it("bad_name_says_why", async () => {
   expect(await why(".md")).toBe("Type a name.");
   expect(await why(`${"x".repeat(300)}.md`)).toBe("This name is too long.");
   expect(await why("A.md")).toBe("“A” already exists.");
-  // A typed slash would quietly make a folder, so it is refused here.
-  expect(newNotePath("", "a/b")).toEqual({ problem: "A file name cannot contain “/”." });
-  expect(newNotePath("z", "b")).toEqual({ path: "z/b.md" });
-  expect(newNotePath("", "b.MD")).toEqual({ path: "b.MD" });
 });
 
 it("list_sorts_folders_first", () => {
@@ -59,6 +55,16 @@ it("arrows_move_and_fold", () => {
   expect(step(open, 0, "x")).toBeNull();
 });
 
+it("no_folder_is_not_an_error", async () => {
+  const fake = createFake({ "a.md": "" });
+  let now!: Library;
+  const library = createLibrary(fake, (state) => (now = state));
+  await library.open(null);
+  expect([now.status, now.path, now.reason]).toEqual(["none", "", ""]);
+  expect(folderProblem(now)).toBeUndefined();
+  expect(emptyPage(now)).toEqual({ text: "No note open. Ctrl+N writes a new one.", fix: "new" });
+});
+
 describe("library", () => {
   it("unreachable_folder_keeps_the_list", async () => {
     const fake = createFake({ "a.md": "" });
@@ -95,10 +101,10 @@ it("the_empty_page_says_what_is_wrong", () => {
     fix: "new",
   });
   expect(at("ready")).toEqual({ text: "This folder has no notes. Ctrl+N writes the first one.", fix: "new" });
-  expect(at("unreadable", [], "Access is denied.")).toEqual({
-    text: "Can't read C:\\Notes. Access is denied.",
-    fix: "choose",
-  });
+  // The file list says what is wrong with the folder; a new note can still be written.
+  expect(at("unreadable", [], "Access is denied.")).toEqual({ text: "No note open. Ctrl+N writes a new one.", fix: "new" });
+  const problem = { path: "C:\\Notes", status: "unreadable", reason: "Access is denied.", entries: [] } as const;
+  expect(folderProblem({ ...problem, entries: [] })).toBe("Can't read C:\\Notes. Access is denied.");
   expect(at("lost", [note("a.md")], "Access is denied.")).toEqual({
     // Says first that nothing is gone; the engine's reason has no full stop of its own.
     text: "Can't reach C:\\Notes. RNotes has deleted no note, and keeps what you type. Access is denied.",
