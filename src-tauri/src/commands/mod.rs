@@ -10,7 +10,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter, Manager, Wry, ipc::Invoke};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow, Wry, ipc::Invoke};
+use tauri_plugin_dialog::DialogExt;
 
 /// One lock for all commands and scans, so writes never overlap.
 type Shared = Arc<Mutex<Engine>>;
@@ -40,6 +41,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         graph,
         full_graph,
         render,
+        export_html,
         note_names,
         note_tags,
         search,
@@ -274,6 +276,34 @@ async fn full_graph(app: AppHandle) -> Result<Counted<Graph>, EngineError> {
 #[tauri::command]
 async fn render(app: AppHandle, path: String, text: String) -> Result<String, EngineError> {
     lock(&engine(&app)?).render(&path, &text)
+}
+
+#[tauri::command]
+async fn export_html(
+    app: AppHandle,
+    window: WebviewWindow,
+    path: String,
+    text: String,
+) -> Result<Option<String>, EngineError> {
+    let engine = engine(&app)?;
+    let page = lock(&engine).export_page(&path, &text)?;
+    let name = std::path::Path::new(&path).file_stem().unwrap_or_default();
+    // The engine is not locked while the dialog waits, so saving goes on.
+    let Some(chosen) = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(format!("{}.html", name.to_string_lossy()))
+        .add_filter("Web page", &["html"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let to = chosen.into_path().map_err(|error| EngineError::Other {
+        message: error.to_string(),
+    })?;
+    lock(&engine).write_export(&page, &to)?;
+    Ok(Some(to.to_string_lossy().into_owned()))
 }
 
 #[tauri::command]

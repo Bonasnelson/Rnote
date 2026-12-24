@@ -7,11 +7,12 @@ use crate::{
     links,
 };
 
-/// `text` has `\n` line ends. `resolve` says where a wiki link leads, and
+/// `text` has `\n` line ends. `resolve` says where a wiki link leads (none to
+/// leave it as text), and
 /// `picture` gives the data address of a picture in the notes folder.
 pub(crate) fn render(
     text: &str,
-    resolve: impl Fn(&str) -> Resolved,
+    resolve: impl Fn(&str) -> Option<Resolved>,
     mut picture: impl FnMut(&str) -> Option<String>,
 ) -> String {
     let options = Options::ENABLE_TABLES
@@ -63,7 +64,10 @@ pub(crate) fn render(
                 // A link cannot hold another.
                 let inside = open.iter().any(|(close, ..)| *close != Some(""));
                 let (start, close, fallback) = if matches!(link_type, LinkType::WikiLink { .. }) {
-                    (wiki(&resolve(unescaped(dest_url))), Some("</a>"), None)
+                    match resolve(unescaped(dest_url)) {
+                        Some(to) => (wiki(&to), Some("</a>"), None),
+                        None => (String::new(), Some(""), None),
+                    }
                 } else if !image {
                     if link_type == LinkType::Email || is_web(dest_url) || is_mail(dest_url) {
                         open.push((None, events.len(), None));
@@ -109,6 +113,27 @@ fn unescaped(target: &str) -> &str {
     target.strip_suffix('\\').unwrap_or(target).trim()
 }
 
+/// A whole HTML page around `body` that runs nothing and loads nothing.
+pub(crate) fn document(title: &str, body: &str) -> String {
+    format!(
+        "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n\
+         <meta http-equiv=\"Content-Security-Policy\" \
+         content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">\n\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+         <title>{}</title>\n<style>\n{STYLE}</style>\n</head>\n<body>\n{body}</body>\n</html>\n",
+        escaped(title)
+    )
+}
+
+const STYLE: &str = ":root { color-scheme: light dark; }
+body { max-width: 46em; margin: 2em auto; padding: 0 1em; font: 16px/1.6 'Segoe UI', system-ui, sans-serif; overflow-wrap: break-word; }
+img { max-width: 100%; }
+pre { overflow-x: auto; padding: 0.75em; border: 1px solid #8886; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #8886; padding: 0.25em 0.6em; text-align: left; }
+blockquote { margin-left: 0; padding-left: 1.5em; opacity: 0.8; }
+";
+
 fn is_web(address: &str) -> bool {
     let address = address.to_ascii_lowercase();
     address.starts_with("http://") || address.starts_with("https://")
@@ -152,7 +177,7 @@ mod tests {
         let names = Names::new(["Plan.md", "work/Plan.md"]);
         render(
             text,
-            |target| names.resolve("work/x.md", target),
+            |target| Some(names.resolve("work/x.md", target)),
             |address| (address == "x.png").then(|| "data:image/png;base64,AA==".to_owned()),
         )
     }

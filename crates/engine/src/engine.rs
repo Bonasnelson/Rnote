@@ -3,7 +3,7 @@
 
 use crate::{
     contract::*,
-    folder::{Folder, io_error, unavailable},
+    folder::{Folder, io_error, is_note, unavailable},
     graph,
     image::Pictures,
     index::Index,
@@ -372,9 +372,38 @@ impl Engine {
         let mut pictures = Pictures::new(&open.folder, path);
         Ok(render::render(
             text,
-            |target| names.resolve(path, target),
+            |target| Some(names.resolve(path, target)),
             |address| pictures.data(address),
         ))
+    }
+
+    /// The note as one HTML page that needs no other file.
+    pub fn export_page(&mut self, path: &str, text: &str) -> Answer<String> {
+        let open = self.open()?;
+        let mut pictures = Pictures::new(&open.folder, path);
+        // A file on its own has nowhere for a wiki link to lead.
+        let body = render::render(text, |_| None, |address| pictures.data(address));
+        let name = Path::new(path).file_stem().unwrap_or_default();
+        Ok(render::document(&name.to_string_lossy(), &body))
+    }
+
+    /// Writes an exported page where the user chose.
+    pub fn write_export(&mut self, page: &str, to: &Path) -> Answer<()> {
+        let open = self.open()?;
+        let in_folder = to
+            .parent()
+            .and_then(|parent| fs::canonicalize(parent).ok())
+            .is_some_and(|parent| parent.starts_with(open.folder.root()));
+        if in_folder
+            && to
+                .file_name()
+                .is_some_and(|n| is_note(&n.to_string_lossy()))
+        {
+            return Err(EngineError::Other {
+                message: "An export cannot be written over a note.".to_owned(),
+            });
+        }
+        write::overwrite(to, page.as_bytes()).map_err(io_error)
     }
 
     pub fn delete_preview(&mut self, path: &str) -> Answer<Counted<Vec<String>>> {
@@ -710,6 +739,57 @@ mod tests {
             edges,
             [("a.md", "b.md"), ("a.md", "gone.md"), ("b.md", "a.md")]
         );
+    }
+
+    #[test]
+    fn an_export_is_one_page_and_writes_over_no_note() {
+        let notes = TestDir::new("engine-export-notes");
+        let data = TestDir::new("engine-export-data");
+        let away = TestDir::new("engine-export-away");
+        notes.write("a & b.md", "kept");
+        let mut engine = Engine::new(data.0.clone(), || {});
+        engine.open_folder(notes.0.to_str().unwrap()).unwrap();
+        let page = engine
+            .export_page("a & b.md", "# Hi\n\n[[a & b|me]] [w](https://example.com)")
+            .unwrap();
+        for part in [
+            "<!DOCTYPE html>",
+            "<meta charset=\"utf-8\">",
+            "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+            "<title>a &amp; b</title>",
+            "<style>",
+            "<h1>Hi</h1>",
+            "<p>me <a href=\"https://example.com\">w</a></p>",
+        ] {
+            assert!(page.contains(part), "{part} is not in {page}");
+        }
+
+        let to = away.write("out.html", "old");
+        engine.write_export(&page, &to).unwrap();
+        assert_eq!(fs::read_to_string(&to).unwrap(), page);
+
+        let locked = away.write("locked.html", "old");
+        let mut permissions = fs::metadata(&locked).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&locked, permissions.clone()).unwrap();
+        assert!(engine.write_export(&page, &locked).is_err());
+        assert_eq!(fs::read_to_string(&locked).unwrap(), "old");
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(&locked, permissions).unwrap();
+
+        for note in ["a & b.md", "new.MD"] {
+            let refused = engine.write_export(&page, &notes.0.join(note));
+            assert!(matches!(refused, Err(EngineError::Other { .. })), "{note}");
+        }
+        assert_eq!(
+            fs::read_to_string(notes.0.join("a & b.md")).unwrap(),
+            "kept"
+        );
+        assert!(!notes.0.join("new.MD").exists());
+
+        // Outside the folder a ".md" name is just a file the user chose.
+        engine.write_export(&page, &away.0.join("copy.md")).unwrap();
     }
 
     #[test]

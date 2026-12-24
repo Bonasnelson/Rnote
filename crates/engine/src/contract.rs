@@ -339,6 +339,11 @@ pub enum Call {
         path: String,
         text: String,
     },
+    /// Writes the note as one HTML file, where the user chooses in a dialog.
+    ExportHtml {
+        path: String,
+        text: String,
+    },
     NoteNames {},
     NoteTags {},
     Search {
@@ -378,6 +383,8 @@ pub struct Results {
     pub graph: Counted<Graph>,
     pub full_graph: Counted<Graph>,
     pub render: String,
+    /// Where the page was written; none if the user cancelled.
+    pub export_html: Option<String>,
     pub note_names: Vec<NoteName>,
     /// Every note that has a tag, by path.
     pub note_tags: Counted<Vec<NoteTags>>,

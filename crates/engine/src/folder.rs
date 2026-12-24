@@ -49,7 +49,7 @@ fn unix_millis(file_time: u64) -> i64 {
     (file_time / 10_000) as i64 - 11_644_473_600_000
 }
 
-fn is_note(name: &str) -> bool {
+pub(crate) fn is_note(name: &str) -> bool {
     Path::new(name)
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))

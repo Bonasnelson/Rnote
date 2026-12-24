@@ -31,7 +31,11 @@ rename_preview: Counted<Array<string>>, rename_note: Renamed,
 /**
  * The notes that link to the one to be deleted.
  */
-delete_preview: Counted<Array<string>>, delete_note: null, take_rename_report: Renamed | null, resolve_links: Counted<Array<Resolved>>, backlinks: Counted<Array<Backlink>>, outgoing_links: Counted<Array<Resolved>>, graph: Counted<Graph>, full_graph: Counted<Graph>, render: string, note_names: Array<NoteName>, 
+delete_preview: Counted<Array<string>>, delete_note: null, take_rename_report: Renamed | null, resolve_links: Counted<Array<Resolved>>, backlinks: Counted<Array<Backlink>>, outgoing_links: Counted<Array<Resolved>>, graph: Counted<Graph>, full_graph: Counted<Graph>, render: string, 
+/**
+ * Where the page was written; none if the user cancelled.
+ */
+export_html: string | null, note_names: Array<NoteName>, 
 /**
  * Every note that has a tag, by path.
  */
