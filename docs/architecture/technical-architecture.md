@@ -1,6 +1,6 @@
 # RNotes: technical architecture
 
-Status: approved by the owner, 2026-12-23. Measured results are next to the targets; index, search and graph are not built, so their targets are unmeasured. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
+Status: approved by the owner, 2026-12-23. Measured results are next to the targets; search and graph are not built, so their targets are unmeasured. Decisions are in `docs/decisions.md`; user requirements are in `docs/requirements/PRD.md`.
 
 ## Stack
 **Proposed: Tauri 2 with CodeMirror 6.** A Rust engine does all file, index and search work. The interface is TypeScript and CSS in the WebView2 runtime that Windows 11 includes.
@@ -27,7 +27,7 @@ Status: approved by the owner, 2026-12-23. Measured results are next to the targ
 | CodeMirror view, lang-markdown | editor | 6.44.4, 6.5.3 | MIT |
 | Svelte, Vite | interface (Part B may object) | 5.63.0, 8.4.5 | MIT |
 | rusqlite (`bundled`, includes FTS5) | index and search | 0.44.0 | MIT |
-| pulldown-cmark (`ENABLE_WIKILINKS`) | link parsing | 0.13.6 | MIT |
+| pulldown-cmark | finding code, where links are ignored; `[[…]]` is scanned by our own code | 0.13.6 | MIT |
 | notify | outside changes | 9.0.1 | CC0-1.0 |
 | trash, pinned `=5.4.2` | Recycle Bin | 5.4.2 | MIT |
 | ts-rs | TypeScript types from the Rust contract | 12.0.1 | MIT |
@@ -93,7 +93,7 @@ Hidden folders and files and those starting with a dot (`.obsidian`, `.trash`, `
 | `![[name]]` | a link if it names a note (nothing is embedded); with another file extension it is an attachment: never a missing note, never created |
 | `[text](note.md)` | Ctrl+Enter opens it; not in backlinks or the graph, not updated on rename |
 
-Paths are relative to the notes folder, use `/`, and match without case. A bare name matches without case; if several notes match, the one in the linking note's folder wins, then the shortest path, then alphabetical order. When a bare name would not reach the intended note, completion and rename write the folder path. A rename also rewrites links that it would otherwise retarget, and the preview counts them. Links inside code are ignored. New names may not contain `# [ ] ^ |` or characters Windows forbids. The editor and the engine are tested against the same sample notes.
+Paths are relative to the notes folder, use `/`, and match without case. `[[/name]]` is the note in the top folder. A backlink quotes the line with the link, or a stretch of a long line around it. A bare name matches without case; if several notes match, the one in the linking note's folder wins, then the shortest path, then alphabetical order. When a bare name would not reach the intended note, completion and rename write the folder path. A rename also rewrites links that it would otherwise retarget, and the preview counts them. Links inside code are ignored. New names may not contain `# [ ] ^ |` or characters Windows forbids. The editor and the engine are tested against the same sample notes.
 
 ### Search rules
 Every word typed must appear in the note, also inside a longer word; text in double quotes is one phrase. Case and accents are ignored. Punctuation counts, so `c++` finds "c++". No other query syntax: each part is passed to SQLite as a quoted string with inner quotes doubled. Planned index: the FTS5 `trigram` tokenizer with `remove_diacritics` (<https://sqlite.org/fts5.html>; bundled SQLite is 3.55.0); words shorter than 3 characters do not match there, so they are checked by scanning. Size and speed are measured in phase 3. The engine finds the matching line and range in the note's text.
@@ -135,7 +135,7 @@ Sample: 5,000 notes, about 25 MB, on the development PC. Results are for the app
 | Measure | Target | Result, 2026-12-23 |
 |---|---|---|
 | Cold start to typing | under 1.5 s | Met: 1.28 s until the restored note is on screen, 3 minutes after a reboot (1 run). Warm: 0.89 to 1.13 s (5 runs) |
-| First index | under 10 s, window usable meanwhile | Not measured: there is no index yet |
+| First index | under 10 s, window usable meanwhile | Missed when the files are not cached: 51 s in the app. Met once cached: 8 s. Commands answered within 26 ms meanwhile (2026-12-24, below) |
 | Search | under 100 ms | Not measured: there is no search yet |
 | Open a 1 MB note | under 200 ms, typing without visible lag | Met: opens in 34 to 39 ms; a keystroke reaches the screen in 4 ms (median), 9 ms (95th percentile) |
 | Memory, all processes | under 250 MB | **Missed with a 5 MB note:** 242 to 257 MB just after typing in it. Met otherwise: 130 to 160 MB idle, 202 to 206 MB after typing in a 1 MB note |
@@ -211,3 +211,15 @@ Local builds with the MSVC tools (installed). No hosting, telemetry or running c
 - trash: <https://github.com/Byron/trash-rs>, <https://github.com/Byron/trash-rs/pull/168>
 - Rust interface surveys: <https://blog.wybxc.cc/blog/rust-gui-survey-2026/>, <https://github.com/GoldStrikeArch/rust-gui-desktop-ecosystem-state>
 - Hanging indent in CodeMirror: <https://discuss.codemirror.net/t/making-codemirror-6-respect-indent-for-wrapped-lines/2881>
+
+## Indexing, 2026-12-24
+5,000 generated notes of about 5 KB in 50 folders with two links each, release build, engine only (`indexing_5000`), 3 runs. The files had just been written, so a first index after a restart is likely slower.
+
+| Step | Time |
+|---|---|
+| Open the folder, no index yet | 55 to 65 ms |
+| First index, in turns | 2.8 s; longest turn 38 to 48 ms |
+| Open the folder again (nothing to read) | 21 to 23 ms |
+| Links to one note | 3 ms |
+
+In the desktop app (release build with a test data folder, 5,000 notes on another drive than the app data, plus a 1 MB and a 5 MB note), counted from the note being on screen: the first index took 51 s when most files had not been read before and 8 s when they had. Commands answered in 17 ms (median) and 26 ms at most meanwhile.

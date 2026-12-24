@@ -84,14 +84,31 @@ fn engine(app: &AppHandle) -> Result<Shared, EngineError> {
 
 fn report(app: &AppHandle, engine: &Shared, changed: &Receiver<()>) {
     loop {
-        // While a change is settling, look again without a notification.
-        let signal = if lock(engine).waiting() {
-            changed.recv_timeout(Duration::from_millis(250))
-        } else {
-            changed.recv().map_err(RecvTimeoutError::from)
+        // Indexing goes in short turns, and a change being settled is looked at
+        // again without a notification.
+        let (indexing, waiting) = {
+            let engine = lock(engine);
+            (engine.indexing(), engine.waiting())
         };
-        if signal == Err(RecvTimeoutError::Disconnected) {
-            return;
+        let signal = match (indexing, waiting) {
+            // The pause lets a command that is waiting take the lock.
+            (true, _) => changed.recv_timeout(Duration::from_millis(5)),
+            (false, true) => changed.recv_timeout(Duration::from_millis(250)),
+            (false, false) => changed.recv().map_err(RecvTimeoutError::from),
+        };
+        match signal {
+            Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Timeout) if indexing => {
+                let event = lock(engine).index();
+                if let Some(event) = event {
+                    emit(app, &event);
+                }
+                // A change being settled must not wait for the whole index.
+                if !waiting {
+                    continue;
+                }
+            }
+            _ => {}
         }
         // Notifications come in bursts; one scan answers all of them.
         thread::sleep(Duration::from_millis(100));
@@ -215,24 +232,24 @@ async fn take_rename_report() -> Result<Option<Renamed>, EngineError> {
 
 #[tauri::command]
 async fn resolve_links(
+    app: AppHandle,
     from: String,
     targets: Vec<String>,
 ) -> Result<Counted<Vec<Resolved>>, EngineError> {
-    let _ = from;
-    let _ = targets;
-    Err(EngineError::NotAvailableYet)
+    lock(&engine(&app)?).resolve_links(&from, &targets)
 }
 
 #[tauri::command]
-async fn backlinks(path: String) -> Result<Counted<Vec<Backlink>>, EngineError> {
-    let _ = path;
-    Err(EngineError::NotAvailableYet)
+async fn backlinks(app: AppHandle, path: String) -> Result<Counted<Vec<Backlink>>, EngineError> {
+    lock(&engine(&app)?).backlinks(&path)
 }
 
 #[tauri::command]
-async fn outgoing_links(path: String) -> Result<Counted<Vec<Resolved>>, EngineError> {
-    let _ = path;
-    Err(EngineError::NotAvailableYet)
+async fn outgoing_links(
+    app: AppHandle,
+    path: String,
+) -> Result<Counted<Vec<Resolved>>, EngineError> {
+    lock(&engine(&app)?).outgoing_links(&path)
 }
 
 #[tauri::command]
@@ -255,11 +272,11 @@ async fn search(query: String, limit: u32) -> Result<SearchResults, EngineError>
 }
 
 #[tauri::command]
-async fn index_state() -> Result<IndexState, EngineError> {
-    Err(EngineError::NotAvailableYet)
+async fn index_state(app: AppHandle) -> Result<IndexState, EngineError> {
+    lock(&engine(&app)?).index_state()
 }
 
 #[tauri::command]
-async fn rebuild_index() -> Result<(), EngineError> {
-    Err(EngineError::NotAvailableYet)
+async fn rebuild_index(app: AppHandle) -> Result<(), EngineError> {
+    lock(&engine(&app)?).rebuild_index()
 }

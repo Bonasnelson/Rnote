@@ -49,4 +49,21 @@ export const theme = EditorView.theme({
   ".cm-link, .cm-wikilink": { color: "var(--accent)", textDecoration: "underline" },
   // Dotted: whether the target exists is not counted yet.
   ".cm-wikilink": { textDecorationStyle: "dotted" },
+  ".cm-found": { textDecorationStyle: "solid" },
+  ".cm-missing": { textDecorationStyle: "dashed" },
+  // The list of notes after `[[`. The two classes outrank the editor's own colours.
+  ".cm-tooltip.cm-tooltip-autocomplete": {
+    overflow: "hidden",
+    border: "1px solid var(--border)",
+    borderRadius: "var(--radius-md)",
+    background: "var(--surface)",
+    color: "var(--text)",
+    boxShadow: "var(--shadow)",
+  },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-ui)", maxWidth: "90vw" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--md)", minHeight: "28px", padding: "0 var(--md)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { background: "var(--wash)", color: "var(--text)", outline: "2px solid var(--accent)", outlineOffset: "-2px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li.cm-nomatch": { whiteSpace: "normal", color: "var(--muted)" },
+  ".cm-completionLabel": { overflow: "hidden", textOverflow: "ellipsis" },
+  ".cm-completionDetail": { margin: "0", color: "var(--muted)", fontStyle: "normal" },
 });

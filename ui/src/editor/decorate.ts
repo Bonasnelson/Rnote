@@ -2,6 +2,7 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, Range, Text } from "@codemirror/state";
 import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewUpdate } from "@codemirror/view";
+import { answers, wikilinks } from "./links";
 
 type Span = { from: number; to: number };
 
@@ -104,20 +105,15 @@ export function marks(state: EditorState, ranges: readonly Span[] = [{ from: 0, 
     }
 
     // [[Links]] are not Markdown, so they are found in the text outside code.
-    for (let pos = Math.max(range.from, front + 1); pos <= range.to; ) {
-      const line = doc.lineAt(pos);
-      for (const m of line.text.matchAll(/\[\[([^[\]\n]+)\]\]/g)) {
-        const from = line.from + m.index;
-        const to = from + m[0].length;
-        let code = false;
-        for (let up: ReturnType<typeof tree.resolveInner> | null = tree.resolveInner(from, 1); up; up = up.parent)
-          if (/Code/.test(up.name)) code = true;
-        if (code) continue;
-        mark(from, from + 2, "cm-mark");
-        mark(from + 2, to - 2, "cm-wikilink");
-        mark(to - 2, to, "cm-mark");
-      }
-      pos = line.to + 1;
+    const known = state.field(answers, false);
+    for (const link of wikilinks(state, range.from, range.to)) {
+      const status = known?.get(link.target)?.status;
+      const kind = status === "found" ? " cm-found" : status === "missing" ? " cm-missing" : "";
+      mark(link.from, link.from + 2, "cm-mark");
+      out.push(
+        Decoration.mark({ class: `cm-wikilink${kind}`, attributes: { title: "Ctrl+click to open" } }).range(link.from + 2, link.to - 2),
+      );
+      mark(link.to - 2, link.to, "cm-mark");
     }
   }
   return Decoration.set(out, true);
@@ -131,7 +127,8 @@ export const highlighter = ViewPlugin.fromClass(
       this.decorations = marks(view.state, view.visibleRanges);
     }
     update(u: ViewUpdate) {
-      if (u.docChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state))
+      const answered = u.startState.field(answers, false) !== u.state.field(answers, false);
+      if (u.docChanged || u.viewportChanged || answered || syntaxTree(u.startState) !== syntaxTree(u.state))
         this.decorations = marks(u.state, u.view.visibleRanges);
     }
   },

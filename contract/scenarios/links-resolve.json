@@ -1,0 +1,45 @@
+{
+  "name": "links-resolve",
+  "phase": 2,
+  "folder": {
+    "files": {
+      "Plan.md": "",
+      "work/Plan.md": "",
+      "work/today.md": "[[plan]] [[/Plan]] [[Plan#Risks|risks]] [[New]] ![[pic.png]] [[#Top]] `[[code]]`\n\n| a |\n|---|\n| [[Plan\\|in a table]] |"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "resolve_links", "args": { "from": "work/today.md", "targets": ["plan", "/Plan", "Plan#Risks", "New", "pic.png", "#Top"] } },
+        "ok": {
+          "state": "ready",
+          "value": [
+            { "target": "plan", "status": "found", "path": "work/Plan.md", "heading": null },
+            { "target": "/Plan", "status": "found", "path": "Plan.md", "heading": null },
+            { "target": "Plan#Risks", "status": "found", "path": "work/Plan.md", "heading": "Risks" },
+            { "target": "New", "status": "missing", "path": "work/New.md", "heading": null },
+            { "target": "pic.png", "status": "attachment", "path": "pic.png", "heading": null },
+            { "target": "#Top", "status": "found", "path": "work/today.md", "heading": "Top" }
+          ]
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "outgoing_links", "args": { "path": "work/today.md" } },
+        "ok": {
+          "state": "ready",
+          "value": [
+            { "path": "work/Plan.md" },
+            { "path": "Plan.md" },
+            { "path": "work/New.md", "status": "missing" },
+            { "path": "pic.png", "status": "attachment" }
+          ]
+        }
+      }
+    }
+  ]
+}

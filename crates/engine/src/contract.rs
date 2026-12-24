@@ -172,6 +172,7 @@ pub struct Resolved {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct MatchLine {
     pub line: u32,
+    /// The line, or a stretch around the match when the line is very long.
     pub text: String,
     pub start: u32,
     pub end: u32,
@@ -223,12 +224,20 @@ pub struct SearchResults {
     pub incomplete: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum IndexState {
-    Counting { done: u32, total: u32 },
-    Ready,
-    Failed { reason: String },
+    Counting {
+        done: u32,
+        total: u32,
+    },
+    /// `skipped` notes could not be checked: online-only or unreadable.
+    Ready {
+        skipped: u32,
+    },
+    Failed {
+        reason: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

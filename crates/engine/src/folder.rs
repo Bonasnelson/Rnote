@@ -36,6 +36,14 @@ pub(crate) fn is_hidden(metadata: &Metadata) -> bool {
     metadata.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0
 }
 
+/// Reading an online-only cloud file would download it.
+pub(crate) fn is_online_only(metadata: &Metadata) -> bool {
+    const OFFLINE: u32 = 0x1000;
+    const RECALL_ON_OPEN: u32 = 0x40000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x400000;
+    metadata.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0
+}
+
 /// A Windows file time counts 100 ns steps from 1601.
 fn unix_millis(file_time: u64) -> i64 {
     (file_time / 10_000) as i64 - 11_644_473_600_000
@@ -126,11 +134,7 @@ impl Folder {
 
     /// Read again only when the size or write time changed.
     fn excerpt_of(&self, path: &str, full: &Path, metadata: &Metadata) -> String {
-        // Reading an online-only cloud file would download it.
-        const OFFLINE: u32 = 0x1000;
-        const RECALL_ON_OPEN: u32 = 0x40000;
-        const RECALL_ON_DATA_ACCESS: u32 = 0x400000;
-        if metadata.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0 {
+        if is_online_only(metadata) {
             return String::new();
         }
         let seen = (metadata.file_size(), metadata.last_write_time());

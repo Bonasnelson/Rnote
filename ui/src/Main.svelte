@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import type { EngineError } from "../../contract/types/EngineError";
+  import type { IndexState } from "../../contract/types/IndexState";
   import type { Note } from "../../contract/types/Note";
   import type { PendingRecovery } from "../../contract/types/PendingRecovery";
   import type { Recovered } from "../../contract/types/Recovered";
@@ -8,6 +9,7 @@
   import { letGo, letGoDraft, type Choice, type Question } from "./dialogs/leave";
   import { draftId, draftName, draftTab, isDraft, saveTarget, writeDraft, type createDrafts } from "./drafts/drafts";
   import Editor from "./editor/Editor.svelte";
+  import type { Followed } from "./editor/links";
   import Toolbar from "./editor/Toolbar.svelte";
   import type { Engine } from "./engine/engine";
   import { folderShown } from "./files/cards";
@@ -16,10 +18,11 @@
   import NoFolder from "./files/NoFolder.svelte";
   import NoteCards from "./files/NoteCards.svelte";
   import Sidebar from "./files/Sidebar.svelte";
-  import { reason } from "./files/problems";
+  import { nameProblem, reason } from "./files/problems";
   import { title } from "./files/tree";
   import { chord } from "./keys";
   import Layout from "./layout/Layout.svelte";
+  import Links, { type NoteLinks } from "./margin/Links.svelte";
   import Menu, { type Command } from "./menu/Menu.svelte";
   import Bar from "./problems/Bar.svelte";
   import { bar, theirsBar, type Answer, type Bar as Notice } from "./problems/bars";
@@ -70,9 +73,27 @@
     },
     written: () => lib.touched(),
   });
+  /** Changes when a link may lead somewhere else than it did. */
+  let linked = $state(0);
+  $effect(() => {
+    void library.entries;
+    untrack(() => linked++);
+  });
+  let index = $state.raw<IndexState>();
+  /** Stays true while changes are counted again, so the margin does not come and go. */
+  let counted = $state(false);
+  function indexed(now: IndexState) {
+    index = now;
+    if (now.state === "counting") return;
+    counted = true;
+    linked++;
+  }
   onMount(() => {
-    void lib.open(path);
+    // With nothing to count, no event follows the opening.
+    void lib.open(path).then(() => engine.call("index_state", {}).then(indexed, () => {}));
+    const stop = engine.on("index_progress", indexed);
     return () => {
+      stop();
       lib.close();
       saver.close();
     };
@@ -132,8 +153,8 @@
     void saves;
     return saver.failed();
   });
-  /** Why a draft could not be saved, shown above it. */
-  let refused = $state.raw<{ at: string; text: string }>();
+  /** Why a draft could not be saved, or a link not followed, shown above the note. */
+  let refused = $state.raw<{ at: string; text: string; failure: boolean }>();
   const noteName = (at: string) => (isDraft(at) ? draftName(draftId(at)) : title(realPath(at)));
   const saveState = $derived.by(() => {
     void saves;
@@ -143,10 +164,11 @@
   const problem = $derived.by((): Notice | undefined => {
     void saves;
     if (!tabs.active || !active?.note) return;
-    if (isDraft(tabs.active)) {
-      return refused?.at === tabs.active ? { text: refused.text, actions: ["dismiss"], failure: true } : undefined;
-    }
-    return isTheirs(tabs.active) ? theirsBar(title(realPath(tabs.active))) : bar(saver.problem(tabs.active));
+    const said: Notice | undefined =
+      refused?.at === tabs.active ? { text: refused.text, actions: ["dismiss"], failure: refused.failure } : undefined;
+    if (isDraft(tabs.active)) return said;
+    if (isTheirs(tabs.active)) return said ?? theirsBar(title(realPath(tabs.active)));
+    return bar(saver.problem(tabs.active)) ?? said;
   });
   const empty = $derived(emptyPage(library));
   const lost = $derived(library.status === "lost");
@@ -255,9 +277,84 @@
   /** The tab's path once nothing of its note can be lost, or null to keep it. */
   const release = (at: string) => letGo(saver, at, { ask, moved, copy: copyText });
 
-  function refuse(at: string, text: string) {
-    refused = { at, text };
+  function refuse(at: string, text: string, failure = true) {
+    refused = { at, text, failure };
     return undefined;
+  }
+
+  /** A draft has no file, so its links are read from the top folder. */
+  const linkFrom = (at: string) => (isDraft(at) ? "" : realPath(at));
+  const resolve = (at: string, targets: string[]) => engine.call("resolve_links", { from: linkFrom(at), targets });
+  const targets = async (at: string) => ({ from: linkFrom(at), notes: await engine.call("note_names", {}) });
+
+  let noteLinks = $state.raw<NoteLinks>();
+  let fetches = 0;
+  async function countLinks(at: string) {
+    const turn = ++fetches;
+    let found: NoteLinks | undefined;
+    try {
+      const [here, out] = await Promise.all([
+        engine.call("backlinks", { path: at }),
+        engine.call("outgoing_links", { path: at }),
+      ]);
+      if (here.state === "failed") found = { path: at, failed: here.reason };
+      else if (out.state === "failed") found = { path: at, failed: out.reason };
+      // While counting again, what was shown stays.
+      else if (here.state === "ready" && out.state === "ready") found = { path: at, here: here.value, out: out.value };
+    } catch (error) {
+      found = { path: at, failed: reason(error) };
+    }
+    if (found && turn === fetches) noteLinks = found;
+  }
+  /** The file whose links the margin shows. */
+  const linksOf = $derived(tabs.active && active?.note && !isDraft(tabs.active) ? realPath(tabs.active) : undefined);
+  $effect(() => {
+    void linked;
+    const at = linksOf;
+    if (counted && at) untrack(() => void countLinks(at));
+  });
+
+  async function openAt(at: string, line: number) {
+    await openNote(at);
+    if (tabs.active === at && docs.get(at)?.note) editor?.goToLine(line);
+  }
+
+  let following = false;
+  /** Opens where a link in the note on screen leads, creating the note if there is none. */
+  async function follow({ target, embed }: Followed) {
+    const at = tabs.active;
+    if (!at || following) return;
+    following = true;
+    try {
+      if (refused?.at === at) refused = undefined;
+      const reply = await resolve(at, [target]);
+      // The person moved on while it was looked up.
+      if (tabs.active !== at) return;
+      if (reply.state === "counting") return refuse(at, "Still counting links. Try again in a moment.", false);
+      if (reply.state === "failed") return refuse(at, `Can't count links. ${reply.reason}`);
+      const to = reply.value[0]!;
+      if (to.status === "attachment") return refuse(at, "RNotes opens notes only.", false);
+      if (to.status === "missing") {
+        // A block link or an embed asks for part of a note, not for a new one.
+        if (embed || target.includes("#^")) return refuse(at, `There is no note for “${target}”.`, false);
+        try {
+          await engine.call("create_note", { path: to.path, text: null });
+        } catch (error) {
+          if ((error as EngineError).kind !== "already_exists") return refuse(at, nameProblem(error, to.path));
+        }
+        void lib.refresh();
+      }
+      // "#Heading" alone is this note, whatever its tab holds.
+      const path = target.startsWith("#") ? at : to.path;
+      await openNote(path);
+      if (refused?.at === path) refused = undefined;
+      if (to.heading === null || tabs.active !== path || !docs.get(path)?.note) return;
+      if (!editor?.goToHeading(to.heading)) refuse(path, `No heading “${to.heading}”.`, false);
+    } catch (error) {
+      refuse(at, reason(error));
+    } finally {
+      following = false;
+    }
   }
 
   /** Writes a draft as `file` in the open folder. Its tab becomes the note's, with its undo history. */
@@ -496,8 +593,8 @@
           await copyText(saver.text(at));
           break;
         case "dismiss":
-          if (isDraft(at)) refused = undefined;
-          else saver.dismiss(at);
+          if (!isDraft(at) && saver.problem(at)) saver.dismiss(at);
+          else refused = undefined;
           break;
         case "keep_mine":
         case "keep_restored":
@@ -555,6 +652,7 @@
     { label: "Previous tab", keys: "Ctrl+Shift+Tab", run: () => step(-1) },
     { label: "Close tab", keys: "Ctrl+W", run: () => tabs.active && shut(tabs.active) },
     { label: "File list", gap: true, keys: "Ctrl+Shift+E", run: () => layout.show("list") },
+    { label: "Links", keys: "Ctrl+Shift+M", run: () => counted && active?.note && layout.show("margin") },
     { label: "Next area", keys: "F6", run: () => layout.cycle(1) },
     { label: "Previous area", keys: "Shift+F6", run: () => layout.cycle(-1) },
     { label: "Zoom in", gap: true, keys: "Ctrl+plus", run: () => editor?.zoomBy("in") },
@@ -591,6 +689,16 @@
     onclose={shut}
     onmove={(at, by) => (tabs = move(tabs, at, by))}
     onplace={(at, over) => (tabs = place(tabs, at, over))}
+  />
+{/snippet}
+
+{#snippet margin()}
+  <Links
+    links={noteLinks?.path === linksOf ? noteLinks : undefined}
+    draft={!linksOf}
+    skipped={index?.state === "ready" ? index.skipped : 0}
+    onopen={openAt}
+    onfollow={(target) => void follow({ target, embed: editor?.onlyEmbedded(target) ?? false })}
   />
 {/snippet}
 
@@ -652,6 +760,10 @@
         zoom={look.zoom}
         onzoom={(zoom) => onlook({ ...look, zoom })}
         onedit={edited}
+        {resolve}
+        onfollow={follow}
+        {linked}
+        {targets}
       />
     </div>
   </div>
@@ -661,6 +773,7 @@
   bind:this={layout}
   tabs={strip}
   note={page}
+  margin={counted && active?.note ? margin : undefined}
 >
   {#snippet list()}
     <Sidebar focus={library.status === "ready" && !library.entries.some((e) => e.kind === "note")} oncreate={newDraft}>
@@ -694,6 +807,12 @@
   {#snippet status()}
     <button aria-haspopup="dialog" aria-expanded={menu !== undefined} onclick={(event) => (menu = event.currentTarget)}>Menu</button>
     <Status state={saveState} failed={failed.size} />
+    {#if index?.state === "counting"}
+      <span>Indexing…</span>
+    {:else if index?.state === "failed"}
+      <span>Index failed. {index.reason}</span>
+      <button onclick={() => void engine.call("rebuild_index", {}).catch((error) => console.warn(error))}>Rebuild</button>
+    {/if}
   {/snippet}
 </Layout>
 
@@ -703,7 +822,7 @@
   {/key}
 {/if}
 {#if menu}
-  <Menu {commands} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={counted ? commands : commands.filter((c) => c.label !== "Links")} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if settings}
   <Settings

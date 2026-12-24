@@ -4,6 +4,8 @@
 use crate::{
     contract::*,
     folder::{Folder, unavailable},
+    index::Index,
+    links::{Names, name_key},
     note, recovery,
     recovery::Recovery,
     watch::{Watch, notifier},
@@ -11,6 +13,7 @@ use crate::{
 };
 use notify::RecommendedWatcher;
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
     sync::Arc,
@@ -26,6 +29,7 @@ struct Open {
     asked: String,
     recovery: Recovery,
     watch: Watch,
+    index: Index,
     /// Held only for its notifications, which stop when it is dropped.
     _notifier: Option<RecommendedWatcher>,
 }
@@ -90,13 +94,18 @@ impl Engine {
         write::sweep(&folder);
         let watch = Watch::new(&folder)?;
         let info = folder.info();
+        let mut index = Index::open(&self.data, &folder);
+        index.sync(watch.notes());
         self.open = Some(Open {
             recovery: Recovery::new(&self.data, &folder),
             watch,
+            index,
             asked: path.to_owned(),
             _notifier: notifications(&self.changed, &folder),
             folder,
         });
+        // Wakes whoever scans, which also does the indexing.
+        (self.changed)();
         Ok(info)
     }
 
@@ -115,6 +124,8 @@ impl Engine {
     /// Asks for a scan; what it finds arrives as events.
     pub fn rescan(&mut self) -> Answer<()> {
         let open = self.open()?;
+        // Notes that could not be read before may be readable now.
+        open.index.sync(open.watch.notes());
         let reached = fs::read_dir(open.folder.root())
             .map(drop)
             .map_err(unavailable);
@@ -152,6 +163,7 @@ impl Engine {
             };
             if let Some(version) = written {
                 open.watch.holds(path, text, version);
+                open.index.read_again(&open.folder, path);
                 note_failure(open.recovery.saved(path, edit, text));
             }
             result
@@ -162,6 +174,7 @@ impl Engine {
         self.within(|open| {
             let made = note::create(&open.folder, path, text)?;
             open.watch.holds(path, text, &made.version);
+            open.index.read_again(&open.folder, path);
             note_failure(open.recovery.written(path, text));
             Ok(made)
         })
@@ -171,6 +184,7 @@ impl Engine {
         self.within(|open| {
             let made = note::save_copy(&open.folder, path, text)?;
             open.watch.holds(&made.path, text, &made.version);
+            open.index.read_again(&open.folder, &made.path);
             Ok(made)
         })
     }
@@ -195,12 +209,91 @@ impl Engine {
             return Vec::new();
         };
         let was_lost = open.watch.lost();
-        let events = open.watch.scan(&open.folder, &mut open.recovery, now);
+        let mut events = open.watch.scan(&open.folder, &mut open.recovery, now);
         // The old notifications went with the folder.
         if was_lost && !open.watch.lost() {
             open._notifier = notifications(&self.changed, &open.folder);
         }
+        if !events.is_empty() && !open.watch.lost() {
+            // The index is brought up to date before the events are sent.
+            open.index.sync(open.watch.notes());
+            events.splice(0..0, self.index());
+        }
         events
+    }
+
+    /// Whether there are notes left to index.
+    pub fn indexing(&self) -> bool {
+        self.open.as_ref().is_some_and(|open| open.index.indexing())
+    }
+
+    /// Indexes for a few milliseconds, and says how far the index has got.
+    pub fn index(&mut self) -> Option<Event> {
+        let open = self.open.as_mut()?;
+        if !open.index.indexing() {
+            return None;
+        }
+        let before = open.index.state();
+        open.index.turn(&open.folder);
+        let after = open.index.state();
+        let news = matches!(after, IndexState::Counting { .. }) || after != before;
+        news.then_some(Event::IndexProgress(after))
+    }
+
+    pub fn index_state(&mut self) -> Answer<IndexState> {
+        Ok(self.open()?.index.state())
+    }
+
+    pub fn rebuild_index(&mut self) -> Answer<()> {
+        let open = self.open()?;
+        open.index.rebuild();
+        open.index.sync(open.watch.notes());
+        (self.changed)();
+        Ok(())
+    }
+
+    pub fn resolve_links(
+        &mut self,
+        from: &str,
+        targets: &[String],
+    ) -> Answer<Counted<Vec<Resolved>>> {
+        let open = self.open()?;
+        Ok(open.index.counted(|_| {
+            let names = Names::new(open.watch.notes().map(|note| note.0));
+            Ok(targets.iter().map(|t| names.resolve(from, t)).collect())
+        }))
+    }
+
+    /// The links to the note at `path` from other notes.
+    pub fn backlinks(&mut self, path: &str) -> Answer<Counted<Vec<Backlink>>> {
+        let open = self.open()?;
+        Ok(open.index.counted(|index| {
+            let names = Names::new(open.watch.notes().map(|note| note.0));
+            let wanted = path.to_lowercase();
+            let mut found = index.named(&name_key(path))?;
+            found.retain(|(from, target, _)| {
+                from.to_lowercase() != wanted
+                    && names.resolve(from, target).path.to_lowercase() == wanted
+            });
+            Ok(found
+                .into_iter()
+                .map(|(path, _, at)| Backlink { path, at })
+                .collect())
+        }))
+    }
+
+    /// Where the note at `path` links to, each place once, itself left out.
+    pub fn outgoing_links(&mut self, path: &str) -> Answer<Counted<Vec<Resolved>>> {
+        let open = self.open()?;
+        Ok(open.index.counted(|index| {
+            let names = Names::new(open.watch.notes().map(|note| note.0));
+            let mut seen = HashSet::from([path.to_lowercase()]);
+            let targets = index.targets(path)?.into_iter();
+            Ok(targets
+                .map(|target| names.resolve(path, &target))
+                .filter(|to| seen.insert(to.path.to_lowercase()))
+                .collect())
+        }))
     }
 
     /// Whether to scan again soon, with or without a new notification.
@@ -251,6 +344,11 @@ mod tests {
             } => value(engine.keep_unsaved(&path, &text, &base_version, edit)),
             Call::ListRecovery {} => value(engine.list_recovery()),
             Call::DiscardRecovery { path } => value(engine.discard_recovery(&path)),
+            Call::ResolveLinks { from, targets } => value(engine.resolve_links(&from, &targets)),
+            Call::Backlinks { path } => value(engine.backlinks(&path)),
+            Call::OutgoingLinks { path } => value(engine.outgoing_links(&path)),
+            Call::IndexState {} => value(engine.index_state()),
+            Call::RebuildIndex {} => value(engine.rebuild_index()),
             other => panic!("no scenario uses {other:?} yet"),
         }
     }
@@ -331,6 +429,9 @@ mod tests {
                     for _ in 0..2 {
                         now += Duration::from_millis(500);
                         events.extend(engine.scan(now).iter().map(Event::parts));
+                        while engine.indexing() {
+                            events.extend(engine.index().iter().map(Event::parts));
+                        }
                     }
                     assert!(
                         events
@@ -344,18 +445,16 @@ mod tests {
     }
 
     #[test]
-    fn scenarios_phase1() {
+    fn scenarios() {
         let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contract/scenarios");
         let mut ran = 0;
         for file in fs::read_dir(directory).unwrap() {
             let text = fs::read_to_string(file.unwrap().path()).unwrap();
             let scenario: Scenario = serde_json::from_str(&text).unwrap();
-            if scenario.phase == 1 {
-                run(scenario);
-                ran += 1;
-            }
+            run(scenario);
+            ran += 1;
         }
-        assert!(ran >= 8, "only {ran} scenarios ran");
+        assert!(ran >= 11, "only {ran} scenarios ran");
     }
 
     /// A moved folder raises no notification, so this is how it is noticed.

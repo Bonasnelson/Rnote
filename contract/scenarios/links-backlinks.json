@@ -1,0 +1,40 @@
+{
+  "name": "links-backlinks",
+  "phase": 2,
+  "folder": {
+    "files": {
+      "Target.md": "[[Target]] itself",
+      "a.md": "\u00e9 [[target]] and [[Target|again]]",
+      "B.md": "---\nx: [[Target]]\n---\n- see ![[Target#Part]]"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "backlinks", "args": { "path": "Target.md" } },
+        "ok": {
+          "state": "ready",
+          "value": [
+            { "path": "a.md", "at": { "line": 1, "text": "\u00e9 [[target]] and [[Target|again]]", "start": 2, "end": 12 } },
+            { "path": "a.md", "at": { "line": 1, "start": 17, "end": 33 } },
+            { "path": "B.md", "at": { "line": 4, "text": "- see ![[Target#Part]]", "start": 7, "end": 22 } }
+          ]
+        }
+      }
+    },
+    { "call": { "request": { "command": "create_note", "args": { "path": "c.md", "text": "[[Target]]" } } } },
+    { "remove": { "path": "a.md" } },
+    { "event": { "name": "note_removed", "payload": { "path": "a.md" } } },
+    {
+      "call": {
+        "request": { "command": "backlinks", "args": { "path": "Target.md" } },
+        "ok": { "state": "ready", "value": [{ "path": "B.md" }, { "path": "c.md" }] }
+      }
+    },
+    { "call": { "request": { "command": "index_state", "args": {} }, "ok": { "state": "ready", "skipped": 0 } } },
+    { "call": { "request": { "command": "rebuild_index", "args": {} } } },
+    { "call": { "request": { "command": "backlinks", "args": { "path": "Target.md" } }, "ok": { "state": "counting" } } }
+  ]
+}

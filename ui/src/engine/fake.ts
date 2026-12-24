@@ -1,10 +1,13 @@
 // An in-memory engine for building the interface. Behaves as contract/scenarios describes,
 // and has switches to force every error and event.
+import type { Counted } from "../../../contract/types/Counted";
 import type { EngineError } from "../../../contract/types/EngineError";
 import type { Events } from "../../../contract/types/Events";
+import type { IndexState } from "../../../contract/types/IndexState";
 import type { NameError } from "../../../contract/types/NameError";
 import type { Results } from "../../../contract/types/Results";
 import type { Args, Command, Engine } from "./engine";
+import { findLinks, nameKey, resolveLink } from "./links";
 
 type Recovery = { path: string; text: string; baseVersion: string; edit: number };
 type Handlers = { [C in Command]?: (args: Args<C>) => Results[C] };
@@ -78,10 +81,22 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     listeners.get(event)?.forEach((handler) => handler(payload as never));
   }
 
+  let index: IndexState = { state: "ready", skipped: 0 };
+  const setIndex = (state: IndexState) => {
+    index = state;
+    emit("index_progress", state);
+  };
+  const counted = <T>(value: () => T): Counted<T> => {
+    if (index.state === "counting") return { state: "counting" };
+    if (index.state === "failed") return { state: "failed", reason: index.reason };
+    return { state: "ready", value: value() };
+  };
+  const notes = () => [...files.keys()].filter((path) => /\.md$/i.test(path));
+
   const handlers: Handlers = {
     open_folder: ({ path }) =>
       path === folder
-        ? { path: folder, name: folder.split("\\").pop()! }
+        ? (setIndex(index), { path: folder, name: folder.split("\\").pop()! })
         : reject({ kind: "folder_unavailable", message: `${path} is not there` }),
     list_entries: () => {
       const entries = new Map<string, "folder" | "note">();
@@ -132,10 +147,35 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       recovery.delete(find(path) ?? path);
       return null;
     },
-    note_names: () =>
-      [...files.keys()]
-        .filter((path) => /\.md$/i.test(path))
-        .map((path) => ({ path, name: path.split("/").pop()!.slice(0, -3) })),
+    note_names: () => notes().map((path) => ({ path, name: path.split("/").pop()!.slice(0, -3) })),
+    resolve_links: ({ from, targets }) => counted(() => targets.map((target) => resolveLink(notes(), from, target))),
+    backlinks: ({ path }) =>
+      counted(() => {
+        const wanted = path.toLowerCase();
+        const all = notes();
+        return all
+          .filter((from) => from.toLowerCase() !== wanted)
+          .sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))
+          .flatMap((from) =>
+            findLinks(files.get(from)!)
+              .filter(({ target }) => nameKey(target) === nameKey(path) && resolveLink(all, from, target).path.toLowerCase() === wanted)
+              .map(({ at }) => ({ path: from, at })),
+          );
+      }),
+    outgoing_links: ({ path }) =>
+      counted(() => {
+        const found = find(path);
+        const seen = new Set([path.toLowerCase()]);
+        return findLinks(found === undefined ? "" : files.get(found)!)
+          .map(({ target }) => resolveLink(notes(), path, target))
+          .filter((to) => !seen.has(to.path.toLowerCase()) && !!seen.add(to.path.toLowerCase()));
+      }),
+    index_state: () => index,
+    rebuild_index: () => {
+      setIndex({ state: "counting", done: 0, total: notes().length });
+      setTimeout(() => setIndex({ state: "ready", skipped: 0 }));
+      return null;
+    },
   };
 
   const engine: Engine = {
@@ -165,6 +205,8 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     readOnly(path: string, reason: "encoding" | "attribute") {
       locked.set(existing(path), reason);
     },
+    /** Puts the index in one state, to see what is shown meanwhile. */
+    indexAs: setIndex,
     pendingRecovery(found: Results["pending_recovery"]) {
       pending.splice(0, pending.length, ...found);
     },
@@ -172,6 +214,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     write(path: string, text: string) {
       const found = find(path);
       put(found ?? path, text);
+      emit("index_progress", index);
       emit("note_changed", { path: found ?? path, version: versionOf(text) });
       if (found === undefined) emit("list_changed", null);
     },
@@ -179,6 +222,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     remove(path: string) {
       const found = existing(path);
       files.delete(found);
+      emit("index_progress", index);
       emit("note_removed", { path: found });
       emit("list_changed", null);
     },

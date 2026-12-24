@@ -2,12 +2,16 @@
   import { isolateHistory, redo, undo } from "@codemirror/commands";
   import { EditorView } from "@codemirror/view";
   import { onMount, untrack } from "svelte";
+  import type { Counted } from "../../../contract/types/Counted";
+  import type { Resolved } from "../../../contract/types/Resolved";
+  import { linkCompletion, type Targets } from "./complete";
   import { applyFormat, type Format } from "./format";
+  import { askAgain, headingLine, linking, wikilinks, type Followed } from "./links";
   import { noteShelf } from "./state";
   import { zoomed } from "./zoom";
 
   // No path while there is nothing to show: the view keeps the last note until there is.
-  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit }: {
+  let { path, text = "", caret = 0, readOnly = false, zoom = 1, onzoom, onedit, resolve, onfollow, linked, targets }: {
     path?: string;
     text?: string;
     caret?: number;
@@ -15,13 +19,22 @@
     zoom?: number;
     onzoom: (zoom: number) => void;
     onedit: (path: string, text: { toString(): string }) => void;
+    /** Where links written in the note at `path` lead. */
+    resolve: (path: string, targets: string[]) => Promise<Counted<Resolved[]>>;
+    onfollow: (link: Followed) => void;
+    /** Changes when a link may lead somewhere else than it did. */
+    linked: number;
+    /** The notes a link written in the note at `path` can point to. */
+    targets: (path: string) => Promise<Targets>;
   } = $props();
 
-  const shelf = noteShelf(
+  const shelf = noteShelf([
     EditorView.updateListener.of((update) => {
       if (update.docChanged && shelf.current !== undefined) onedit(shelf.current, update.state.doc);
     }),
-  );
+    linking({ ask: (links) => resolve(shelf.current!, links), follow: (link) => onfollow(link) }),
+    linkCompletion(() => targets(shelf.current!)),
+  ]);
   let host: HTMLElement;
   let view = $state.raw<EditorView>();
 
@@ -49,7 +62,30 @@
     view?.requestMeasure();
   });
 
+  $effect(() => {
+    void linked;
+    untrack(() => view?.dispatch({ effects: askAgain.of(null) }));
+  });
+
   export const focus = () => view?.focus();
+  /** Puts the caret on `line`, counted from 1, at the top of the view. */
+  export function goToLine(line: number) {
+    if (!view) return;
+    const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from;
+    view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start" }) });
+    view.focus();
+  }
+  /** Whether the note on screen only embeds `target`, which never makes a note. */
+  export function onlyEmbedded(target: string) {
+    const found = view ? wikilinks(view.state).filter((link) => link.target === target) : [];
+    return found.length > 0 && found.every((link) => link.embed);
+  }
+  /** False if the note has no such heading; it is then shown from the top. */
+  export function goToHeading(heading: string) {
+    const line = view && headingLine(view.state.doc.toString(), heading);
+    goToLine(line ?? 1);
+    return line !== undefined;
+  }
   /** An input method is still putting a character together. */
   export const composing = () => view?.composing ?? false;
   export const forget = (at: string) => shelf.forget(at);

@@ -56,7 +56,7 @@ H4 to H6 look like H3; their marks tell them apart. Code blocks use the code fon
 ## Layout
 Three areas: list panel (folders 220px, then note cards 300px), writing column (fills the rest of the window, 72px gutter on each side), margin (280px: local graph, then backlinks). Tabs sit in a strip under the normal Windows title bar. A 28px status line says whether the note is saved, in words ("Not saved yet" for an untitled note).
 - 1200px and wider: all three.
-- 1000 to 1199px: the margin closes; the "Links and graph" status line button and a shortcut open it over the page.
+- 1000 to 1199px: the margin closes; the "Links" status line button ("Links and graph" once there is a graph) and a shortcut open it over the page.
 - Below 1000px: the list panel (folders and cards together) closes the same way, with a "Notes" button; in a narrow window over the page, the two share the width. Smallest window 720 x 480, or the screen's work area if smaller.
 Either panel can be closed at any width. The margin and its button appear only once links are counted. The folders sit in a sidebar on `surface`: "RNotes" with an icon at the top, the "Notepads" heading with the open folder's name beside it above the list, and the primary "Create" button (a new note, as Ctrl+N) at the bottom. The tree holds "All notes" and the folders that have notes; the selected one is the folder whose cards show. With no folder open there is no card column. There is no start screen: with no folder open, or one that cannot be read, the file list's place says so, with "Open folder" and the recent folders. The column never gets narrower than 480px before a panel closes.
 

@@ -50,11 +50,17 @@
   const listDocked = $derived(docked(panels, "list", width));
   const marginDocked = $derived(docked(panels, "margin", width));
 
+  /** The list takes the focus on its tree, the margin on its first link. */
+  function enter(panel: Panel, el: HTMLElement) {
+    if (panel === "margin") focusZone("margin");
+    else (el.querySelector<HTMLElement>('[role="tree"]') ?? el).focus();
+  }
+
   export async function flip(panel: Panel) {
     panels = toggle(panels, panel, width);
     await tick();
     const el = panel === "list" ? listEl : marginEl;
-    if (el) (el.querySelector<HTMLElement>('[role="tree"]') ?? el).focus();
+    if (el) enter(panel, el);
     else focusZone("note");
   }
 
@@ -62,7 +68,7 @@
   export async function show(panel: Panel) {
     const el = panel === "list" ? listEl : marginEl;
     if (!el || el.contains(document.activeElement)) await flip(panel);
-    else (el.querySelector<HTMLElement>('[role="tree"]') ?? el).focus();
+    else enter(panel, el);
   }
 
   /** Puts away a panel that is over the page. */
@@ -101,7 +107,7 @@
     {/if}
     <main data-zone="note" tabindex="-1" bind:this={noteEl}>{@render note()}</main>
     {#if margin && (marginDocked || panels.over === "margin")}
-      <aside class={["margin", { over: !marginDocked }]} data-zone="margin" aria-label="Links and graph" tabindex="-1" bind:this={marginEl}>
+      <aside class={["margin", { over: !marginDocked }]} data-zone="margin" aria-label="Links" tabindex="-1" bind:this={marginEl}>
         {@render margin()}
       </aside>
     {/if}
@@ -112,7 +118,7 @@
     {/if}
     <div class="state">{@render status?.()}</div>
     {#if margin && !marginDocked}
-      <button aria-expanded={panels.over === "margin"} onclick={() => flip("margin")}>Links and graph</button>
+      <button aria-expanded={panels.over === "margin"} onclick={() => flip("margin")}>Links</button>
     {/if}
   </footer>
 </div>

@@ -121,6 +121,17 @@ impl Watch {
         known.text = Some(text.to_owned());
     }
 
+    /// Each note's path, size and write time, as last seen.
+    pub(crate) fn notes(&self) -> impl Iterator<Item = (&str, u64, u64)> {
+        self.known
+            .values()
+            .filter(|known| known.seen.kind == EntryKind::Note)
+            .map(|known| {
+                let seen = &known.seen;
+                (seen.path.as_str(), seen.size, seen.written)
+            })
+    }
+
     /// Whether the notes folder could not be reached at the last scan.
     pub fn lost(&self) -> bool {
         self.lost

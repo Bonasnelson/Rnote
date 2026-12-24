@@ -7,14 +7,14 @@ import { createFake } from "./fake";
 
 const scenarios = Object.values(
   import.meta.glob<Scenario>("../../../contract/scenarios/*.json", { eager: true, import: "default" }),
-).filter((s) => s.phase === 1);
+).filter((s) => s.phase <= 2);
 
 const eventNames: (keyof Events)[] = [
   "note_changed", "note_removed", "list_changed", "folder_unavailable", "index_progress", "rename_progress",
 ];
 
-describe("scenarios_phase1", () => {
-  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(8));
+describe("scenarios", () => {
+  it("finds the shared scenarios", () => expect(scenarios.length).toBeGreaterThanOrEqual(11));
 
   it.each(scenarios)("$name", async (scenario) => {
     const fake = createFake(scenario.folder.files as Record<string, string>);

@@ -24,7 +24,7 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 
 **File list:** the sidebar holds "All notes" and the folders that have notes, by name; Right and Left open and close a folder. Beside it is one card for each note of the chosen folder and those below it, newest first, with its name, date and first lines; arrows, Home and End move between cards and Enter opens. A folder left without notes gives way to "All notes". F2 and Delete act on notes only; folders are not renamed or deleted in the MVP.
 
-**Completion:** lists note names from the file list, so it works while indexing. Enter inserts `[[name]]`, with the folder path when the bare name would reach another note, and puts the caret after `]]`. Typing `|` or `#` closes the list.
+**Completion:** lists note names from the file list, so it works while indexing. Enter inserts `[[name]]`, with the folder path when the bare name would reach another note, and puts the caret after `]]`. Typing `|` or `#` closes the list. When no name matches, Enter on the line that says so closes the link.
 
 ## Journeys
 1. **First run:** the main window opens with an empty "Untitled" note, ready to type in. Ctrl+S asks for the name and folder; that folder opens and lists the note.
@@ -50,11 +50,11 @@ Margin order: local graph, "Links here" (backlinks with the quoted line), "Links
 | Completion | none | "No note named “x”. Close with ]] and follow it to create it." | none |
 | Find bar | none | "No results" | none |
 
-The open folder's name stands beside the "Notepads" heading. "Create" at the bottom of the sidebar makes a new note, with or without a folder. Until links are counted there is no margin, "Links and graph" button or command.
+The open folder's name stands beside the "Notepads" heading. "Create" at the bottom of the sidebar makes a new note, with or without a folder. Until links are counted there is no margin, "Links" button or command ("Links and graph" once there is a graph).
 
 While links are being counted, the app never shows "no links" or "0 notes". A link whose target is not known yet has a dotted underline, is not shown as missing, and cannot create a note.
 
-A link to a heading that does not exist opens the note at the top and says "No heading “x”.". Hovering a link says "Ctrl+click to open". Counts use "1 note" and "2 notes".
+A link to a heading that does not exist opens the note at the top and says "No heading “x”.". Hovering a link says "Ctrl+click to open". Counts use "1 note" and "2 notes". An untitled note has no file, so its margin says "Links show once the note is saved.". Under the lists, notes that could not be read are counted: "2 notes are online-only and were not checked.".
 
 ## Problems with a note
 Shown as a bar above the text, not a dialog. It stays until answered, and typing keeps working. F6 reaches it, every bar is announced with the note's name, and after an answer focus returns to the note.
@@ -80,7 +80,7 @@ Shown as a bar above the text, not a dialog. It stays until answered, and typing
 - Every note with restored text opens a tab.
 
 ## Status line
-Save state ("Saved", "Saving…", "Not saved", and "Not saved yet" for an untitled note) and index state ("Indexing…", "Index failed. <reason>" with Rebuild, "Updating 12 of 40") have separate places. A screen reader announces "Not saved" at once and does not repeat "Saved". It holds the "Menu" button, and buttons for any closed panel: "Notes" (file list) and "Links and graph" (margin).
+Save state ("Saved", "Saving…", "Not saved", and "Not saved yet" for an untitled note) and index state ("Indexing…", "Index failed. <reason>" with Rebuild, "Updating 12 of 40") have separate places. A screen reader announces "Not saved" at once and does not repeat "Saved". It holds the "Menu" button, and buttons for any closed panel: "Notes" (file list) and "Links" (margin; "Links and graph" once there is a graph).
 
 ## Dialogs
 Esc cancels. Focus starts on the primary action, except on delete and on anything that discards text, where it starts on Cancel.
