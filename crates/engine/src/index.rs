@@ -745,6 +745,15 @@ mod tests {
             let start = Instant::now();
             let found = linking(&mut engine, "f1/note 1.md").len();
             println!("backlinks: {:?}, {found} found", start.elapsed());
+            for depth in [1, 2] {
+                let start = Instant::now();
+                let graph = engine.graph("f1/note 1.md", depth).unwrap();
+                let spent = start.elapsed();
+                let Counted::Ready { value } = graph else {
+                    panic!("still counting");
+                };
+                println!("graph {depth}: {spent:?}, {} notes", value.nodes.len());
+            }
             // Common, rare and absent; three letters or more, then fewer.
             for query in ["words in a", "note 4999", "zzzz", "in", "zz"] {
                 let start = Instant::now();
