@@ -41,6 +41,8 @@
   import Bar from "./problems/Bar.svelte";
   import { bar, theirsBar, withoutCopies, type Answer, type Bar as Notice } from "./problems/bars";
   import { isFile, withFiles } from "./save/outside";
+  import ClipPage from "./dialogs/ClipPage.svelte";
+  import { createClip, type Clip } from "./dialogs/clip";
   import History from "./history/History.svelte";
   import { restore as putVersion } from "./history/restore";
   import { createSaver } from "./save/saver";
@@ -841,6 +843,14 @@
     if (path !== null) startDraft(`![](${path})`);
   }
 
+  let clip = $state.raw<Clip>({ open: false, busy: false, url: "", problem: "" });
+  // The engine never changes while the app runs.
+  // svelte-ignore state_referenced_locally
+  const clipper = createClip(engine, (now) => (clip = now), (made, waiting) => {
+    void lib.refresh();
+    if (waiting) void openNote(made);
+  });
+
   /** With nothing open there is an empty note to type in, as in Notepad. */
   async function settle() {
     if (!tabs.paths.length) return newDraft();
@@ -1002,6 +1012,7 @@
     { label: "New note", icon: icons.compose, keys: "Ctrl+N", run: newDraft },
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
+    { label: "Clip web page", icon: icons.clip, run: () => library.status === "ready" && clipper.show() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
     { label: "Open file", icon: icons.openFile, keys: "Ctrl+O", run: () => void openFile() },
     { label: "Open folder", icon: icons.folder, keys: "Ctrl+Shift+O", run: () => choose() },
@@ -1281,6 +1292,18 @@
   {/snippet}
   {#snippet status()}
     <Status state={saveState} failed={failed.size} />
+    {#if !clip.open && clip.busy}
+      <span role="status">Clipping page…</span>
+    {:else if !clip.open && clip.problem}
+      <button onclick={clipper.show}>Page not clipped. See why</button>
+    {:else if clip.made}
+      <button
+        onclick={() => {
+          void openNote(clip.made!);
+          clipper.seen();
+        }}>Open the clipped page</button
+      >
+    {/if}
     {#if progress?.total}
       <span role="status">Updating {progress.done} of {progress.total}</span>
     {/if}
@@ -1309,7 +1332,10 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || c.label !== "Clip web page"))} anchor={menu} onclose={() => (menu = undefined)} />
+{/if}
+{#if clip.open}
+  <ClipPage {clip} onclip={(address, wholePage) => void clipper.start(address, wholePage)} onclose={clipper.hide} />
 {/if}
 {#if history}
   {const at = $derived(history)}
