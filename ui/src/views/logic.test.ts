@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { title } from "../files/tree";
-import { fromFilter, isView, nextSort, shownColumns, today, toFilter, viewName, viewTab } from "./logic";
+import { fromFilter, isView, nextSort, shownColumns, today, toFilter, viewName, viewTab, leads, linkTo, written } from "./logic";
 
 test("a view tab is named without its prefix", () => {
   expect(isView(viewTab("Open tasks"))).toBe(true);
@@ -43,4 +43,20 @@ test("chosen columns come in their order, none chosen means all", () => {
 
 test("today is the local day", () => {
   expect(today(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+});
+
+test("reads the wiki links of a relation as written", () => {
+  expect(written("[[P|the project]], [[dir/Q#part]]")).toEqual([
+    { link: "[[P|the project]]", name: "P" },
+    { link: "[[dir/Q#part]]", name: "dir/Q" },
+  ]);
+  expect(written("")).toEqual([]);
+});
+
+test("knows which note a written name means, and writes one that is exact", () => {
+  expect(leads("p", "work/P.md")).toBe(true);
+  expect(leads("work/P", "work/P.md")).toBe(true);
+  expect(leads("home/P", "work/P.md")).toBe(false);
+  expect(linkTo("work/P.md")).toBe("[[work/P]]");
+  expect(linkTo("a#b.md")).toBeNull();
 });

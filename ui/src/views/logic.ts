@@ -43,3 +43,21 @@ export function today(now = new Date()): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
+
+/** The wiki links of a relation value, each as written and the note name it names. */
+export function written(value: string): { link: string; name: string }[] {
+  return [...value.matchAll(/\[\[([^[\]]+)\]\]/g)].map((found) => ({ link: found[0], name: found[1]!.split("|")[0]!.split("#")[0]!.trim() }));
+}
+
+/** Whether a written name can mean this note: by its path if it has one, else by its file name. */
+export function leads(name: string, path: string): boolean {
+  const wanted = name.replace(/^\/|\.md$/gi, "").toLowerCase();
+  const bare = path.replace(/\.md$/i, "").toLowerCase();
+  return wanted.includes("/") ? bare === wanted : bare.split("/").pop() === wanted;
+}
+
+/** The link to write for a note: its whole path, so it means no other. Null if a link cannot say it. */
+export function linkTo(path: string): string | null {
+  const bare = path.replace(/\.md$/i, "");
+  return /[[\]|#]/.test(bare) ? null : `[[${bare}]]`;
+}

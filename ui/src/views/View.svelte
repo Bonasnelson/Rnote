@@ -12,8 +12,9 @@
   import { reason } from "../files/problems";
   import { title } from "../files/tree";
   import { icons } from "../theme/icons";
-  import { fromFilter, nextSort, shownColumns, today, toFilter, type Condition, type Match } from "./logic";
+  import { fromFilter, leads, nextSort, shownColumns, today, toFilter, written, type Condition, type Match } from "./logic";
   import NewRecord from "./NewRecord.svelte";
+  import RelationPicker from "./RelationPicker.svelte";
   import type { ViewStore } from "./store";
 
   let { engine, store, name, typesVersion, onopen, onset, ondelete }: {
@@ -90,7 +91,13 @@
   const kind = $derived(result?.note_type);
   const columns = $derived(kind && view ? shownColumns(kind.properties, view.columns) : []);
   const computed = (p: PropertyDef) => p.kind === "rollup" || p.kind === "formula";
-  const fixed = (p: PropertyDef) => computed(p) || p.kind === "relation";
+  /** The relations of other types that lead to these records, each a column of its own. */
+  const incoming = $derived([...new Set(result?.rows.flatMap((row) => row.links.map((link) => link.name)).filter((name) => name.includes(".")) ?? [])]);
+  const linked = (row: Row, name: string) => row.links.find((link) => link.name === name)?.paths ?? [];
+  /** What a relation says that leads to no note of its type. */
+  const lost = (row: Row, property: string) =>
+    written(valueOf(row, property)?.value ?? "").filter((one) => !linked(row, property).some((path) => leads(one.name, path)));
+  let picking = $state.raw<{ row: Row; property: PropertyDef }>();
 
   /** The rows to draw, by group, cut off at `limit`. */
   const sections = $derived.by(() => {
@@ -268,23 +275,35 @@
                   </button>
                 </th>
               {/each}
+              {#each incoming as name (name)}
+                <th class="plain">{name.split(".")[0]} · {name.split(".")[1]}</th>
+              {/each}
             </tr>
           </thead>
           {#each sections as section (section.key)}
             <tbody>
               {#if section.label !== null}
-                <tr class="group"><th colspan={columns.length + 1} scope="rowgroup">{section.label} <span>{section.count}</span></th></tr>
+                <tr class="group"><th colspan={columns.length + 1 + incoming.length} scope="rowgroup">{section.label} <span>{section.count}</span></th></tr>
               {/if}
               {#each section.rows as row (row.path)}
                 <tr>
-                  <th scope="row"><button class="open" title={row.path} onclick={() => onopen(row.path)}>{title(row.path)}</button></th>
+                  <th scope="row"><button class="open" title={row.path} onclick={() => onopen(row.path)}>{title(row.path)}</button>
+                    {#if row.blocked_by.length}<span class="mark">{@html icons.warning} Blocked by {row.blocked_by.map((path) => title(path)).join(", ")}</span>{/if}
+                    {#if row.cycle}<span class="mark">{@html icons.warning} Depends on itself</span>{/if}
+                  </th>
                   {#each columns as column (column.name)}
                     {const cell = $derived(valueOf(row, column.name))}
                     {const label = $derived(`${column.name} of ${title(row.path)}`)}
                     {const wrong = $derived(refused?.path === row.path && refused.property === column.name)}
                     <td>
-                      {#if fixed(column)}
-                        <span class="fixed">{cell?.value ?? ""}</span>
+                      {#if computed(column)}
+                        <span class="fixed">{cell?.value ?? (cell && !cell.valid ? "Cannot be worked out" : "")}</span>
+                      {:else if column.kind === "relation"}
+                        <span class="links">
+                          {#each linked(row, column.name) as path (path)}<button class="link" title={path} onclick={() => onopen(path)}>{title(path)}</button>{/each}
+                          {#each lost(row, column.name) as one, i (i)}<span class="fixed" title="Leads to no {column.target} note">{one.name}</span>{/each}
+                          <button class="edit" aria-label="Change {label}" title="Change links" onclick={() => (picking = { row, property: column })}>{@html icons.rename}</button>
+                        </span>
                       {:else if column.kind === "checkbox"}
                         <input type="checkbox" aria-label={label} checked={cell?.value === "true"} onchange={(event) => write(row.path, column.name, String(event.currentTarget.checked))} />
                       {:else if column.kind === "status" || column.kind === "select"}
@@ -307,6 +326,9 @@
                       {/if}
                     </td>
                   {/each}
+                  {#each incoming as name (name)}
+                    <td><span class="links">{#each linked(row, name) as path (path)}<button class="link" title={path} onclick={() => onopen(path)}>{title(path)}</button>{/each}</span></td>
+                  {/each}
                 </tr>
               {/each}
             </tbody>
@@ -321,6 +343,17 @@
     {/if}
   {/if}
 </div>
+
+{#if picking}
+  <RelationPicker
+    {engine}
+    heading="{picking.property.name} of {title(picking.row.path)}"
+    target={picking.property.target ?? ""}
+    value={valueOf(picking.row, picking.property.name)?.value ?? ""}
+    onpick={(value) => write(picking!.row.path, picking!.property.name, value)}
+    onclose={() => (picking = undefined)}
+  />
+{/if}
 
 {#if adding && kind}
   <NewRecord
@@ -372,9 +405,17 @@
   td input[type="checkbox"] { width: 16px; height: 16px; margin: 0 var(--sm); accent-color: var(--accent); }
   .fixed { padding: 0 var(--sm); color: var(--muted); overflow-wrap: anywhere; }
   .more { margin-top: var(--md); }
+  .plain { padding: 0 var(--sm); color: var(--muted); font-size: 12px; }
+  .mark { display: flex; align-items: center; gap: var(--xs); padding: 0 var(--sm) var(--xs); color: var(--muted); font-size: 12px; }
+  .mark :global(svg) { width: 12px; height: 12px; fill: var(--error); }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xs); }
+  .link { max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .edit { display: grid; place-items: center; width: 28px; padding: 0; background: transparent; color: var(--muted); }
+  .edit :global(svg) { width: 14px; height: 14px; fill: currentColor; }
   @media (pointer: coarse) {
     th, td { height: 44px; }
-    td input:not([type="checkbox"]), td select, .open, .tools button, .filter button, .filter select, .filter input { min-height: 44px; }
+    td input:not([type="checkbox"]), td select, .open, .tools button, .filter button, .filter select, .filter input, .link, .edit { min-height: 44px; }
+    .edit { width: 44px; }
     td input[type="checkbox"] { width: 24px; height: 24px; }
     .round { width: 44px; height: 44px; }
   }
