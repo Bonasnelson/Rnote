@@ -15,3 +15,12 @@ export function mediaProblem(error: unknown, device: "camera" | "microphone") {
   if (name === "NotFoundError") return `No ${device} was found.`;
   return `The ${device} could not start. Another program may be using it.`;
 }
+
+/** One pen stroke, in CSS pixels from the top left of the pad. */
+export type Stroke = [number, number][];
+
+export const inPad = (value: number) => Math.min(20_000, Math.max(0, Math.round(value * 10) / 10));
+
+/** Whether one more point, in a new stroke if `starting`, is still within what the engine takes. */
+export const fits = (strokes: Stroke[], starting: boolean) =>
+  strokes.length + (starting ? 1 : 0) <= 2000 && strokes.reduce((points, stroke) => points + stroke.length, 0) < 100_000;

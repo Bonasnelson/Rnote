@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byKind, clock, embeds, mediaProblem } from "./logic";
+import { byKind, clock, embeds, fits, inPad, mediaProblem, type Stroke } from "./logic";
 
 describe("capture", () => {
   it("embeds each file on its own line", () => {
@@ -22,5 +22,19 @@ describe("capture", () => {
     expect(mediaProblem({ name: "NotAllowedError" }, "camera")).toContain("not allowed to use the camera");
     expect(mediaProblem({ name: "NotFoundError" }, "microphone")).toBe("No microphone was found.");
     expect(mediaProblem(new Error("busy"), "camera")).toBe("The camera could not start. Another program may be using it.");
+  });
+});
+
+describe("drawing", () => {
+  it("keeps points on the pad", () => {
+    expect([inPad(-3), inPad(12.345), inPad(30_000)]).toEqual([0, 12.3, 20_000]);
+  });
+
+  it("stops at what the engine takes", () => {
+    const short: Stroke = [[1, 1]];
+    expect(fits([], true)).toBe(true);
+    expect(fits(Array<Stroke>(2000).fill(short), true)).toBe(false);
+    expect(fits(Array<Stroke>(2000).fill(short), false)).toBe(true);
+    expect(fits([Array(100_000).fill([1, 1]) as Stroke], false)).toBe(false);
   });
 });

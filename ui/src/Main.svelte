@@ -47,7 +47,8 @@
   import { bar, theirsBar, withoutCopies, type Answer, type Bar as Notice } from "./problems/bars";
   import { isFile, withFiles } from "./save/outside";
   import Camera from "./capture/Camera.svelte";
-  import { byKind, embeds } from "./capture/logic";
+  import Draw from "./capture/Draw.svelte";
+  import { byKind, embeds, type Stroke } from "./capture/logic";
   import Recorder from "./capture/Recorder.svelte";
   import ClipPage from "./dialogs/ClipPage.svelte";
   import { createClip, type Clip } from "./dialogs/clip";
@@ -735,6 +736,17 @@
     addFiles(at, [await engine.call(what === "photo" ? "save_image" : "save_recording", { data }) as string]);
   }
 
+  /** The drawing not yet in a note; it is kept when the pad closes. */
+  const sheet: Stroke[] = [];
+  /** The note the pad was opened from. */
+  let drawing = $state.raw<string>();
+  async function keepDrawing(how: "picture" | "text") {
+    const at = drawing!;
+    if (how === "picture") return addFiles(at, [await engine.call("save_drawing", { strokes: sheet })]);
+    const text = await engine.call("read_handwriting", { strokes: sheet });
+    edit((to) => to.insertAt(at, text) || void refuse(at, `Read as “${text}”, but not added to the note.`, false));
+  }
+
   /** Each email becomes a note of its own; the first one opens. */
   async function importEmail(paths: string[]) {
     const at = tabs.active;
@@ -1278,6 +1290,7 @@
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
     { label: "Attach file", icon: icons.attach, run: () => void attach([]) },
+    { label: "Insert drawing", icon: icons.pen, run: () => void (drawing = holder()) },
     { label: "Record audio", icon: icons.mic, run: () => startCapture("sound") },
     { label: "Take a photo", icon: icons.camera, run: () => startCapture("photo") },
     { label: "Scan a page", icon: icons.scan, run: () => void scanPage() },
@@ -1723,6 +1736,9 @@
   <AiPanel {engine} job={asking} onclose={() => (asking = undefined)} />
 {/if}
 
+{#if drawing}
+  <Draw strokes={sheet} oninsert={keepDrawing} onclose={() => (drawing = undefined)} />
+{/if}
 {#if capturing?.what === "photo"}
   <Camera onshot={keepCapture} onclose={() => (capturing = undefined)} />
 {:else if capturing}

@@ -48,11 +48,13 @@ import scan from "@fluentui/svg-icons/icons/scan_16_regular.svg?raw";
 import camera from "@fluentui/svg-icons/icons/camera_16_regular.svg?raw";
 import mail from "@fluentui/svg-icons/icons/mail_16_regular.svg?raw";
 
+import pen from "@fluentui/svg-icons/icons/edit_16_regular.svg?raw";
 import eye from "@fluentui/svg-icons/icons/eye_16_regular.svg?raw";
 
 export const icons = {
   eye,
   attach,
+  pen,
   mic,
   scan,
   camera,

@@ -121,6 +121,8 @@ import { finder, setFind, type Query } from "./find";
     const { from } = view.state.selection.main;
     if (apart) text = `${from > view.state.doc.lineAt(from).from ? "\n" : ""}${text}\n`;
     view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
+    // Under a dialog the page still holds the old caret, and would hand it back when the dialog closes.
+    if (!view.hasFocus) getSelection()?.removeAllRanges();
     return true;
   }
 
