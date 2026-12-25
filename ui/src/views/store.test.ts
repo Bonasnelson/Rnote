@@ -68,6 +68,22 @@ it("says why a name was refused and keeps the views as they were", async () => {
   expect(names(get(store.state).views)).toEqual(["Open"]);
 });
 
+it("saves dashboards, and does not lose them to a change made elsewhere", async () => {
+  const fake = createFake({});
+  const mine = createViews(fake);
+  const other = createViews(fake);
+  await mine.load();
+  expect(await mine.changeBoards(() => [{ name: "Home", widgets: [] }])).toBeNull();
+  await other.load();
+  expect(get(other.state).dashboards.map((one) => one.name)).toEqual(["Home"]);
+
+  await other.change((views) => [...views, view("Theirs")]);
+  await mine.changeBoards((all) => [...all, { name: "Week", widgets: [] }]);
+  expect(get(mine.state).conflict).toBe(true);
+  await mine.keepMine();
+  expect((await fake.call("views", {})).dashboards.map((one) => one.name)).toEqual(["Home", "Week"]);
+});
+
 const task = "---\ntype: task\nstatus: to do\n---\nBody\n";
 
 async function openTask() {

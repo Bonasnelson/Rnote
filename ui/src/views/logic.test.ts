@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { title } from "../files/tree";
-import { fromFilter, isView, nextSort, shownColumns, today, toFilter, viewName, viewTab, leads, linkTo, written } from "./logic";
+import { fromFilter, isView, nextSort, shownColumns, today, toFilter, viewName, viewTab, leads, linkTo, written, addMonths, dayNumber, dayText, monthWeeks } from "./logic";
 
 test("a view tab is named without its prefix", () => {
   expect(isView(viewTab("Open tasks"))).toBe(true);
@@ -59,4 +59,22 @@ test("knows which note a written name means, and writes one that is exact", () =
   expect(leads("home/P", "work/P.md")).toBe(false);
   expect(linkTo("work/P.md")).toBe("[[work/P]]");
   expect(linkTo("a#b.md")).toBeNull();
+});
+
+test("only a real date written as year, month and day has a day number", () => {
+  expect(dayText(dayNumber("2026-03-01")! - 1)).toBe("2026-02-28");
+  for (const bad of ["2026-02-30", "26-1-1", "soon", "", null, undefined]) expect(dayNumber(bad)).toBeNull();
+});
+
+test("a month is drawn in whole weeks from Monday", () => {
+  const weeks = monthWeeks("2026-12");
+  expect(weeks[0]![0]).toBe("2026-11-30");
+  expect(weeks.at(-1)!.at(-1)).toBe("2027-01-03");
+  expect(weeks.every((week) => week.length === 7)).toBe(true);
+  expect(monthWeeks("2027-02")).toHaveLength(4);
+});
+
+test("months are counted across years", () => {
+  expect(addMonths("2026-12", 1)).toBe("2027-01");
+  expect(addMonths("2026-01", -1)).toBe("2025-12");
 });

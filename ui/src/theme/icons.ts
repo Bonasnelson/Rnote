@@ -2,6 +2,7 @@
 import chevronDown from "@fluentui/svg-icons/icons/chevron_down_16_regular.svg?raw";
 import chevronUp from "@fluentui/svg-icons/icons/chevron_up_16_regular.svg?raw";
 import chevronRight from "@fluentui/svg-icons/icons/chevron_right_16_regular.svg?raw";
+import chevronLeft from "@fluentui/svg-icons/icons/chevron_left_16_regular.svg?raw";
 import dismiss from "@fluentui/svg-icons/icons/dismiss_16_regular.svg?raw";
 import warning from "@fluentui/svg-icons/icons/warning_16_regular.svg?raw";
 import heading from "@fluentui/svg-icons/icons/text_header_1_20_regular.svg?raw";
@@ -48,6 +49,7 @@ export const icons = {
   chevronDown,
   chevronUp,
   chevronRight,
+  chevronLeft,
   dismiss,
   warning,
   heading,

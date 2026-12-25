@@ -18,7 +18,7 @@
     <ul>
       {#each paths as path (path)}
         <li>
-          <button type="button" class={{ current: path === current }} aria-current={path === current} title={path.replace(/^view:/, "")} onclick={() => onpick(path)}>
+          <button type="button" class={{ current: path === current }} aria-current={path === current} title={path.replace(/^view::?/, "")} onclick={() => onpick(path)}>
             {@html icon}<span>{title(path)}</span>
           </button>
         </li>

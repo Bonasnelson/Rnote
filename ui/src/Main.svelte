@@ -52,7 +52,9 @@
   import { setCell } from "./views/cell";
   import { createTypes } from "./types/store";
   import TypeEditor from "./types/TypeEditor.svelte";
-  import { isView, viewName, viewTab } from "./views/logic";
+  import { dashboardName, dashboardTab, isDashboard, isView, viewName, viewTab } from "./views/logic";
+  import Dashboard from "./views/Dashboard.svelte";
+  import NewDashboard from "./views/NewDashboard.svelte";
   import NewView from "./views/NewView.svelte";
   import { createViews } from "./views/store";
   import ViewScreen from "./views/View.svelte";
@@ -252,7 +254,9 @@
   // svelte-ignore state_referenced_locally
   const viewStore = createViews(engine);
   const savedViews = viewStore.state;
-  const shownView = $derived(tabs.active && isView(tabs.active) ? viewName(tabs.active) : undefined);
+  const shownView = $derived(tabs.active && isView(tabs.active) && !isDashboard(tabs.active) ? viewName(tabs.active) : undefined);
+  const shownDashboard = $derived(tabs.active && isDashboard(tabs.active) ? dashboardName(tabs.active) : undefined);
+  let makingDashboard = $state(false);
   let makingView = $state(false);
   // svelte-ignore state_referenced_locally
   const typeStore = createTypes(engine);
@@ -291,6 +295,17 @@
     });
     if (answer !== "discard") return;
     if (!(await viewStore.change((all) => all.filter((one) => one.name !== name)))) await shut(viewTab(name));
+  }
+
+  async function deleteDashboard(name: string) {
+    const answer = await ask({
+      heading: `Delete the dashboard “${name}”?`,
+      body: "Only the dashboard goes. Its views and notes are not touched.",
+      choices: [{ id: "cancel", label: "Cancel" }, { id: "discard", label: "Delete dashboard" }],
+      focus: "cancel",
+    });
+    if (answer !== "discard") return;
+    if (!(await viewStore.changeBoards((all) => all.filter((one) => one.name !== name)))) await shut(dashboardTab(name));
   }
 
   const failed = $derived.by(() => {
@@ -1138,6 +1153,7 @@
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
     { label: "New canvas", icon: icons.graph, run: () => void newCanvas() },
     { label: "New view", icon: icons.table, run: () => void (makingView = library.status === "ready") },
+    { label: "New dashboard", icon: icons.table, run: () => void (makingDashboard = library.status === "ready") },
     { label: "Note types", icon: icons.list, run: editTypes },
     { label: "Clip web page", icon: icons.clip, run: () => library.status === "ready" && clipper.show() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
@@ -1334,6 +1350,18 @@
             ondelete={() => void deleteView(shownView)}
           />
         {/key}
+      {:else if shownDashboard !== undefined}
+        {#key shownDashboard}
+          <Dashboard
+            {engine}
+            store={viewStore}
+            name={shownDashboard}
+            typesVersion={$savedTypes.version}
+            onopen={(at) => void openNote(at)}
+            onset={setProperty}
+            ondelete={() => void deleteDashboard(shownDashboard)}
+          />
+        {/key}
       {/if}
       <!-- First: F6 takes the first thing that shows the note. -->
       {#if previewed}
@@ -1405,6 +1433,13 @@
           heading="Views"
           icon={icons.table}
           paths={$savedViews.views.map((view) => viewTab(view.name))}
+          current={tabs.active}
+          onpick={(at) => void openNote(at)}
+        />
+        <CanvasList
+          heading="Dashboards"
+          icon={icons.table}
+          paths={$savedViews.dashboards.map((one) => dashboardTab(one.name))}
           current={tabs.active}
           onpick={(at) => void openNote(at)}
         />
@@ -1483,6 +1518,10 @@
 
 {#if typing}
   <TypeEditor store={typeStore} onclose={() => (typing = false)} />
+{/if}
+
+{#if makingDashboard}
+  <NewDashboard store={viewStore} onmade={(name) => void openNote(dashboardTab(name))} onclose={() => (makingDashboard = false)} />
 {/if}
 
 {#if makingView}

@@ -9,7 +9,7 @@ export type Row = { path: string; name: string; depth: number; folds: boolean; o
 export const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 // A chosen file outside the folder has a Windows path.
 const leaf = (path: string) => path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
-export const title = (path: string) => leaf(path).replace(/\.(md|canvas)$/i, "").replace(/^view:/, "");
+export const title = (path: string) => leaf(path).replace(/\.(md|canvas)$/i, "").replace(/^view::?/, "");
 
 export function rows(entries: readonly Entry[], open: ReadonlySet<string>): Row[] {
   // A folder with no note anywhere below it is noise in a notes list.

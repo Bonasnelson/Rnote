@@ -1,4 +1,4 @@
-<!-- One saved view: the notes of a type as a table, with their properties editable in place. -->
+<!-- One saved view in its layout, with the properties of its notes editable. On a dashboard, a widget of it. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { Filter } from "../../../contract/types/Filter";
@@ -8,25 +8,31 @@
   import type { QueryResult } from "../../../contract/types/QueryResult";
   import type { Record as Row } from "../../../contract/types/Record";
   import type { View } from "../../../contract/types/View";
+  import type { WidgetKind } from "../../../contract/types/WidgetKind";
   import type { Engine } from "../engine/engine";
   import { reason } from "../files/problems";
   import { title } from "../files/tree";
   import { icons } from "../theme/icons";
   import { fromFilter, leads, nextSort, shownColumns, today, toFilter, written, type Condition, type Match } from "./logic";
+  import Calendar from "./Calendar.svelte";
+  import Cards from "./Cards.svelte";
   import NewRecord from "./NewRecord.svelte";
   import RelationPicker from "./RelationPicker.svelte";
   import type { ViewStore } from "./store";
+  import Timeline from "./Timeline.svelte";
 
-  let { engine, store, name, typesVersion, onopen, onset, ondelete }: {
+  let { engine, store, name, typesVersion, widget, onopen, onset, ondelete }: {
     engine: Engine;
     store: ViewStore;
     name: string;
     /** Changes when the note types are saved here, to read the rows again. */
     typesVersion: string;
+    /** Set on a dashboard: the rows in the layout, their number, or a chart of the groups. */
+    widget?: WidgetKind;
     onopen: (path: string) => void;
     /** Writes one property of a note. Null when written, else why not. */
     onset: (path: string, property: string, value: string | null) => Promise<string | null>;
-    ondelete: () => void;
+    ondelete?: () => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -149,6 +155,31 @@
 
   const valueOf = (row: Row, property: string) => row.values.find((v) => v.name === property);
 
+  const layouts: [View["layout"], string][] = [["table", "Table"], ["kanban", "Board"], ["calendar", "Calendar"], ["timeline", "Timeline"], ["gallery", "Gallery"]];
+  const dates = $derived(kind?.properties.filter((p) => p.kind === "date").map((p) => p.name) ?? []);
+  const dated = $derived(view?.layout === "calendar" || view?.layout === "timeline");
+  const grouping = $derived(kind?.properties.find((p) => p.name === view?.query.group));
+  /** A card can be moved only where moving it can be written. */
+  const movable = $derived(!!grouping && !computed(grouping) && grouping.kind !== "relation");
+  function shape(changes: Partial<View>) {
+    void store.change((all) => all.map((one) => (one.name === name ? { ...one, ...changes } : one)));
+  }
+  /** A board needs a grouping and a calendar a date, so the obvious one is taken. */
+  function showAs(layout: View["layout"]) {
+    if (!view) return;
+    const changes: Partial<View> = { layout };
+    if (layout === "kanban" && !view.query.group) {
+      const status = kind?.properties.find((p) => p.kind === "status") ?? kind?.properties.find((p) => p.kind === "select");
+      if (status) changes.query = { ...view.query, group: status.name };
+    }
+    if ((layout === "calendar" || layout === "timeline") && !view.date && dates.length) {
+      changes.date = dates[0]!;
+      if (layout === "timeline") changes.end = dates[1] ?? null;
+    }
+    shape(changes);
+  }
+  const biggest = $derived(Math.max(1, ...sections.map((section) => section.count)));
+
   // One write at a time, in the order the cells were left.
   let writes: Promise<unknown> = Promise.resolve();
   function write(path: string, property: string, value: string | null) {
@@ -178,26 +209,51 @@
 
 <svelte:window onfocus={() => soon(0)} />
 
-<div class="view">
-  <h1 title={name}>{name}</h1>
+<div class={["view", { widget }]}>
+  {#if !widget}<h1 title={name}>{name}</h1>{/if}
 
   {#if $views.problem}
     <p class="problem" role="alert">{@html icons.warning}<span>The saved views cannot be read, so nothing is changed: {$views.problem}</span></p>
   {:else if $views.status === "failed"}
     <p class="problem" role="alert">{@html icons.warning}<span>{$views.error}</span></p>
   {:else if !view}
-    <p class="note">{$views.status === "loading" ? "Opening…" : `There is no view named “${name}”. Close this tab.`}</p>
+    <p class="note">{$views.status === "loading" ? "Opening…" : `There is no view named “${name}”. ${widget ? "Remove this widget." : "Close this tab."}`}</p>
   {:else}
-    {#if $views.conflict}
+    {#if $views.conflict && !widget}
       <div class="bar" role="alert">
         {@html icons.warning}<span>The saved views were changed outside RNotes.</span>
         <button class="action" onclick={() => void store.useTheirs()}>Use theirs</button>
         <button class="action" onclick={() => void store.keepMine()}>Keep mine</button>
       </div>
     {/if}
+    {#if !widget}
     <div class="tools">
       <span class="type">{view.query.note_type}</span>
       <button aria-expanded={filtering} onclick={openFilter}>Filter{conditionCount ? ` (${conditionCount})` : ""}</button>
+      <label>
+        Show as
+        <select value={view.layout} onchange={(event) => showAs(event.currentTarget.value as View["layout"])}>
+          {#each layouts as [layout, label] (layout)}<option value={layout}>{label}</option>{/each}
+        </select>
+      </label>
+      {#if dated}
+        <label>
+          {view.layout === "timeline" ? "From" : "By"}
+          <select value={view.date ?? ""} onchange={(event) => shape({ date: event.currentTarget.value || null })}>
+            <option value="">Choose a date…</option>
+            {#each dates as date (date)}<option value={date}>{date}</option>{/each}
+          </select>
+        </label>
+        {#if view.layout === "timeline"}
+          <label>
+            To
+            <select value={view.end ?? ""} onchange={(event) => shape({ end: event.currentTarget.value || null })}>
+              <option value="">Nothing</option>
+              {#each dates as date (date)}<option value={date}>{date}</option>{/each}
+            </select>
+          </label>
+        {/if}
+      {:else}
       <label>
         Group by
         <select value={view.query.group ?? ""} onchange={(event) => change({ group: event.currentTarget.value || null })}>
@@ -207,10 +263,13 @@
           {/each}
         </select>
       </label>
+      {/if}
       <span class="space"></span>
-      <button class="quiet" onclick={ondelete}>Delete view</button>
+      <button class="quiet" onclick={() => ondelete?.()}>Delete view</button>
       <button class="action primary" disabled={!kind} onclick={() => (adding = true)}>New record</button>
     </div>
+
+    {/if}
 
     {#if filtering}
       <div class="filter" role="group" aria-label="Filter">
@@ -263,6 +322,29 @@
       <p class="note">Still reading the notes…</p>
     {:else if result && kind}
       <div class="scroll">
+        {#if widget === "count"}
+          <p class="count">{total} <span>{total === 1 ? "note" : "notes"}</span></p>
+        {:else if widget === "chart"}
+          {#if view.query.group}
+            <ul class="chart">
+              {#each sections as section (section.key)}
+                <li><span>{section.label}</span> <span class="track"><span class="fill" style:width="{(section.count / biggest) * 100}%"></span></span> <span>{section.count}</span></li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="note">Pick “Group by” in the view “{name}” to chart it.</p>
+          {/if}
+        {:else if view.layout === "kanban" && !view.query.group}
+          <p class="note">A board needs columns: pick a property in “Group by”.</p>
+        {:else if view.layout === "kanban" || view.layout === "gallery"}
+          <Cards {sections} {columns} board={view.layout === "kanban"} {movable} {onopen} onmove={(path, value) => write(path, view.query.group!, value)} />
+        {:else if dated && !(view.date && dates.includes(view.date))}
+          <p class="note">{dates.length ? "Pick the date property to place the notes by." : `The type ${kind.name} has no date property. Add one in “Note types”.`}</p>
+        {:else if view.layout === "calendar"}
+          <Calendar rows={result.rows} property={view.date!} {onopen} onwrite={write} />
+        {:else if view.layout === "timeline"}
+          <Timeline rows={result.rows.slice(0, limit)} property={view.date!} end={view.end} {onopen} onwrite={write} />
+        {:else}
         <table>
           <thead>
             <tr>
@@ -334,9 +416,10 @@
             </tbody>
           {/each}
         </table>
-        {#if total === 0}
+        {/if}
+        {#if total === 0 && widget !== "count"}
           <p class="note">{view.query.filter ? "No note matches the filter." : `There are no ${kind.name} notes yet. Use “New record” to add one.`}</p>
-        {:else if total > limit}
+        {:else if total > limit && widget !== "count" && widget !== "chart" && view.layout !== "calendar"}
           <button class="action more" onclick={() => (limit += 200)}>Show more ({total - limit} left)</button>
         {/if}
       </div>
@@ -375,6 +458,15 @@
   .tools button:not(.action) { height: 36px; }
   .tools label { display: flex; align-items: center; gap: var(--sm); color: var(--muted); white-space: nowrap; }
   .type { color: var(--muted); }
+  .view.widget { position: static; max-height: 420px; padding: 0; }
+  .widget .scroll { padding: 0; }
+  .count { margin: 0; font: 700 48px/1.2 var(--font-ui); }
+  .count span { color: var(--muted); font: 500 14px var(--font-ui); }
+  .chart { margin: 0; padding: 0; list-style: none; }
+  .chart li { display: grid; grid-template-columns: minmax(64px, 30%) 1fr 3ch; align-items: center; gap: var(--sm); min-height: 28px; }
+  .chart li > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
+  .track { display: block; }
+  .fill { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--fill); }
   .space { flex: 1; }
   .quiet { background: transparent; color: var(--muted); }
   .filter { display: flex; flex: none; flex-direction: column; align-items: flex-start; gap: var(--sm); max-height: 40%; overflow-y: auto; padding: var(--xs) 0 var(--md); }

@@ -61,3 +61,43 @@ export function linkTo(path: string): string | null {
   const bare = path.replace(/\.md$/i, "");
   return /[[\]|#]/.test(bare) ? null : `[[${bare}]]`;
 }
+
+// A dashboard's tab is a view tab with a second ":", so what holds for one holds for the other.
+export const dashboardTab = (name: string) => `view::${name}`;
+export const isDashboard = (tab: string) => tab.startsWith("view::");
+export const dashboardName = (tab: string) => tab.slice(6);
+
+const DAY = 86_400_000;
+/** A `YYYY-MM-DD` value as a count of days, or null if it is not a real date. */
+export function dayNumber(value: string | null | undefined): number | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const at = Date.parse(`${value}T00:00:00Z`);
+  return Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== value ? null : at / DAY;
+}
+export const dayText = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
+
+export function addMonths(month: string, by: number): string {
+  const [year, number] = month.split("-").map(Number);
+  return new Date(Date.UTC(year!, number! - 1 + by, 1)).toISOString().slice(0, 7);
+}
+
+/** The days of a `YYYY-MM` month in whole weeks, Monday first. */
+export function monthWeeks(month: string): string[][] {
+  const first = dayNumber(`${month}-01`)!;
+  const last = dayNumber(`${addMonths(month, 1)}-01`)! - 1;
+  const weeks: string[][] = [];
+  // Day 0 was a Thursday.
+  for (let day = first - ((first + 3) % 7); day <= last; day += 7) weeks.push(Array.from({ length: 7 }, (_, i) => dayText(day + i)));
+  return weeks;
+}
+
+/** What a card says about a record: its shown values, links by name. */
+export function facts(row: { values: { name: string; value: string | null }[] }, columns: { name: string; kind: string }[]) {
+  return columns.flatMap((column) => {
+    const value = row.values.find((one) => one.name === column.name)?.value;
+    if (!value) return [];
+    const links = column.kind === "relation" ? written(value).map((one) => one.name.split("/").pop()).join(", ") : "";
+    const text = column.kind === "checkbox" ? (value.toLowerCase() === "true" ? "yes" : "no") : links || value;
+    return [{ name: column.name, text }];
+  });
+}
