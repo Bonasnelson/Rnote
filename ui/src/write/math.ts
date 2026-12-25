@@ -2,7 +2,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { StateField, type EditorState, type Extension } from "@codemirror/state";
 import { showTooltip, type EditorView, type Tooltip, type TooltipView } from "@codemirror/view";
-import { draw } from "./draw";
+import { connected } from "./link";
 
 export interface Formula {
   from: number;
@@ -52,8 +52,8 @@ function popup(view: EditorView): TooltipView {
     if (text === shown) return;
     shown = text;
     const mine = ++asked;
-    const html = await draw(text);
-    if (mine !== asked || html === null) return;
+    const html = await connected()?.call("render", { path: "formula.md", text }).catch(() => undefined);
+    if (mine !== asked || html === undefined) return;
     // The engine's own HTML, which shows anything written as HTML as text.
     dom.innerHTML = html;
     view.requestMeasure();

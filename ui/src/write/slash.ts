@@ -1,4 +1,6 @@
 // The menu of commands typed with `/`.
+import { compare } from "./compare";
+import { toggle } from "./split";
 import { startCompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
@@ -119,9 +121,21 @@ export const commands: Command[] = [
       startCompletion(view);
     },
   },
+  {
+    label: "Reusable block from a note",
+    detail: "![[Note#Heading]]",
+    run: (view) => {
+      write(view, "![[|");
+      startCompletion(view);
+    },
+  },
+  { label: "Citation", detail: "[@key]", run: (view) => write(view, "[@|]") },
+  { label: "Split editor", detail: "Ctrl+\\", run: toggle },
+  { label: "Compare with another note or version", run: compare },
 ];
 
-export function slashSource(context: CompletionContext): CompletionResult | null {
+/** The `/` being typed: where it starts and the letters after it. Null in code and in paths. */
+export function slashAt(context: CompletionContext): { from: number; typed: string } | null {
   const line = context.state.doc.lineAt(context.pos);
   const before = line.text.slice(0, context.pos - line.from);
   // At the start of a line `/` is enough; further on it needs a letter, so that "1 / 2" is left alone.
@@ -129,7 +143,13 @@ export function slashSource(context: CompletionContext): CompletionResult | null
   if (!found) return null;
   const typed = found[1]!.toLowerCase();
   const from = context.pos - typed.length - 1;
-  if (inCode(context.state, from)) return null;
+  return inCode(context.state, from) ? null : { from, typed };
+}
+
+export function slashSource(context: CompletionContext): CompletionResult | null {
+  const slash = slashAt(context);
+  if (!slash) return null;
+  const { from, typed } = slash;
   const match = (): CompletionResult["options"] => {
     const starts = commands.filter((one) => ` ${one.label.toLowerCase()}`.includes(` ${typed}`) && (one.when?.(context.state, context.pos) ?? true));
     return starts.map(({ label, detail, run }) => ({

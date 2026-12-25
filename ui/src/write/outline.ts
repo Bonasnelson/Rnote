@@ -3,6 +3,7 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState, Extension } from "@codemirror/state";
 import { EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { frontMatterEnd } from "../editor/decorate";
+import { tool } from "./tools";
 
 export type Heading = { rank: number; text: string; from: number };
 
@@ -32,6 +33,7 @@ export function headings(state: EditorState): Heading[] {
 class Outline {
   private button = document.createElement("button");
   private list = document.createElement("nav");
+  private tools = document.createElement("div");
 
   constructor(private view: EditorView) {
     this.button.type = "button";
@@ -48,7 +50,14 @@ class Outline {
       this.toggle();
       this.view.focus();
     };
-    view.dom.append(this.button, this.list);
+    this.tools.className = "write-tools";
+    this.tools.append(this.button);
+    for (const { label, title, run } of view.state.facet(tool)) {
+      const button = Object.assign(document.createElement("button"), { type: "button", textContent: label, title });
+      button.onclick = () => run(this.view);
+      this.tools.append(button);
+    }
+    view.dom.append(this.tools, this.list);
   }
 
   toggle() {
@@ -80,7 +89,7 @@ class Outline {
   }
 
   destroy() {
-    this.button.remove();
+    this.tools.remove();
     this.list.remove();
   }
 }

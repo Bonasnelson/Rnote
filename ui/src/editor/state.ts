@@ -3,6 +3,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState, type Extension, type StateEffect, type Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import { notePath } from "../write/compare";
 import { frontMatterEnd, highlighter } from "./decorate";
 import { formatKeymap } from "./format";
 import { theme } from "./theme";
@@ -49,7 +50,8 @@ function bodyStart(doc: Text): number {
 export function noteShelf(extra: Extension = []) {
   const kept = new Map<string, Kept>();
   let current: string | undefined;
-  const create = (text: string, readOnly: boolean) => createState(text, readOnly ? [extra, locked] : extra);
+  const create = (text: string, readOnly: boolean) =>
+    createState(text, [notePath.of(() => current), extra, readOnly ? locked : []]);
   return {
     /** The note on screen, whose edits the view reports. */
     get current() {
