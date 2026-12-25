@@ -6,7 +6,7 @@
   import { enhance } from "../write/enhance";
   import "../write/write.css";
 
-  let { engine, note, zoom = 1, onfollow, onurl, onannotate }: {
+  let { engine, note, zoom = 1, onfollow, onurl, onannotate, ontick }: {
     engine: Engine;
     note: { path: string; text: string };
     zoom?: number;
@@ -14,6 +14,8 @@
     onurl: (url: string) => void;
     /** Given the address of a PDF shown here. */
     onannotate?: (address: string) => void;
+    /** Given which tick box was pressed and how all of them stand. Without it they only show. */
+    ontick?: (index: number, boxes: boolean[]) => void;
   } = $props();
 
   /** Built by the engine, which shows written HTML as text. */
@@ -31,6 +33,7 @@
         problem = "";
         await tick();
         offer();
+        allow();
         enhance(host);
         seek();
       },
@@ -68,10 +71,28 @@
     }
   }
 
+  const boxes = () => [...host.querySelectorAll<HTMLInputElement>('li input[type="checkbox"]')];
+  function allow() {
+    // A footnote is shown last, so its boxes would not be in the order of the note.
+    if (!ontick || host.querySelector(".footnotes input")) return;
+    for (const box of boxes()) {
+      box.disabled = false;
+      box.setAttribute("aria-label", `Done: ${box.parentElement!.textContent!.trim().split("\n")[0]}`);
+    }
+  }
+
   // The window never navigates: every link is handled here.
   function press(event: MouseEvent) {
     const pdf = (event.target as Element).closest<HTMLElement>("button[data-pdf]");
     if (pdf && event.type === "click") onannotate?.(pdf.dataset.pdf!);
+    const box = (event.target as Element).closest<HTMLInputElement>('input[type="checkbox"]');
+    if (box && event.type === "click") {
+      // The box changes when the page is made again from the written note.
+      event.preventDefault();
+      const all = boxes();
+      // While the click is handled this box is already flipped.
+      ontick?.(all.indexOf(box), all.map((one) => (one === box ? !one.checked : one.checked)));
+    }
     const link = (event.target as Element).closest("a");
     if (!link) return;
     event.preventDefault();
@@ -129,4 +150,8 @@
   .preview :global(li:has(> input[type="checkbox"])) { list-style: none; }
   /* The fields of the app are wide and tall; a task box is not a field. */
   .preview :global(input[type="checkbox"]) { width: auto; height: auto; margin: 0 0.4em 0 0; }
+  .preview :global(input[type="checkbox"]:enabled) { cursor: pointer; accent-color: var(--accent); }
+  @media (pointer: coarse) {
+    .preview :global(input[type="checkbox"]:enabled) { width: 24px; height: 24px; }
+  }
 </style>

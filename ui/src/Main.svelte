@@ -8,6 +8,8 @@
   import type { PendingRecovery } from "../../contract/types/PendingRecovery";
   import type { Renamed } from "../../contract/types/Renamed";
   import type { Recovered } from "../../contract/types/Recovered";
+  import type { TaskChange } from "../../contract/types/TaskChange";
+  import type { TaskRef } from "../../contract/types/TaskRef";
   import { isCanvas } from "./canvas/board";
   import Canvas from "./canvas/Canvas.svelte";
   import CanvasList from "./canvas/List.svelte";
@@ -55,6 +57,8 @@
   import { createClip, type Clip } from "./dialogs/clip";
   import History from "./history/History.svelte";
   import { setCell } from "./views/cell";
+  import { boxTask, changeTask } from "./tasks/logic";
+  import Tasks from "./tasks/Tasks.svelte";
   import { createTypes } from "./types/store";
   import TypeEditor from "./types/TypeEditor.svelte";
   import RuleEditor from "./automations/RuleEditor.svelte";
@@ -305,6 +309,39 @@
     } finally {
       held = new Set();
       changing = false;
+    }
+  }
+
+  let tasking = $state(false);
+  /** A task was changed in the task window or the preview. Its notes wait while they are written. */
+  async function setTask(task: TaskRef, change: TaskChange) {
+    if (changing) return "Not changed. A note is being renamed or deleted.";
+    changing = true;
+    held = new Set(change.kind === "after" && change.other ? [task.path, change.other.path] : [task.path]);
+    try {
+      return await changeTask(engine, saver, task, change, async (at, shown) => {
+        if (docs.get(at)?.note) await reread(at, shown);
+      });
+    } finally {
+      held = new Set();
+      changing = false;
+    }
+  }
+
+  /** A tick box was pressed in the preview of the note on screen. */
+  async function tickBox(index: number, boxes: boolean[]) {
+    const at = tabs.active!;
+    if (!(await saver.save(at))) return refuse(at, "Not changed. The open note could not be saved first.");
+    try {
+      const answer = await engine.call("tasks", {});
+      if (answer.state !== "ready") return refuse(at, "Not changed. The tasks are still being read.");
+      const task = boxTask(answer.value, at, boxes, index);
+      const failed = task
+        ? await setTask(task, { kind: "done", done: !task.done })
+        : "Not changed. This box could not be matched to a task. Tick it in the editor.";
+      if (failed) refuse(at, failed);
+    } catch (error) {
+      refuse(at, `Not changed. ${reason(error)}`);
     }
   }
 
@@ -1301,6 +1338,7 @@
     { label: "New canvas", icon: icons.graph, run: () => void newCanvas() },
     { label: "New view", icon: icons.table, run: () => void (makingView = library.status === "ready") },
     { label: "New dashboard", icon: icons.table, run: () => void (makingDashboard = library.status === "ready") },
+    { label: "Tasks", icon: icons.checkmark, run: () => void (tasking = library.status === "ready") },
     { label: "Note types", icon: icons.list, run: editTypes },
     { label: "Automation", icon: icons.list, run: editRules },
     { label: "Clip web page", icon: icons.clip, run: () => library.status === "ready" && clipper.show() },
@@ -1526,6 +1564,7 @@
             onfollow={(target) => void follow({ target, embed: false })}
             onurl={(url) => void openUrl(url).catch((error) => refuse(tabs.active!, reason(error)))}
             onannotate={(address) => (annotating = address)}
+            ontick={locked || isDraft(tabs.active!) || isFile(tabs.active!) ? undefined : (index, boxes) => void tickBox(index, boxes)}
           />
         {/key}
       {/if}
@@ -1703,7 +1742,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")) && (!aiLabels.includes(c.label) || (!!$aiState.settings && $aiState.settings.provider !== "off" && (c.label === "Ask my notes" ? library.status === "ready" : c.label === "Suggest links and tags" ? !!linksOf && !locked : !!active?.note && !previewed && !locked))))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Tasks" && c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")) && (!aiLabels.includes(c.label) || (!!$aiState.settings && $aiState.settings.provider !== "off" && (c.label === "Ask my notes" ? library.status === "ready" : c.label === "Suggest links and tags" ? !!linksOf && !locked : !!active?.note && !previewed && !locked))))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if clip.open}
   <ClipPage {clip} onclip={(address, wholePage) => void clipper.start(address, wholePage)} onclose={clipper.hide} />
@@ -1742,6 +1781,9 @@
 
 {#if drawing}
   <Draw strokes={sheet} oninsert={keepDrawing} onclose={() => (drawing = undefined)} />
+{/if}
+{#if tasking}
+  <Tasks {engine} onchange={setTask} onopen={(at, line) => void openAt(at, line)} onclose={() => (tasking = false)} />
 {/if}
 {#if annotating}
   {#key annotating}
