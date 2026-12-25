@@ -16,10 +16,12 @@
   import NewRecord from "./NewRecord.svelte";
   import type { ViewStore } from "./store";
 
-  let { engine, store, name, onopen, onset, ondelete }: {
+  let { engine, store, name, typesVersion, onopen, onset, ondelete }: {
     engine: Engine;
     store: ViewStore;
     name: string;
+    /** Changes when the note types are saved here, to read the rows again. */
+    typesVersion: string;
     onopen: (path: string) => void;
     /** Writes one property of a note. Null when written, else why not. */
     onset: (path: string, property: string, value: string | null) => Promise<string | null>;
@@ -72,6 +74,7 @@
   }
   $effect(() => {
     void view;
+    void typesVersion;
     untrack(() => void refresh());
   });
   onMount(() => {

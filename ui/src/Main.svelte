@@ -50,6 +50,8 @@
   import { createClip, type Clip } from "./dialogs/clip";
   import History from "./history/History.svelte";
   import { setCell } from "./views/cell";
+  import { createTypes } from "./types/store";
+  import TypeEditor from "./types/TypeEditor.svelte";
   import { isView, viewName, viewTab } from "./views/logic";
   import NewView from "./views/NewView.svelte";
   import { createViews } from "./views/store";
@@ -252,6 +254,15 @@
   const savedViews = viewStore.state;
   const shownView = $derived(tabs.active && isView(tabs.active) ? viewName(tabs.active) : undefined);
   let makingView = $state(false);
+  // svelte-ignore state_referenced_locally
+  const typeStore = createTypes(engine);
+  const savedTypes = typeStore.state;
+  let typing = $state(false);
+  function editTypes() {
+    if (library.status !== "ready") return;
+    typing = true;
+    void typeStore.load(library.path);
+  }
   $effect(() => {
     if (library.status === "ready") untrack(() => void viewStore.load());
   });
@@ -1127,6 +1138,7 @@
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
     { label: "New canvas", icon: icons.graph, run: () => void newCanvas() },
     { label: "New view", icon: icons.table, run: () => void (makingView = library.status === "ready") },
+    { label: "Note types", icon: icons.list, run: editTypes },
     { label: "Clip web page", icon: icons.clip, run: () => library.status === "ready" && clipper.show() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
     { label: "Open file", icon: icons.openFile, keys: "Ctrl+O", run: () => void openFile() },
@@ -1316,6 +1328,7 @@
             {engine}
             store={viewStore}
             name={shownView}
+            typesVersion={$savedTypes.version}
             onopen={(at) => void openNote(at)}
             onset={setProperty}
             ondelete={() => void deleteView(shownView)}
@@ -1468,6 +1481,10 @@
   {/snippet}
 </Layout>
 
+{#if typing}
+  <TypeEditor store={typeStore} onclose={() => (typing = false)} />
+{/if}
+
 {#if makingView}
   <NewView {engine} store={viewStore} onmade={(name) => void openNote(viewTab(name))} onclose={() => (makingView = false)} />
 {/if}
@@ -1490,7 +1507,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || c.label !== "Clip web page"))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Clip web page" && c.label !== "Note types")))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if clip.open}
   <ClipPage {clip} onclip={(address, wholePage) => void clipper.start(address, wholePage)} onclose={clipper.hide} />
