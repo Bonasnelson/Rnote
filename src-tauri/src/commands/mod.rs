@@ -61,6 +61,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         save_image,
         attach,
         save_recording,
+        save_annotated,
         scan,
         save_drawing,
         read_handwriting,
@@ -548,6 +549,11 @@ async fn import_email(
 #[tauri::command]
 async fn save_recording(app: AppHandle, data: String) -> Result<String, EngineError> {
     lock(&engine(&app)?).save_recording(&data)
+}
+
+#[tauri::command]
+async fn save_annotated(app: AppHandle, path: String, data: String) -> Result<String, EngineError> {
+    lock(&engine(&app)?).save_annotated(&path, &data)
 }
 
 #[tauri::command]

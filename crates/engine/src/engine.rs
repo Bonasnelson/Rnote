@@ -531,6 +531,11 @@ impl Engine {
         media::save_recording(&self.open()?.folder, data)
     }
 
+    /// Keeps a marked copy of the PDF at `path`, given as base64, beside it.
+    pub fn save_annotated(&mut self, path: &str, data: &str) -> Answer<String> {
+        media::save_annotated(&self.open()?.folder, path, data)
+    }
+
     /// The file and content type behind a preview's address, if it is a PDF,
     /// video or audio file of the open folder.
     pub fn media_file(&mut self, url_path: &str) -> Answer<(PathBuf, &'static str)> {

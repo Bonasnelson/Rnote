@@ -53,7 +53,7 @@ export_html: string | null,
 /**
  * The picture's path in the folder.
  */
-save_image: string, save_drawing: string, import_email: Array<string>, read_handwriting: string, attach: Array<string>, save_recording: string, scan: Array<string>, clip_page: NoteVersion, ai_settings: AiSettings, ai_configure: AiSettings, ai_models: Array<string>, ai_edit: AiText, ai_suggest: AiSuggestions, ai_ask: AiAnswer, 
+save_image: string, save_drawing: string, import_email: Array<string>, read_handwriting: string, attach: Array<string>, save_recording: string, save_annotated: string, scan: Array<string>, clip_page: NoteVersion, ai_settings: AiSettings, ai_configure: AiSettings, ai_models: Array<string>, ai_edit: AiText, ai_suggest: AiSuggestions, ai_ask: AiAnswer, 
 /**
  * None if the user cancelled.
  */

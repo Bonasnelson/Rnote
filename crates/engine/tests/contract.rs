@@ -50,7 +50,7 @@ fn every_command_has_a_result_and_a_stub() {
         .skip(1)
         .filter_map(|part| part.split('"').next())
         .collect();
-    assert_eq!(names.len(), 66, "{names:?}");
+    assert_eq!(names.len(), 67, "{names:?}");
     for name in names {
         assert!(
             results.contains(&format!("{name}: ")),

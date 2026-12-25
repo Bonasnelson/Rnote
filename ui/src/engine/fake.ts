@@ -356,6 +356,10 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       if (!data) return reject({ kind: "other", message: "This is not a sound recording." });
       return `attachments/recording-${Date.now()}.weba`;
     },
+    save_annotated: ({ path, data }) => {
+      if (!data || !/\.pdf$/i.test(path)) return reject({ kind: "other", message: "This is not a PDF." });
+      return path.replace(/(-annotated)?\.pdf$/i, "-annotated.pdf");
+    },
     // The fake has no scanner: one page each time.
     scan: () => [`attachments/scan-${Date.now()}.jpg`],
     // The fake reads no files: one note with a made-up name each time.

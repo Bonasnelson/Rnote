@@ -17,7 +17,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 /// Where the app serves these files from.
 const SERVER: &str = "http://rnotes-file.localhost/";
-const MOST_RECORDED: usize = 100 << 20;
+/// The most bytes of a recording or a marked PDF sent by the interface.
+const MOST_SENT: usize = 100 << 20;
 
 /// What a preview can show besides pictures.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -94,21 +95,57 @@ pub(crate) fn file(folder: &Folder, url_path: &str) -> Option<(std::path::PathBu
 
 /// Keeps a recording, given as base64. Returns its path in the folder.
 pub(crate) fn save_recording(folder: &Folder, data: &str) -> Result<String, EngineError> {
-    let refused = |message: &str| EngineError::Other {
+    let bytes = sent(data, "recording")?;
+    let extension = recording(&bytes).ok_or_else(|| refused("This is not a sound recording."))?;
+    image::keep(folder, &bytes, "recording", extension)
+}
+
+fn refused(message: &str) -> EngineError {
+    EngineError::Other {
         message: message.to_owned(),
-    };
-    let too_large = "A recording can be at most 100 MB.";
-    if data.len() > MOST_RECORDED / 3 * 4 + 4 {
-        return Err(refused(too_large));
+    }
+}
+
+/// The bytes behind the base64 the interface sent.
+fn sent(data: &str, what: &str) -> Result<Vec<u8>, EngineError> {
+    let too_large = || refused(&format!("A {what} can be at most 100 MB."));
+    // Judged before decoding: base64 is a third longer than what it holds.
+    if data.len() > MOST_SENT / 3 * 4 + 4 {
+        return Err(too_large());
     }
     let bytes = STANDARD
         .decode(data)
-        .map_err(|_| refused("The recording could not be read."))?;
-    if bytes.len() > MOST_RECORDED {
-        return Err(refused(too_large));
+        .map_err(|_| refused(&format!("The {what} could not be read.")))?;
+    if bytes.len() > MOST_SENT {
+        return Err(too_large());
     }
-    let extension = recording(&bytes).ok_or_else(|| refused("This is not a sound recording."))?;
-    image::keep(folder, &bytes, "recording", extension)
+    Ok(bytes)
+}
+
+/// Keeps a PDF with highlights and comments, given as base64, beside the file it
+/// was made from, which stays as it was. Returns the copy's path in the folder.
+pub(crate) fn save_annotated(
+    folder: &Folder,
+    original: &str,
+    data: &str,
+) -> Result<String, EngineError> {
+    if !matches!(kind(original), Some((Kind::Pdf, _))) || present(folder, original).is_none() {
+        return Err(refused("Only a PDF of this folder can be annotated."));
+    }
+    let bytes = sent(data, "PDF")?;
+    if !bytes.starts_with(b"%PDF-") {
+        return Err(refused("This is not a PDF."));
+    }
+    let (stem, extension) = safe_name(Path::new(original));
+    let stem = stem.strip_suffix("-annotated").unwrap_or(&stem);
+    let beside = original.rfind('/').map_or("", |end| &original[..=end]);
+    keep_as(
+        folder,
+        beside,
+        &format!("{stem}-annotated"),
+        &extension,
+        &mut bytes.as_slice(),
+    )
 }
 
 /// Copies the file at `source` into the attachments of the folder at `root`.
@@ -132,10 +169,22 @@ pub(crate) fn keep_new(
     from: &mut dyn io::Read,
 ) -> Result<String, EngineError> {
     let (stem, extension) = safe_name(source);
+    keep_as(folder, "attachments/", &stem, &extension, from)
+}
+
+/// Writes all of `from` as a new file in `place`, numbering the name until it is
+/// free. Nothing is overwritten.
+fn keep_as(
+    folder: &Folder,
+    place: &str,
+    stem: &str,
+    extension: &str,
+    from: &mut dyn io::Read,
+) -> Result<String, EngineError> {
     for number in 1..1000 {
         let name = match number {
-            1 => format!("attachments/{stem}{extension}"),
-            _ => format!("attachments/{stem}-{number}{extension}"),
+            1 => format!("{place}{stem}{extension}"),
+            _ => format!("{place}{stem}-{number}{extension}"),
         };
         // Refuses a link leading outside the folder.
         let file = folder.file_path(&name)?;
@@ -234,6 +283,32 @@ mod tests {
         assert!(path.starts_with("attachments/recording-") && path.ends_with(".weba"));
         assert!(save_recording(&folder, &STANDARD.encode(b"<html>")).is_err());
         assert!(save_recording(&folder, "not base64!").is_err());
+    }
+
+    #[test]
+    fn an_annotated_pdf_is_a_new_file_beside_its_original() {
+        let dir = TestDir::new("annotated");
+        dir.write("work/a talk.pdf", "%PDF-1.7 original");
+        dir.write("page.html", "<p>");
+        let folder = Folder::open(&dir.0).unwrap();
+        let marked = STANDARD.encode(b"%PDF-1.7 marked");
+        let first = save_annotated(&folder, "work/a talk.pdf", &marked).unwrap();
+        assert_eq!(first, "work/a-talk-annotated.pdf");
+        let second = save_annotated(&folder, &first, &marked).unwrap();
+        assert_eq!(second, "work/a-talk-annotated-2.pdf");
+        assert_eq!(fs::read(dir.0.join(&first)).unwrap(), b"%PDF-1.7 marked");
+        assert_eq!(
+            fs::read(dir.0.join("work/a talk.pdf")).unwrap(),
+            b"%PDF-1.7 original"
+        );
+        for original in ["gone.pdf", "page.html", "../secret.pdf"] {
+            assert!(
+                save_annotated(&folder, original, &marked).is_err(),
+                "{original}"
+            );
+        }
+        let other = STANDARD.encode(b"<html>");
+        assert!(save_annotated(&folder, "work/a talk.pdf", &other).is_err());
     }
 
     #[test]

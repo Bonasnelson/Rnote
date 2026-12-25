@@ -858,6 +858,12 @@ pub enum Call {
     SaveRecording {
         data: String,
     },
+    /// Keeps a PDF with highlights and comments, given as base64, as a new
+    /// file beside the one at `path`. Returns the new file's path.
+    SaveAnnotated {
+        path: String,
+        data: String,
+    },
     /// Scans pages with the first scanner into "attachments".
     Scan {},
     /// Makes a note from each ".eml" email file and keeps what was sent with
@@ -1009,6 +1015,7 @@ pub struct Results {
     pub read_handwriting: String,
     pub attach: Vec<String>,
     pub save_recording: String,
+    pub save_annotated: String,
     pub scan: Vec<String>,
     pub clip_page: NoteVersion,
     pub ai_settings: AiSettings,
