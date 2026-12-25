@@ -341,7 +341,7 @@
         {:else if dated && !(view.date && dates.includes(view.date))}
           <p class="note">{dates.length ? "Pick the date property to place the notes by." : `The type ${kind.name} has no date property. Add one in “Note types”.`}</p>
         {:else if view.layout === "calendar"}
-          <Calendar rows={result.rows} property={view.date!} {onopen} onwrite={write} />
+          <Calendar {engine} rows={result.rows} property={view.date!} {onopen} onwrite={write} />
         {:else if view.layout === "timeline"}
           <Timeline rows={result.rows.slice(0, limit)} property={view.date!} end={view.end} {onopen} onwrite={write} />
         {:else}

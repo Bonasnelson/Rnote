@@ -1,13 +1,19 @@
 <!-- Records on the days of a month, placed by one date property. -->
 <script lang="ts">
+  import type { CalendarEvent } from "../../../contract/types/CalendarEvent";
   import type { Record as Row } from "../../../contract/types/Record";
+  import { eventsBetween, timeOf } from "../calendar/logic";
+  import type { Engine } from "../engine/engine";
+  import { reason } from "../files/problems";
   import { title } from "../files/tree";
+  import { addDays } from "../plan/logic";
   import { icons } from "../theme/icons";
   import { draggable } from "./drag";
   import { addMonths, dayNumber, dayText, monthWeeks, today } from "./logic";
   import Undated from "./Undated.svelte";
 
-  let { rows, property, onopen, onwrite }: {
+  let { engine, rows, property, onopen, onwrite }: {
+    engine: Engine;
     rows: Row[];
     property: string;
     onopen: (path: string) => void;
@@ -15,6 +21,21 @@
   } = $props();
 
   let month = $state(today().slice(0, 7));
+  // The linked calendar's events are shown beside the notes; they are not moved or opened from here.
+  let events = $state.raw<CalendarEvent[]>([]);
+  let problem = $state("");
+  $effect(() => {
+    const asked = month;
+    const cells = monthWeeks(asked).flat();
+    engine.call("calendar_events", { from: addDays(cells[0]!, -1), to: addDays(cells.at(-1)!, 1), refresh: false }).then(
+      (answer) => {
+        if (asked !== month) return;
+        events = answer.events;
+        problem = answer.problem ?? "";
+      },
+      (error) => (problem = `Can't read the calendar. ${reason(error)}`),
+    );
+  });
   /** The note moved by key, to be focused again on its new day. Not state: it is read only as a button appears. */
   let wanted = "";
   const dateOf = (row: Row) => row.values.find((one) => one.name === property && dayNumber(one.value) !== null)?.value;
@@ -48,11 +69,16 @@
   <p>Drag a note to another day, or press Alt and an arrow key on it.</p>
 </div>
 
+{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
 <div class="grid">
   {#each ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as name (name)}<div class="weekday">{name}</div>{/each}
   {#each monthWeeks(month).flat() as day (day)}
     <div class={["day", { outside: !day.startsWith(month), today: day === today() }]} data-drop={day}>
       <span class="number" aria-current={day === today() ? "date" : undefined}>{Number(day.slice(8))}</span>
+      {#each eventsBetween(events, day, day) as { event }}
+        <span class="event" title={`${timeOf(event)}, ${event.title}`}>{event.title || "Untitled event"}</span>
+      {/each}
       {#each days.get(day) ?? [] as row (row.path)}
         <button
           class="item"
@@ -86,6 +112,8 @@
   .outside .number { opacity: 0.6; }
   .number { align-self: flex-start; min-width: 22px; padding: 0 var(--xs); border-radius: 11px; text-align: center; font-size: 12px; color: var(--muted); }
   .today .number { background: var(--fill); color: var(--on-fill); }
+  .problem { margin: 0 0 var(--sm); color: var(--error); }
+  .event { overflow: hidden; padding: 0 var(--xs); color: var(--muted); white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
   .item { position: relative; overflow: hidden; height: auto; min-height: 24px; padding: 0 var(--xs); white-space: nowrap; text-overflow: ellipsis; text-align: left; font-size: 12px; touch-action: none; cursor: grab; }
   @media (pointer: coarse) {
     .round { width: 44px; height: 44px; }

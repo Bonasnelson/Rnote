@@ -60,6 +60,11 @@ describe("the weekly review", () => {
     expect(text).toContain("## Important\n\n- [[key]]");
     expect(text).not.toContain("- [ ]");
   });
+
+  it("lists the week's events only when there are some", () => {
+    expect(reviewText("2026-12-24", found)).not.toContain("## Events");
+    expect(reviewText("2026-12-24", found, ["- 2026-12-22 Stand-up"])).toContain("## Events\n\n- 2026-12-22 Stand-up\n");
+  });
 });
 
 describe("a note made only once", () => {

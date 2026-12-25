@@ -1,11 +1,13 @@
 <!-- The last 7 days: what was done, what is open, which notes changed. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import Events from "../calendar/Events.svelte";
+  import { plain, type Placed } from "../calendar/logic";
   import type { Engine } from "../engine/engine";
   import { reason } from "../files/problems";
   import Floating from "../theme/Floating.svelte";
   import { today } from "../views/logic";
-  import { makeNote, ready, review, reviewText, type Review } from "./logic";
+  import { addDays, makeNote, ready, review, reviewText, type Review } from "./logic";
   import "./plan.css";
 
   let { engine, onopen, onclose }: { engine: Engine; onopen: (path: string) => void; onclose: () => void } = $props();
@@ -16,6 +18,7 @@
   let problem = $state("");
   let existed = $state(false);
   let saving = false;
+  let events: Placed[] = [];
 
   const name = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
 
@@ -39,7 +42,7 @@
     saving = true;
     problem = "";
     try {
-      if (await makeNote(engine, saved, reviewText(day, found))) {
+      if (await makeNote(engine, saved, reviewText(day, found, events.map((one) => `- ${one.day} ${plain(one.event.title)}`)))) {
         close();
         onopen(saved);
       } else existed = true;
@@ -55,6 +58,7 @@
     <div class="plan">
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       <div class="rows">
+        <Events {engine} from={addDays(day, -6)} to={day} onopen={(path) => (close(), onopen(path))} onfound={(found) => (events = found)} />
         {#if found}
           {#each [["Done", found.done], ["Open", found.open]] as const as [heading, tasks] (heading)}
             <h3>{heading} ({tasks.length})</h3>

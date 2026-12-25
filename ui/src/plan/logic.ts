@@ -49,11 +49,12 @@ export type Review = ReturnType<typeof review>;
 const link = (path: string) => `[[${path.replace(/\.md$/i, "")}]]`;
 
 /** The review as a note. Tasks are plain lines, so that none counts twice. */
-export function reviewText(day: string, found: Review): string {
+export function reviewText(day: string, found: Review, events: string[] = []): string {
   const task = (one: Task) => `- ${one.text}${!one.done && one.due ? `, due ${one.due}` : ""} (${link(one.path)})`;
   const part = (heading: string, lines: string[]) => `## ${heading}\n\n${lines.join("\n") || "Nothing."}\n`;
   return [
     `# Review ${day}\n`,
+    ...(events.length ? [part("Events", events)] : []),
     part("Done", found.done.map(task)),
     part("Open", found.open.map(task)),
     part("Changed notes", found.changed.map((path) => `- ${link(path)}`)),

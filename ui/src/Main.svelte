@@ -59,8 +59,9 @@
   import { setCell } from "./views/cell";
   import { boxTask, changeTask } from "./tasks/logic";
   import Tasks from "./tasks/Tasks.svelte";
-  import { dailyPath, dailyText, makeNote } from "./plan/logic";
+  import { addDays, dailyPath, dailyText, makeNote } from "./plan/logic";
   import Projects from "./plan/Projects.svelte";
+  import Events from "./calendar/Events.svelte";
   import Reading from "./plan/Reading.svelte";
   import Review from "./plan/Review.svelte";
   import { createTypes } from "./types/store";
@@ -352,6 +353,9 @@
   let planning = $state<"review" | "reading" | "projects">();
   let focusing = $state(false);
   $effect(() => void document.documentElement.classList.toggle("focusing", focusing));
+  /** The day of the open note, when it is a daily one. */
+  const daily = $derived(/^Daily\/(\d{4}-\d{2}-\d{2})\.md$/i.exec(tabs.active ?? "")?.[1]);
+
   /** Opens today's note, making it the first time. */
   async function openToday() {
     if (library.status !== "ready") return;
@@ -1539,6 +1543,13 @@
           oncolor={ontagcolor}
         />
       {/key}
+      {#if daily}
+        {#key daily}
+          <div class="daily" style:--zoom={look.zoom}>
+            <Events {engine} from={daily} to={addDays(daily, 6)} onopen={(at) => void openNote(at)} />
+          </div>
+        {/key}
+      {/if}
     {/if}
     <!-- Out of sight but still laid out, so the note leaving keeps its scroll position. -->
     <div class="open">
@@ -1835,6 +1846,7 @@
 {/if}
 {#if settings}
   <Settings
+    {engine}
     ai={aiStore}
     theme={look.theme}
     folder={path}
@@ -1851,6 +1863,7 @@
   /* The menu has it too. */
   @media (max-width: 499px) { .goto { display: none !important; } }
   .column { position: relative; display: flex; flex-direction: column; height: 100%; }
+  .daily { flex: none; max-height: 30%; padding: 0 var(--lg) var(--sm) calc(72px * var(--zoom)); overflow: auto; }
   /* Starts where the note's text does, at every zoom. */
   .head { display: flex; flex: none; align-items: center; gap: var(--xs); padding: var(--xl) var(--lg) 0 calc(72px * var(--zoom)); }
   .title { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 36px/1.2 var(--font-ui); letter-spacing: -0.02em; animation: glide var(--slow) var(--out); }
