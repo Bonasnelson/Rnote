@@ -45,7 +45,18 @@ export function createLibrary(engine: Engine, changed: (state: Library) => void)
     engine.on("folder_unavailable", ({ message }) => set({ status: "lost", reason: message })),
   ];
 
+  /** The engine does not report a note it was asked to make, so the list is read again. */
+  const making: Engine = {
+    on: (event, handler) => engine.on(event, handler),
+    async call(command, args) {
+      const made = await engine.call(command, args);
+      if (command === "create_note" || command === "create_record") await list().catch(failed);
+      return made;
+    },
+  };
+
   return {
+    engine: making,
     /** Null when there is no folder to open: notes are then only drafts. */
     async open(path: string | null) {
       if (path === null) return set({ status: "none" });

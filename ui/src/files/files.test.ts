@@ -147,6 +147,17 @@ it("no_folder_is_not_an_error", async () => {
 });
 
 describe("library", () => {
+  it("a_note_the_engine_is_asked_to_make_joins_the_list", async () => {
+    const fake = createFake({ "a.md": "" });
+    let now!: Library;
+    const library = createLibrary(fake, (state) => (now = state));
+    await library.open(fake.folder);
+    await library.engine.call("create_note", { path: "Daily/2026-12-24.md", text: "" });
+    await library.engine.call("create_record", { noteType: "book", path: "Emma.md", values: [], today: "2026-12-24" });
+    const listed = now.entries.filter((e) => e.kind === "note").map((e) => e.path);
+    expect(listed.sort()).toEqual(["Daily/2026-12-24.md", "Emma.md", "a.md"]);
+  });
+
   it("unreachable_folder_keeps_the_list", async () => {
     const fake = createFake({ "a.md": "" });
     let now!: Library;

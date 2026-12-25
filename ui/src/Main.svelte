@@ -361,7 +361,7 @@
     if (library.status !== "ready") return;
     const path = dailyPath(today());
     try {
-      await makeNote(engine, path, dailyText(today()));
+      await makeNote(lib.engine, path, dailyText(today()));
       previewing = false;
       await openNote(path);
     } catch (error) {
@@ -1546,7 +1546,7 @@
       {#if daily}
         {#key daily}
           <div class="daily" style:--zoom={look.zoom}>
-            <Events {engine} from={daily} to={addDays(daily, 6)} onopen={(at) => void openNote(at)} />
+            <Events engine={lib.engine} from={daily} to={addDays(daily, 6)} onopen={(at) => void openNote(at)} />
           </div>
         {/key}
       {/if}
@@ -1568,7 +1568,7 @@
       {:else if shownView !== undefined}
         {#key shownView}
           <ViewScreen
-            {engine}
+            engine={lib.engine}
             store={viewStore}
             name={shownView}
             typesVersion={$savedTypes.version}
@@ -1580,7 +1580,7 @@
       {:else if shownDashboard !== undefined}
         {#key shownDashboard}
           <Dashboard
-            {engine}
+            engine={lib.engine}
             store={viewStore}
             name={shownDashboard}
             typesVersion={$savedTypes.version}
@@ -1823,9 +1823,9 @@
   <Tasks {engine} onchange={setTask} onopen={(at, line) => void openAt(at, line)} onclose={() => (tasking = false)} />
 {/if}
 {#if planning === "review"}
-  <Review {engine} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
+  <Review engine={lib.engine} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
 {:else if planning === "reading"}
-  <Reading {engine} onset={setProperty} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
+  <Reading engine={lib.engine} onset={setProperty} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
 {:else if planning === "projects"}
   <Projects {engine} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
 {/if}
