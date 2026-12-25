@@ -1,13 +1,15 @@
 // The menu of commands typed with `/`.
 import { startCompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { applyFormat, type Format } from "../editor/format";
 import { inCode } from "../editor/links";
+import { fromCsv, sorted, tableAt } from "./table";
 
-type Command = { label: string; detail?: string; run: (view: EditorView) => void };
+type Command = { label: string; detail?: string; when?: (state: EditorState, pos: number) => boolean; run: (view: EditorView) => void };
 
 /** Writes `marked` at the caret, leaving it where `|` stands. A block gets lines of its own. */
-export function write(view: EditorView, marked: string, block = false) {
+export function write(view: EditorView, marked: string, block = false, at?: number) {
   const { from, to } = view.state.selection.main;
   const line = view.state.doc.lineAt(from);
   if (block) {
@@ -18,8 +20,9 @@ export function write(view: EditorView, marked: string, block = false) {
         ? "\n"
         : "";
     marked = before + marked;
+    if (at !== undefined) at += before.length;
   }
-  const caret = marked.indexOf("|");
+  const caret = at ?? marked.indexOf("|");
   view.dispatch({
     changes: { from, to, insert: marked.slice(0, caret) + marked.slice(caret + 1) },
     selection: { anchor: from + caret },
@@ -46,6 +49,50 @@ function footnote(view: EditorView) {
   view.dispatch({ changes, selection: { anchor: changes.newLength }, scrollIntoView: true, userEvent: "input.complete" });
 }
 
+/** A short message over the editor, gone at the next press or after a few seconds. */
+function say(view: EditorView, message: string) {
+  const note = document.createElement("div");
+  note.className = "write-message";
+  note.setAttribute("role", "alert");
+  note.textContent = message;
+  view.dom.append(note);
+  setTimeout(() => note.remove(), 6000);
+  note.onclick = () => note.remove();
+}
+
+/** Asks for a CSV file and writes it where the caret is, as a table. */
+function importCsv(view: EditorView) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".csv,.tsv,text/csv";
+  const { doc } = view.state;
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    // Another note may be on screen by the time the file is chosen.
+    const found = file.size > 200_000 ? { problem: "The file is larger than 200 KB." } : fromCsv(await file.text());
+    if (view.state.doc !== doc) return say(view, "The note changed while the file was chosen. Nothing was added.");
+    if ("problem" in found) return say(view, found.problem);
+    const line = doc.lineAt(view.state.selection.main.head);
+    const below = line.number < doc.lines && doc.line(line.number + 1).text.trim();
+    // The caret goes after the table; the bars in it are not the marker.
+    write(view, `${found.table}${below ? "\n" : ""}|`, true, found.table.length + (below ? 1 : 0));
+    view.focus();
+  };
+  input.click();
+}
+
+const inTable = (state: EditorState, pos: number) => !!tableAt(state, pos);
+const sort = (label: string, descending: boolean): Command => ({
+  label,
+  detail: "by this column",
+  when: inTable,
+  run: (view) => {
+    const spec = sorted(view.state, descending);
+    if (spec) view.dispatch(spec);
+  },
+});
+
 export const commands: Command[] = [
   shape("Heading 1", "h1"),
   shape("Heading 2", "h2"),
@@ -54,6 +101,9 @@ export const commands: Command[] = [
   shape("Numbered list", "numbers"),
   shape("Task list", "tasks"),
   shape("Table", "table"),
+  { label: "Table from CSV file", run: importCsv },
+  sort("Sort rows A to Z", false),
+  sort("Sort rows Z to A", true),
   block("Quote", "> |"),
   block("Code block", "```|\n\n```"),
   block("Divider", "---\n|"),
@@ -81,7 +131,7 @@ export function slashSource(context: CompletionContext): CompletionResult | null
   const from = context.pos - typed.length - 1;
   if (inCode(context.state, from)) return null;
   const match = (): CompletionResult["options"] => {
-    const starts = commands.filter((one) => ` ${one.label.toLowerCase()}`.includes(` ${typed}`));
+    const starts = commands.filter((one) => ` ${one.label.toLowerCase()}`.includes(` ${typed}`) && (one.when?.(context.state, context.pos) ?? true));
     return starts.map(({ label, detail, run }) => ({
       label,
       detail,

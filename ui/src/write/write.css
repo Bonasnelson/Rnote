@@ -1,16 +1,28 @@
 /* The colours of code, in the editor and in the preview. */
-.tok-keyword { color: var(--tag-purple); }
-.tok-string, .tok-string2 { color: var(--tag-green); }
-.tok-number, .tok-bool, .tok-atom, .tok-literal { color: var(--tag-orange); }
+.tok-keyword { color: color-mix(in oklab, var(--tag-purple), light-dark(var(--text), var(--tag-purple)) 50%); }
+.tok-string, .tok-string2 { color: color-mix(in oklab, var(--tag-green), light-dark(var(--text), var(--tag-green)) 50%); }
+.tok-number, .tok-bool, .tok-atom, .tok-literal { color: color-mix(in oklab, var(--tag-orange), light-dark(var(--text), var(--tag-orange)) 50%); }
 .tok-comment { color: var(--muted); font-style: italic; }
-.tok-typeName, .tok-className, .tok-namespace { color: var(--tag-blue); }
-.tok-propertyName, .tok-macroName, .tok-labelName { color: var(--tag-pink); }
+.tok-typeName, .tok-className, .tok-namespace { color: color-mix(in oklab, var(--tag-blue), light-dark(var(--text), var(--tag-blue)) 50%); }
+.tok-propertyName, .tok-macroName, .tok-labelName { color: color-mix(in oklab, var(--tag-pink), light-dark(var(--text), var(--tag-pink)) 50%); }
+.tok-meta, .tok-invalid { color: color-mix(in oklab, var(--tag-red), light-dark(var(--text), var(--tag-red)) 50%); }
 .cm-editor .cm-foldGutter { color: var(--muted); }
 .cm-editor .cm-gutters { background: none; border: 0; }
 .cm-editor .cm-foldPlaceholder { background: var(--panel); border-color: var(--border); color: var(--muted); }
 .cm-editor .outline-button { position: absolute; top: var(--sm); right: var(--lg); z-index: 3; width: auto; height: auto; padding: var(--xs) var(--sm); font: 12px var(--font-ui); color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-pill); opacity: 0.7; }
 .cm-editor .outline-button:is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
-.cm-editor .outline { position: absolute; top: 44px; right: var(--lg); z-index: 3; width: min(280px, 60%); max-height: 70%; overflow: auto; display: flex; flex-direction: column; padding: var(--xs); font: 13px var(--font-ui); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
+.cm-editor .outline { position: absolute; top: 44px; right: var(--lg); z-index: 3; width: min(280px, 60%); max-height: 70%; overflow: auto; display: flex; flex-direction: column; padding: var(--xs); font: 14px var(--font-ui); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
 .cm-editor .outline[hidden] { display: none; }
 .cm-editor .outline button { flex: none; width: 100%; height: auto; text-align: start; padding-block: var(--xs); background: none; border: 0; border-radius: var(--radius-sm); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cm-editor .outline button:is(:hover, :focus-visible) { background: var(--fill); }
+.cm-editor .outline button:is(:hover, :focus-visible) { background: var(--panel); }
+/* The handle of a block, its menu and the line that shows where a dragged block will land. */
+.cm-editor .block-handle { position: absolute; z-index: 3; display: grid; place-items: center; width: 24px; height: 28px; padding: 0; margin-inline-start: var(--xs); color: var(--muted); background: none; border: 0; border-radius: var(--radius-sm); cursor: grab; touch-action: none; }
+.cm-editor .block-handle:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--panel); color: var(--text); }
+.cm-editor .block-handle svg { width: 16px; height: 16px; fill: currentColor; }
+.cm-editor .block-menu { position: absolute; z-index: 4; display: flex; flex-direction: column; min-width: 220px; padding: var(--xs); font: 14px var(--font-ui); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
+.cm-editor .block-menu button { display: flex; justify-content: space-between; align-items: center; gap: var(--md); width: auto; height: 32px; padding: 0 var(--sm); color: var(--text); background: none; border: 0; border-radius: var(--radius-sm); }
+.cm-editor .block-menu button:is(:hover, :focus-visible) { background: var(--panel); }
+.cm-editor .block-menu span { font-size: 12px; color: var(--muted); }
+.cm-editor :is(.block-handle, .block-menu, .block-drop)[hidden] { display: none; }
+.cm-editor .block-drop { position: absolute; z-index: 3; inset-inline: var(--xl); height: 2px; background: var(--accent); pointer-events: none; }
+.cm-editor .write-message { position: absolute; z-index: 4; inset-block-start: var(--sm); inset-inline: var(--xxl); padding: var(--sm) var(--md); font: 14px var(--font-ui); color: var(--error); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }

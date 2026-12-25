@@ -52,3 +52,12 @@ describe("the slash menu", () => {
     expect(chosen("text\n/|", "Divider")).toBe("text\n\n---\n|");
   });
 });
+
+describe("table commands", () => {
+  it("offers sorting only inside a table", () => {
+    // A table has bars of its own, so `^` marks the caret here.
+    const at = (marked: string) => slashSource(new CompletionContext(createState(marked.replace("^", "")), marked.indexOf("^"), false));
+    expect(at("| a |\n| - |\n| x /so^ |\n")!.options.map((one) => one.label)).toEqual(["Sort rows A to Z", "Sort rows Z to A"]);
+    expect(at("text /sort^")).toBeNull();
+  });
+});
