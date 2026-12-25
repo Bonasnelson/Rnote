@@ -16,7 +16,11 @@ export function sized(svg: string): string {
   return svg.replace(/^<svg\b[^>]*>/, (root) => {
     const box = /\sviewBox="\s*\S+\s+\S+\s+([\d.]+)\s+([\d.]+)\s*"/.exec(root);
     if (!box) return root;
-    const bare = root.replace(/\s(?:width|height|style)="[^"]*"/g, "");
+    // The rest of the style stays: Mermaid keeps its colours and font there.
+    const bare = root
+      .replace(/\s(?:width|height)="[^"]*"/g, "")
+      .replace(/max-width:[^;"]*;?\s*/g, "")
+      .replace(/\sstyle="\s*"/g, "");
     return bare.replace(/\sviewBox=/, ` width="${box[1]}" height="${box[2]}" viewBox=`);
   });
 }

@@ -8,11 +8,15 @@
 .tok-meta, .tok-invalid { color: color-mix(in oklab, var(--tag-red), light-dark(var(--text), var(--tag-red)) 50%); }
 .cm-editor .cm-foldGutter { color: var(--muted); }
 .cm-editor .cm-gutters { background: none; border: 0; }
+/* In the note, moved in beside the text, clear of the block handle and of list markers. */
+.cm-editor:has(> .write-tools) > .cm-scroller > .cm-gutters { transform: translateX(36px); }
 .cm-editor .cm-foldPlaceholder { background: var(--panel); border-color: var(--border); color: var(--muted); }
-.cm-editor .write-tools { position: absolute; top: var(--sm); right: var(--lg); z-index: 3; display: flex; gap: var(--xs); }
+/* The buttons have a row of their own, so no line of the note runs under them. */
+.cm-editor:has(> .write-tools) > .cm-scroller { margin-top: var(--xl); }
+.cm-editor .write-tools { position: absolute; top: var(--xs); right: var(--lg); z-index: 3; display: flex; gap: var(--xs); }
 .cm-editor .write-tools button { width: auto; height: auto; min-height: 24px; padding: var(--xs) var(--sm); font: 12px var(--font-ui); color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-pill); }
 .cm-editor .write-tools button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--text); }
-.cm-editor .outline { position: absolute; top: 44px; right: var(--lg); z-index: 3; width: min(280px, 60%); max-height: 70%; overflow: auto; display: flex; flex-direction: column; padding: var(--xs); font: 14px var(--font-ui); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
+.cm-editor .outline { position: absolute; top: var(--xl); right: var(--lg); z-index: 3; width: min(280px, 60%); max-height: 70%; overflow: auto; display: flex; flex-direction: column; padding: var(--xs); font: 14px var(--font-ui); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
 .cm-editor .outline[hidden] { display: none; }
 .cm-editor .outline button { flex: none; width: 100%; height: auto; text-align: start; padding-block: var(--xs); background: none; border: 0; border-radius: var(--radius-sm); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cm-editor .outline button:is(:hover, :focus-visible) { background: var(--panel); }
@@ -38,6 +42,11 @@
 .preview .embed { padding: 0 var(--md); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .preview .references { font-size: 0.9em; border-top: 1px solid var(--border); }
 .preview a.cite { text-decoration: none; }
+/* A footnote's number beside its text. */
+:is(.preview, .print-page) .footnote-definition { display: flex; gap: var(--sm); }
+:is(.preview, .print-page) .footnote-definition p { margin-block: 0; }
+/* A message about a diagram is for the screen, not the paper. */
+.print-page .diagram-problem { display: none; }
 /* A second view of the note under the first. */
 .cm-editor .cm-panels { background: var(--surface); color: var(--text); }
 .cm-editor .cm-panels-bottom { border-top: 1px solid var(--border); }

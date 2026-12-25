@@ -39,7 +39,7 @@ class Outline {
     this.button.type = "button";
     this.button.className = "outline-button";
     this.button.textContent = "Contents";
-    this.button.title = "Table of contents (Ctrl+Shift+O)";
+    this.button.title = "Table of contents (Ctrl+Shift+H)";
     this.button.setAttribute("aria-expanded", "false");
     this.button.onclick = () => this.toggle();
     this.list.className = "outline";
@@ -50,6 +50,11 @@ class Outline {
       this.toggle();
       this.view.focus();
     };
+    // Gone once a heading is chosen or the text is pressed; the button closes it itself.
+    this.list.addEventListener("focusout", (event) => {
+      const to = event.relatedTarget as Node | null;
+      if (!this.list.hidden && to !== this.button && !this.list.contains(to)) this.toggle();
+    });
     this.tools.className = "write-tools";
     this.tools.append(this.button);
     for (const { label, title, run } of view.state.facet(tool)) {
@@ -98,5 +103,5 @@ const plugin = ViewPlugin.fromClass(Outline);
 
 export const outline: Extension = [
   plugin,
-  keymap.of([{ key: "Mod-Shift-o", run: (view) => (view.plugin(plugin)?.toggle(), true) }]),
+  keymap.of([{ key: "Mod-Shift-h", run: (view) => (view.plugin(plugin)?.toggle(), true) }]),
 ];

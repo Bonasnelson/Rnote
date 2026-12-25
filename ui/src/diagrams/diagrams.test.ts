@@ -31,6 +31,11 @@ describe("sized", () => {
     );
     expect(sized("<svg><g/></svg>")).toBe("<svg><g/></svg>");
   });
+  test("the colours kept in its style stay, without them it draws black", () => {
+    expect(sized('<svg width="100%" style="--_l:#333; max-width: 9px; --_bg:white" viewBox="0 0 2 3"></svg>')).toBe(
+      '<svg style="--_l:#333; --_bg:white" width="2" height="3" viewBox="0 0 2 3"></svg>',
+    );
+  });
 });
 
 describe("dataUrl", () => {

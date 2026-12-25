@@ -125,7 +125,7 @@ function apply(view: EditorView, make: Change, index?: number) {
 const actions: [label: string, keys: string, make: Change][] = [
   ["Move up", "Ctrl+Shift+Up", up],
   ["Move down", "Ctrl+Shift+Down", down],
-  ["Duplicate", "Ctrl+Shift+D", duplicated],
+  ["Duplicate", "Ctrl+Shift+J", duplicated],
   ["Delete block", "", removed],
 ];
 
@@ -312,6 +312,6 @@ export const blockEditing: Extension = [
   keymap.of([
     { key: "Mod-Shift-ArrowUp", run: (view) => apply(view, up) },
     { key: "Mod-Shift-ArrowDown", run: (view) => apply(view, down) },
-    { key: "Mod-Shift-d", run: (view) => apply(view, duplicated) },
+    { key: "Mod-Shift-j", run: (view) => apply(view, duplicated) },
   ]),
 ];
