@@ -13,6 +13,7 @@ import type { Query } from "../../../contract/types/Query";
 import type { QueryResult } from "../../../contract/types/QueryResult";
 import type { Record as Row } from "../../../contract/types/Record";
 import type { Results } from "../../../contract/types/Results";
+import type { SavedSearch } from "../../../contract/types/SavedSearch";
 import type { View } from "../../../contract/types/View";
 import type { Args, Command } from "./engine";
 
@@ -394,6 +395,10 @@ export function databaseCalls(notes: Notes) {
     return text;
   }
 
+  let searches: SavedSearch[] = [];
+  let searchesVersion = "";
+  const searchList = () => ({ searches, version: searchesVersion, problem: null });
+
   const ruleList = () => ({ rules, version: rulesVersion, problem: null });
 
   return {
@@ -425,6 +430,14 @@ export function databaseCalls(notes: Notes) {
       if (boards) dashboards = structuredClone(boards);
       viewsVersion = notes.version(JSON.stringify(views));
       return viewList();
+    },
+    searches: () => searchList(),
+    save_searches: ({ searches: next, baseVersion }: Args<"save_searches">) => {
+      names(next.map((search) => search.name));
+      if (baseVersion !== searchesVersion) reject({ kind: "conflict", version: searchesVersion, theirCopy: null });
+      searches = structuredClone(next);
+      searchesVersion = notes.version(JSON.stringify(searches));
+      return searchList();
     },
     create_record: ({ noteType, path, values, today }: Args<"create_record">) => {
       const kind = typeNamed(noteType);

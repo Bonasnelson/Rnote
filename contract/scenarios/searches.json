@@ -1,0 +1,48 @@
+{
+  "name": "searches",
+  "phase": 4,
+  "folder": { "files": { "a.md": "Text.\n" } },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    {
+      "call": {
+        "request": { "command": "searches", "args": {} },
+        "ok": { "searches": [], "version": "", "problem": null }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_searches",
+          "args": { "searches": [{ "name": "Invoices", "query": "invoice 2026" }], "baseVersion": "" }
+        },
+        "capture": { "v": "version" },
+        "ok": { "searches": [{ "name": "Invoices", "query": "invoice 2026" }] }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "save_searches", "args": { "searches": [], "baseVersion": "" } },
+        "error": { "kind": "conflict" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "save_searches",
+          "args": {
+            "searches": [{ "name": "Twice", "query": "a" }, { "name": "twice", "query": "b" }],
+            "baseVersion": "$v"
+          }
+        },
+        "error": { "kind": "other" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "searches", "args": {} },
+        "ok": { "searches": [{ "name": "Invoices", "query": "invoice 2026" }] }
+      }
+    }
+  ]
+}

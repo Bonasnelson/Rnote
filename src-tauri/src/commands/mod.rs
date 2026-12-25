@@ -85,6 +85,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         query,
         views,
         save_views,
+        searches,
+        save_searches,
         automations,
         save_automations,
         create_record,
@@ -374,6 +376,20 @@ async fn query(
 #[tauri::command]
 async fn views(app: AppHandle) -> Result<ViewList, EngineError> {
     lock(&engine(&app)?).views()
+}
+
+#[tauri::command]
+async fn searches(app: AppHandle) -> Result<SearchList, EngineError> {
+    lock(&engine(&app)?).searches()
+}
+
+#[tauri::command]
+async fn save_searches(
+    app: AppHandle,
+    searches: Vec<SavedSearch>,
+    base_version: String,
+) -> Result<SearchList, EngineError> {
+    lock(&engine(&app)?).save_searches(&searches, &base_version)
 }
 
 #[tauri::command]

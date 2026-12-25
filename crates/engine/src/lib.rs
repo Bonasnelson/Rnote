@@ -32,6 +32,7 @@ mod rename_tests;
 mod render;
 pub mod scan;
 mod search;
+mod searches;
 mod single;
 mod store;
 mod tags;

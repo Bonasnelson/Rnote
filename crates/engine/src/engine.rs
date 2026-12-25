@@ -13,7 +13,7 @@ use crate::{
     media, note, ocr, query, recovery,
     recovery::Recovery,
     recycle::recycle,
-    relate, rename, render, scan, single, store, task, types, views,
+    relate, rename, render, scan, searches, single, store, task, types, views,
     watch::{Watch, notifier},
     write,
 };
@@ -758,6 +758,14 @@ impl Engine {
         self.within(|open| views::save(&open.folder, views, dashboards, base))
     }
 
+    pub fn searches(&mut self) -> Answer<SearchList> {
+        self.within(|open| searches::load(&open.folder))
+    }
+
+    pub fn save_searches(&mut self, list: &[SavedSearch], base: &str) -> Answer<SearchList> {
+        self.within(|open| searches::save(&open.folder, list, base))
+    }
+
     /// A new note with its type, the values and the type's template.
     pub fn create_record(
         &mut self,
@@ -1032,6 +1040,11 @@ mod tests {
                 change,
                 today,
             } => value(engine.set_task(&path, line, &raw, &change, &today)),
+            Call::Searches {} => value(engine.searches()),
+            Call::SaveSearches {
+                searches,
+                base_version,
+            } => value(engine.save_searches(&searches, &base_version)),
             Call::IndexState {} => value(engine.index_state()),
             Call::RebuildIndex {} => value(engine.rebuild_index()),
             Call::Search { query, limit } => value(engine.search(&query, limit)),

@@ -6,6 +6,7 @@ import type { Automation } from "./Automation";
 import type { Dashboard } from "./Dashboard";
 import type { NoteType } from "./NoteType";
 import type { Query } from "./Query";
+import type { SavedSearch } from "./SavedSearch";
 import type { TaskChange } from "./TaskChange";
 import type { View } from "./View";
 
@@ -16,4 +17,4 @@ export type Call = { "command": "open_folder", "args": { path: string, } } | { "
 /**
  * Left out, the saved dashboards stay.
  */
-dashboards?: Array<Dashboard>, baseVersion: string, } } | { "command": "automations", "args": Record<symbol, never> } | { "command": "save_automations", "args": { rules: Array<Automation>, baseVersion: string, } } | { "command": "create_record", "args": { noteType: string, path: string, values: Array<Assignment>, today: string, } } | { "command": "set_property", "args": { path: string, name: string, value: string | null, baseVersion: string | null, today: string, } } | { "command": "search", "args": { query: string, limit: number, } } | { "command": "index_state", "args": Record<symbol, never> } | { "command": "rebuild_index", "args": Record<symbol, never> };
+dashboards?: Array<Dashboard>, baseVersion: string, } } | { "command": "automations", "args": Record<symbol, never> } | { "command": "save_automations", "args": { rules: Array<Automation>, baseVersion: string, } } | { "command": "create_record", "args": { noteType: string, path: string, values: Array<Assignment>, today: string, } } | { "command": "set_property", "args": { path: string, name: string, value: string | null, baseVersion: string | null, today: string, } } | { "command": "search", "args": { query: string, limit: number, } } | { "command": "searches", "args": Record<symbol, never> } | { "command": "save_searches", "args": { searches: Array<SavedSearch>, baseVersion: string, } } | { "command": "index_state", "args": Record<symbol, never> } | { "command": "rebuild_index", "args": Record<symbol, never> };

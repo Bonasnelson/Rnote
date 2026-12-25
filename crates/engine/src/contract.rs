@@ -552,6 +552,21 @@ pub struct ViewList {
     pub problem: Option<String>,
 }
 
+/// A search kept under a name, to run again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct SavedSearch {
+    pub name: String,
+    pub query: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct SearchList {
+    pub searches: Vec<SavedSearch>,
+    pub version: String,
+    pub problem: Option<String>,
+}
+
 /// A property and the value to give it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
@@ -966,6 +981,12 @@ pub enum Call {
         query: String,
         limit: u32,
     },
+    Searches {},
+    /// `base_version` is the one `searches` answered.
+    SaveSearches {
+        searches: Vec<SavedSearch>,
+        base_version: String,
+    },
     IndexState {},
     RebuildIndex {},
 }
@@ -1047,6 +1068,8 @@ pub struct Results {
     pub create_record: NoteVersion,
     pub set_property: Note,
     pub search: SearchResults,
+    pub searches: SearchList,
+    pub save_searches: SearchList,
     pub index_state: IndexState,
     pub rebuild_index: (),
 }
