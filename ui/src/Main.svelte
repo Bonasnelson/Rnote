@@ -52,6 +52,8 @@
   import { setCell } from "./views/cell";
   import { createTypes } from "./types/store";
   import TypeEditor from "./types/TypeEditor.svelte";
+  import RuleEditor from "./automations/RuleEditor.svelte";
+  import { createRules } from "./automations/store";
   import { dashboardName, dashboardTab, isDashboard, isView, viewName, viewTab } from "./views/logic";
   import Dashboard from "./views/Dashboard.svelte";
   import NewDashboard from "./views/NewDashboard.svelte";
@@ -262,6 +264,14 @@
   const typeStore = createTypes(engine);
   const savedTypes = typeStore.state;
   let typing = $state(false);
+  // svelte-ignore state_referenced_locally
+  const ruleStore = createRules(engine);
+  let automating = $state(false);
+  function editRules() {
+    if (library.status !== "ready") return;
+    automating = true;
+    void ruleStore.load(library.path);
+  }
   function editTypes() {
     if (library.status !== "ready") return;
     typing = true;
@@ -1155,6 +1165,7 @@
     { label: "New view", icon: icons.table, run: () => void (makingView = library.status === "ready") },
     { label: "New dashboard", icon: icons.table, run: () => void (makingDashboard = library.status === "ready") },
     { label: "Note types", icon: icons.list, run: editTypes },
+    { label: "Automation", icon: icons.list, run: editRules },
     { label: "Clip web page", icon: icons.clip, run: () => library.status === "ready" && clipper.show() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
     { label: "Open file", icon: icons.openFile, keys: "Ctrl+O", run: () => void openFile() },
@@ -1520,6 +1531,10 @@
   <TypeEditor store={typeStore} onclose={() => (typing = false)} />
 {/if}
 
+{#if automating}
+  <RuleEditor store={ruleStore} onclose={() => (automating = false)} />
+{/if}
+
 {#if makingDashboard}
   <NewDashboard store={viewStore} onmade={(name) => void openNote(dashboardTab(name))} onclose={() => (makingDashboard = false)} />
 {/if}
@@ -1546,7 +1561,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Clip web page" && c.label !== "Note types")))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if clip.open}
   <ClipPage {clip} onclip={(address, wholePage) => void clipper.start(address, wholePage)} onclose={clipper.hide} />
