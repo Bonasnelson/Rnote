@@ -1,5 +1,7 @@
 // What the page adds to the preview the engine drew: coloured code, working
-// footnote and citation links, and a filter over tables.
+// footnote and citation links, a filter over tables, diagrams and printing.
+import { drawDiagrams } from "../diagrams/diagrams";
+import { offerPrint } from "../diagrams/print";
 import { colour } from "./code";
 
 function colourBlocks(host: HTMLElement) {
@@ -72,4 +74,6 @@ export function enhance(host: HTMLElement) {
   footnoteLinks(host);
   citeLinks(host);
   tableFilters(host);
+  drawDiagrams(host);
+  offerPrint(host);
 }

@@ -18,6 +18,7 @@ fn data_dir(given: Option<OsString>, base: PathBuf) -> PathBuf {
 fn main() {
     let engine_commands = commands::handler();
     let session_commands = session::handler();
+    let plantuml_commands = commands::plantuml::handler();
     tauri::Builder::default()
         // Registered first so a second start does nothing but focus this window.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -40,6 +41,8 @@ fn main() {
         .invoke_handler(move |invoke| {
             if invoke.message.command().starts_with("session_") {
                 session_commands(invoke)
+            } else if invoke.message.command().starts_with("plantuml_") {
+                plantuml_commands(invoke)
             } else {
                 engine_commands(invoke)
             }

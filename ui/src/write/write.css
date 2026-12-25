@@ -52,4 +52,22 @@ dialog.compare input[type="checkbox"] { width: auto; height: auto; }
 dialog.compare button { width: auto; }
 dialog.compare .compare-body { flex: 1; min-height: 0; overflow: auto; font: 14px/1.6 var(--font-code); }
 dialog.compare.plain :is(.cm-changedLine, .cm-changedText, .cm-deletedChunk, .cm-changedLineGutter) { background: none; }
+/* Diagrams are pictures on a light card, in either theme. */
+.preview .diagram { margin: var(--md) 0; }
+.preview .diagram img { padding: var(--sm); background: white; }
+.preview .diagram-problem { font: 12px var(--font-ui); color: var(--error); }
+.preview .print-button { float: right; width: auto; height: auto; margin: 0 0 var(--sm) var(--sm); padding: var(--xs) var(--sm); font: 12px var(--font-ui); color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-pill); }
+.preview .print-button:is(:hover, :focus-visible) { color: var(--text); }
+/* Printing shows the copy of the preview and nothing else, on white paper. */
+.print-page { display: none; }
+@media print {
+  :root { color-scheme: light !important; }
+  html, body { height: auto !important; overflow: visible !important; background: white !important; }
+  body > :not(.print-page) { display: none !important; }
+  .print-page { display: block; color: var(--text); }
+  .print-page .preview { position: static !important; overflow: visible !important; padding: 0 !important; animation: none !important; }
+  .print-page :is(.print-button, .table-filter, button) { display: none !important; }
+  .print-page :is(pre, table, figure, img) { break-inside: avoid; }
+  .print-page pre { white-space: pre-wrap; }
+}
 

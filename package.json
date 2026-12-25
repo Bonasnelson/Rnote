@@ -25,6 +25,7 @@
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-opener": "2.7.3",
+    "mermaid": "^13.0.0",
     "pdfjs-dist": "6.5.438",
     "svelte": "5.63.0"
   },

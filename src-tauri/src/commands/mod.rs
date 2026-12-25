@@ -7,6 +7,7 @@ mod calendar;
 mod clipper;
 mod fetch;
 mod media;
+pub(crate) mod plantuml;
 mod remind;
 mod words;
 
