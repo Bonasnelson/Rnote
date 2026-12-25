@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { changeFor, linkAtEnd, type Taken } from "../ai/logic";
   import { completionStatus } from "@codemirror/autocomplete";
 import { isolateHistory, redo, undo } from "@codemirror/commands";
   import { EditorState, type Text } from "@codemirror/state";
@@ -208,11 +209,29 @@ import { finder, setFind, type Query } from "./find";
     applyFormat(view, what);
     view.focus();
   };
+  /** What is selected now, to be changed later if the note has not changed by then. */
+  export function take(): Taken | undefined {
+    if (!view || shelf.current === undefined) return;
+    const { from, to } = view.state.selection.main;
+    return { at: shelf.current, doc: view.state.doc, from, to, text: view.state.sliceDoc(from, to) };
+  }
+  export function applyAnswer(taken: Taken, text: string, how: "replace" | "below") {
+    if (!view || readOnly || shelf.current !== taken.at) return false;
+    const spec = changeFor(view.state, taken, text, how);
+    if (spec) view.dispatch(spec);
+    return !!spec;
+  }
+  export function addLink(at: string, target: string) {
+    if (!view || readOnly || shelf.current !== at) return false;
+    view.dispatch(linkAtEnd(view.state, target));
+    return true;
+  }
   export function tag(how: "add" | "remove", name: string) {
     const spec = view && (how === "add" ? addTag : removeTag)(view.state, name);
     if (spec) view!.dispatch(spec);
     // Where one Ctrl+Z takes it back.
     view?.focus();
+    return !!spec;
   }
   export const rename = (from: string, to: string) => shelf.rename(from, to);
   export const zoomBy = (how: "in" | "out" | "reset") => onzoom(zoomed(zoom, how));

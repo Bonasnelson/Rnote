@@ -54,6 +54,8 @@
   import TypeEditor from "./types/TypeEditor.svelte";
   import RuleEditor from "./automations/RuleEditor.svelte";
   import { createRules } from "./automations/store";
+  import AiPanel, { type Job } from "./ai/AiPanel.svelte";
+  import { createAi } from "./ai/store";
   import { dashboardName, dashboardTab, isDashboard, isView, viewName, viewTab } from "./views/logic";
   import Dashboard from "./views/Dashboard.svelte";
   import NewDashboard from "./views/NewDashboard.svelte";
@@ -267,6 +269,11 @@
   // svelte-ignore state_referenced_locally
   const ruleStore = createRules(engine);
   let automating = $state(false);
+  // svelte-ignore state_referenced_locally
+  const aiStore = createAi(engine);
+  const aiState = aiStore.state;
+  void aiStore.load();
+  let asking = $state.raw<Job>();
   function editRules() {
     if (library.status !== "ready") return;
     automating = true;
@@ -1157,6 +1164,26 @@
     }
   }
 
+  function aiEdit(action: "summarise" | "rewrite") {
+    edit((to) => {
+      const taken = to.take();
+      if (taken) asking = { kind: "edit", action, text: taken.text, accept: (text, how) => to.applyAnswer(taken, text, how) };
+    });
+  }
+  function aiSuggest() {
+    const at = tabs.active;
+    if (!at || !linksOf) return;
+    asking = {
+      kind: "suggest",
+      path: linksOf,
+      text: textOf(at),
+      link: (target) => !!editor?.addLink(at, target),
+      tag: (name) => tabs.active === at && !locked && !!editor?.tag("add", name),
+    };
+  }
+  /** Shown only while the AI is on. */
+  const aiLabels = ["Summarise selection", "Rewrite selection", "Suggest links and tags", "Ask my notes"];
+
   const commands: Command[] = [
     { label: "New note", icon: icons.compose, keys: "Ctrl+N", run: newDraft },
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
@@ -1172,6 +1199,10 @@
     { label: "Open folder", icon: icons.folder, keys: "Ctrl+Shift+O", run: () => choose() },
     { label: "Go to note", icon: icons.goTo, keys: "Ctrl+P", run: () => (switching = library.status === "ready" || library.status === "lost") },
     { label: "Search all notes", icon: icons.search, keys: "Ctrl+Shift+F", run: () => void search() },
+    { label: "Summarise selection", icon: icons.compose, run: () => aiEdit("summarise") },
+    { label: "Rewrite selection", icon: icons.compose, run: () => aiEdit("rewrite") },
+    { label: "Suggest links and tags", icon: icons.link, run: aiSuggest },
+    { label: "Ask my notes", icon: icons.search, run: () => void (asking = { kind: "ask", open: (at) => void openNote(at) }) },
     { label: "Settings", icon: icons.settings, keys: "Ctrl+,", run: () => (settings = true) },
     { label: "History", icon: icons.history, run: () => void showHistory(meant()) },
     { label: "Rename note", icon: icons.rename, keys: "F2", run: () => void change(renameNote, meant()) },
@@ -1561,7 +1592,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")) && (!aiLabels.includes(c.label) || (!!$aiState.settings && $aiState.settings.provider !== "off" && (c.label === "Ask my notes" ? library.status === "ready" : c.label === "Suggest links and tags" ? !!linksOf && !locked : !!active?.note && !previewed && !locked))))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if clip.open}
   <ClipPage {clip} onclip={(address, wholePage) => void clipper.start(address, wholePage)} onclose={clipper.hide} />
@@ -1594,8 +1625,13 @@
   />
 {/if}
 
+{#if asking}
+  <AiPanel {engine} job={asking} onclose={() => (asking = undefined)} />
+{/if}
+
 {#if settings}
   <Settings
+    ai={aiStore}
     theme={look.theme}
     folder={path}
     ontheme={pickTheme}

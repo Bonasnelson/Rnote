@@ -1,9 +1,12 @@
 <script lang="ts">
+  import AiSettings from "../ai/AiSettings.svelte";
+  import type { AiStore } from "../ai/store";
   import type { Theme } from "../start/shell";
   import Floating from "../theme/Floating.svelte";
   import { icons } from "../theme/icons";
 
-  let { theme, folder, ontheme, onchoose, onclose }: {
+  let { theme, folder, ai, ontheme, onchoose, onclose }: {
+    ai: AiStore;
     theme: Theme;
     folder: string | null;
     ontheme: (theme: Theme) => void;
@@ -43,6 +46,7 @@
         }}>{folder ? "Change folder" : "Open folder"}</button
       >
     </div>
+    <AiSettings store={ai} />
     <div class="actions">
       <button class="action primary" onclick={close}>Done</button>
     </div>
