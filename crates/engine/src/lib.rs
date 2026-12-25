@@ -34,6 +34,7 @@ mod render;
 pub mod scan;
 mod search;
 mod searches;
+mod sheet;
 mod single;
 mod store;
 mod tags;

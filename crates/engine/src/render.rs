@@ -9,9 +9,11 @@ use pulldown_latex::{
 };
 
 use crate::{
+    clip,
     contract::{LinkStatus, Resolved},
     links,
     media::Kind,
+    sheet,
 };
 
 /// `text` has `\n` line ends. `resolve` says where a wiki link leads (none to
@@ -28,14 +30,48 @@ pub(crate) fn render(
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_WIKILINKS
-        | Options::ENABLE_MATH;
+        | Options::ENABLE_MATH
+        | Options::ENABLE_FOOTNOTES;
+    let body = &text[links::body_start(text)..];
     let mut events = Vec::new();
+    // The open table: its rows of cells, the heading first. A cell is what is
+    // written in it and where its drawn events are.
+    let mut table: Vec<Vec<(&str, usize, usize)>> = Vec::new();
     // For each open link or image: the text that closes it (`None` for the
     // parser's own end of a link), where its label starts, and the address to
     // show if the label is empty.
     let mut open: Vec<(Option<&str>, usize, Option<CowStr>)> = Vec::new();
-    for event in Parser::new_ext(&text[links::body_start(text)..], options) {
+    for (event, range) in Parser::new_ext(body, options).into_offset_iter() {
         let event = match event {
+            Event::Start(Tag::TableHead | Tag::TableRow) => {
+                table.push(Vec::new());
+                event
+            }
+            Event::Start(Tag::TableCell) => {
+                if let Some(row) = table.last_mut() {
+                    let written = body[range].trim_matches(['|', ' ', '\t']);
+                    row.push((written, events.len() + 1, 0));
+                }
+                event
+            }
+            Event::End(TagEnd::TableCell) => {
+                if let Some(cell) = table.last_mut().and_then(|row| row.last_mut()) {
+                    cell.2 = events.len();
+                }
+                event
+            }
+            Event::End(TagEnd::Table) => {
+                work_out(&mut events, &std::mem::take(&mut table));
+                event
+            }
+            // A diagram the app drew, written into the text of an export. As an
+            // image it runs and loads nothing.
+            Event::Start(Tag::Image { ref dest_url, .. })
+                if dest_url.starts_with("data:image/svg+xml;base64,") =>
+            {
+                open.push((None, events.len() + 1, None));
+                event
+            }
             // Written HTML is shown, not obeyed.
             Event::Html(text) | Event::InlineHtml(text) => Event::Text(text),
             Event::Start(Tag::HtmlBlock) => Event::Html("<pre>".into()),
@@ -124,7 +160,65 @@ pub(crate) fn render(
         events.push(event);
     }
     let mut page = String::new();
-    html::push_html(&mut page, events.into_iter());
+    html::push_html(&mut page, footnotes_last(events).into_iter());
+    page
+}
+
+/// Puts values where a finished table's formulas were.
+fn work_out(events: &mut Vec<Event>, table: &[Vec<(&str, usize, usize)>]) {
+    let Some((head, rows)) = table.split_first() else {
+        return;
+    };
+    let written = |row: &[(&str, usize, usize)]| -> Vec<String> {
+        row.iter().map(|cell| cell.0.to_owned()).collect()
+    };
+    let rows_written: Vec<_> = rows.iter().map(|row| written(row)).collect();
+    // From the last cell back, so that the places before it stay right.
+    for (row, column, value) in sheet::work(&written(head), &rows_written, &clip::today())
+        .into_iter()
+        .rev()
+    {
+        let (_, from, to) = rows[row][column];
+        events.splice(from..to, [Event::Text(value.into())]);
+    }
+}
+
+/// Footnote texts, wherever they are written, moved to the end in the order
+/// they are cited.
+fn footnotes_last(events: Vec<Event>) -> Vec<Event> {
+    let mut page = Vec::with_capacity(events.len());
+    let mut notes: Vec<(CowStr, Vec<Event>)> = Vec::new();
+    let mut cited: Vec<CowStr> = Vec::new();
+    let mut inside = false;
+    for event in events {
+        match &event {
+            Event::Start(Tag::FootnoteDefinition(label)) => {
+                notes.push((label.clone(), Vec::new()));
+                inside = true;
+            }
+            Event::FootnoteReference(label) if !inside => cited.push(label.clone()),
+            _ => {}
+        }
+        let end = matches!(event, Event::End(TagEnd::FootnoteDefinition));
+        match notes.last_mut() {
+            Some(note) if inside => note.1.push(event),
+            _ => page.push(event),
+        }
+        inside &= !end;
+    }
+    if notes.is_empty() {
+        return page;
+    }
+    // Uncited ones stay, after the others.
+    notes.sort_by_key(|(label, _)| {
+        let place = cited.iter().position(|one| one == label);
+        place.unwrap_or(usize::MAX)
+    });
+    page.push(Event::Html(
+        "<section class=\"footnotes\">\n<hr />\n".into(),
+    ));
+    page.extend(notes.into_iter().flat_map(|note| note.1));
+    page.push(Event::Html("</section>\n".into()));
     page
 }
 
@@ -210,6 +304,9 @@ pre { overflow-x: auto; padding: 0.75em; border: 1px solid #8886; }
 table { border-collapse: collapse; }
 th, td { border: 1px solid #8886; padding: 0.25em 0.6em; text-align: left; }
 blockquote { margin-left: 0; padding-left: 1.5em; opacity: 0.8; }
+.footnotes { font-size: 0.9em; }
+.footnote-definition { display: flex; gap: 0.6em; }
+.footnote-definition p { margin: 0.2em 0; }
 ";
 
 fn is_web(address: &str) -> bool {
@@ -308,6 +405,58 @@ mod tests {
                 assert!(!shown.contains(never), "{never} is in {shown}");
             }
         }
+    }
+
+    #[test]
+    fn footnotes_are_gathered_at_the_end_in_the_order_they_are_cited() {
+        let shown = page("[^b]: Second.\n[^a]: First.\n\nText[^a] and more[^b].\n\nAfter.");
+        let at = |part: &str| {
+            shown
+                .find(part)
+                .unwrap_or_else(|| panic!("{part} in {shown}"))
+        };
+        assert!(at("After.") < at("<section class=\"footnotes\">"));
+        assert!(at("First.") < at("Second."));
+        holds(
+            &shown,
+            &["<sup class=\"footnote-reference\"><a href=\"#a\">1</a>"],
+        );
+        assert!(!page("No notes.").contains("footnotes"));
+        assert!(!page("x[^\"><img src=y>]\n\n[^\"><img src=y>]: z").contains("<img"));
+    }
+
+    #[test]
+    fn a_formula_in_a_table_shows_its_value_and_the_text_stays_if_it_cannot() {
+        let shown = page(
+            "| Item | Price | Qty | Cost |\n|---|---|---|---|\n| a | 2.5 | 4 | ={Price}*{Qty}*1 |\n\
+             | b | 3 | 2 | ={price}*{qty} |\n| Total | =sum(Price) | =max(Qty) | =sum(Cost) |\n\
+             | bad | ={Nope}*2 | =sum(Gone) | =1+ |",
+        );
+        holds(
+            &shown,
+            &[
+                "<td>10</td>",
+                "<td>6</td>",
+                "<td>5.5</td>",
+                "<td>4</td>",
+                "<td>16</td>",
+                "<td>={Nope}*2</td>",
+                "<td>=sum(Gone)</td>",
+                "<td>=1+</td>",
+            ],
+        );
+        // Outside a table it is only text.
+        assert_eq!(page("=1+1"), "<p>=1+1</p>\n");
+    }
+
+    #[test]
+    fn a_drawn_picture_written_in_the_text_is_kept() {
+        let shown = page("![flow](data:image/svg+xml;base64,PHN2Zy8+)");
+        holds(
+            &shown,
+            &["<img src=\"data:image/svg+xml;base64,PHN2Zy8+\" alt=\"flow\""],
+        );
+        assert!(!page("![x](data:text/html;base64,PHA+)").contains("<img"));
     }
 
     fn holds(page: &str, parts: &[&str]) {
