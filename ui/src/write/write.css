@@ -26,3 +26,8 @@
 .cm-editor :is(.block-handle, .block-menu, .block-drop)[hidden] { display: none; }
 .cm-editor .block-drop { position: absolute; z-index: 3; inset-inline: var(--xl); height: 2px; background: var(--accent); pointer-events: none; }
 .cm-editor .write-message { position: absolute; z-index: 4; inset-block-start: var(--sm); inset-inline: var(--xxl); padding: var(--sm) var(--md); font: 14px var(--font-ui); color: var(--error); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
+/* The formula under the caret, drawn. */
+.cm-editor .cm-tooltip:has(.formula-popup) { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow); }
+.cm-editor .formula-popup { max-width: min(520px, 80vw); overflow: auto; padding: var(--xs) var(--md); font-size: 16px; color: var(--text); }
+.cm-editor .formula-popup:empty { display: none; }
+.cm-editor .formula-popup p { margin: 0; }
