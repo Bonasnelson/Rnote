@@ -31,3 +31,9 @@
 .cm-editor .formula-popup { max-width: min(520px, 80vw); overflow: auto; padding: var(--xs) var(--md); font-size: 16px; color: var(--text); }
 .cm-editor .formula-popup:empty { display: none; }
 .cm-editor .formula-popup p { margin: 0; }
+/* What the preview adds round tables, embedded sections and citations. */
+.preview .table-filter { display: flex; align-items: center; gap: var(--sm); margin-bottom: var(--xs); font: 12px var(--font-ui); color: var(--muted); }
+.preview .table-filter input { width: min(220px, 100%); height: 28px; font: 14px var(--font-ui); }
+.preview .embed { padding: 0 var(--md); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.preview .references { font-size: 0.9em; border-top: 1px solid var(--border); }
+.preview a.cite { text-decoration: none; }
