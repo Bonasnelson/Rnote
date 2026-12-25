@@ -61,6 +61,40 @@
         "request": {
           "command": "set_task",
           "args": {
+            "path": "a.md",
+            "line": 2,
+            "raw": "- [x] rent 🔁 every month 📅 2027-01-31 ✅ 2026-12-24",
+            "change": { "kind": "done", "done": false },
+            "today": "2026-12-24"
+          }
+        },
+        "ok": {
+          "text": "- [ ] rent 🔁 every month 📅 2027-02-28\n- [ ] rent 🔁 every month 📅 2027-01-31\n- [ ] sign 🆔 s1\n- [ ] send ⛔ s1\n"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_task",
+          "args": {
+            "path": "a.md",
+            "line": 2,
+            "raw": "- [ ] rent 🔁 every month 📅 2027-01-31",
+            "change": { "kind": "done", "done": true },
+            "today": "2026-12-24"
+          }
+        },
+        "ok": {
+          "text": "- [ ] rent 🔁 every month 📅 2027-02-28\n- [x] rent 🔁 every month 📅 2027-01-31 ✅ 2026-12-24\n- [ ] sign 🆔 s1\n- [ ] send ⛔ s1\n"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_task",
+          "args": {
             "path": "b.md",
             "line": 1,
             "raw": "- [ ] file",
