@@ -13,6 +13,7 @@ pub mod folder;
 mod formula;
 mod graph;
 mod history;
+pub mod ical;
 mod image;
 mod index;
 pub mod ink;

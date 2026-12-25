@@ -33,6 +33,14 @@ pub(crate) fn days(value: &str) -> Option<i64> {
 
 /// The day that many days after 1970-01-01, within the years 0 to 9999.
 pub(crate) fn written(days: i64) -> Option<String> {
+    let (year, month, day) = civil(days)?;
+    (0..=9999)
+        .contains(&year)
+        .then(|| format!("{year:04}-{month:02}-{day:02}"))
+}
+
+/// Year, month and day of the day that many days after 1970-01-01.
+pub(crate) fn civil(days: i64) -> Option<(i64, i64, i64)> {
     let shifted = days.checked_add(719_468)?;
     let era = shifted.div_euclid(146_097);
     let of_era = shifted - era * 146_097;
@@ -41,10 +49,7 @@ pub(crate) fn written(days: i64) -> Option<String> {
     let march = (5 * of_year + 2) / 153;
     let day = of_year - (153 * march + 2) / 5 + 1;
     let month = if march < 10 { march + 3 } else { march - 9 };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (0..=9999)
-        .contains(&year)
-        .then(|| format!("{year:04}-{month:02}-{day:02}"))
+    Some((year_of_era + era * 400 + i64::from(month <= 2), month, day))
 }
 
 /// `value` as a day, with `today`, `today+N` and `today-N` worked out.

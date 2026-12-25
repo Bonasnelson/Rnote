@@ -85,6 +85,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
   const recovery = new Map<string, Recovery>();
   // The fake calls no model: it answers from the files it holds.
   const ai = { provider: "off" as "off" | "local" | "cloud", localModel: "", cloudModel: "", hasKey: false };
+  let hasCalendar = false;
   const aiOn = () => {
     const off = (message: string) => reject({ kind: "other", message });
     if (ai.provider === "off") off("AI is turned off. Turn it on in the AI settings.");
@@ -320,6 +321,20 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       for (let n = 2; find(name) !== undefined; n++) name = `${host} ${n}.md`;
       return add(name, `---\nsource: '${url.trim()}'\n---\n\nClipped page.\n`);
     },
+    calendar_link: ({ link }) => {
+      const given = link.trim();
+      if (given && !/^(https|webcal):\/\/\S+$/i.test(given))
+        return reject({ kind: "other", message: "Paste the private calendar address. It starts with https:// or webcal://." });
+      hasCalendar = given !== "";
+      return { linked: hasCalendar, events: [], problem: null };
+    },
+    calendar_events: ({ from }) => ({
+      linked: hasCalendar,
+      events: hasCalendar
+        ? [{ uid: "1", title: "Stand-up", start: `${from}T09:00`, end: `${from}T09:15`, location: "", attendees: ["Sam"] }]
+        : [],
+      problem: null,
+    }),
     ai_settings: () => ({ ...ai }),
     ai_configure: ({ provider, localModel, cloudModel, key }) => {
       Object.assign(ai, { provider, localModel, cloudModel });

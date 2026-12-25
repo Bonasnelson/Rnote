@@ -5,6 +5,7 @@ import type { AiSuggestions } from "./AiSuggestions";
 import type { AiText } from "./AiText";
 import type { AutomationList } from "./AutomationList";
 import type { Backlink } from "./Backlink";
+import type { Calendar } from "./Calendar";
 import type { Chosen } from "./Chosen";
 import type { Counted } from "./Counted";
 import type { Entry } from "./Entry";
@@ -70,4 +71,4 @@ note_tags: Counted<Array<NoteTags>>, note_types: TypeList, save_note_types: Type
 /**
  * Every note of a defined type, by path.
  */
-records: Counted<Array<Record>>, tasks: Counted<Array<Task>>, set_task: Note, query: Counted<QueryResult>, views: ViewList, save_views: ViewList, automations: AutomationList, save_automations: AutomationList, create_record: NoteVersion, set_property: Note, search: SearchResults, searches: SearchList, save_searches: SearchList, index_state: IndexState, rebuild_index: null, };
+records: Counted<Array<Record>>, tasks: Counted<Array<Task>>, set_task: Note, query: Counted<QueryResult>, views: ViewList, save_views: ViewList, automations: AutomationList, save_automations: AutomationList, create_record: NoteVersion, set_property: Note, search: SearchResults, searches: SearchList, save_searches: SearchList, calendar_link: Calendar, calendar_events: Calendar, index_state: IndexState, rebuild_index: null, };

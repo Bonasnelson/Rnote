@@ -3,6 +3,7 @@
 
 mod ai;
 mod ai_key;
+mod calendar;
 mod clipper;
 mod fetch;
 mod media;
@@ -87,6 +88,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         save_views,
         searches,
         save_searches,
+        calendar_link,
+        calendar_events,
         automations,
         save_automations,
         create_record,
@@ -390,6 +393,21 @@ async fn save_searches(
     base_version: String,
 ) -> Result<SearchList, EngineError> {
     lock(&engine(&app)?).save_searches(&searches, &base_version)
+}
+
+#[tauri::command]
+async fn calendar_link(app: AppHandle, link: String) -> Result<Calendar, EngineError> {
+    calendar::link(&app, &link).await
+}
+
+#[tauri::command]
+async fn calendar_events(
+    app: AppHandle,
+    from: String,
+    to: String,
+    refresh: bool,
+) -> Result<Calendar, EngineError> {
+    calendar::events(&app, &from, &to, refresh).await
 }
 
 #[tauri::command]

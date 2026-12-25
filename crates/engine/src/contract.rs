@@ -567,6 +567,28 @@ pub struct SearchList {
     pub problem: Option<String>,
 }
 
+/// One event of the linked calendar. `start` and `end` are a day
+/// (`YYYY-MM-DD`, the end not included) or `YYYY-MM-DDTHH:MM`, with `Z` when it
+/// is UTC and without when it is the clock of wherever one is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CalendarEvent {
+    pub uid: String,
+    pub title: String,
+    pub start: String,
+    pub end: String,
+    pub location: String,
+    pub attendees: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct Calendar {
+    /// Whether a link is saved on this PC.
+    pub linked: bool,
+    pub events: Vec<CalendarEvent>,
+    /// Why the calendar could not be read; `events` are then the last ones.
+    pub problem: Option<String>,
+}
+
 /// A property and the value to give it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
@@ -987,6 +1009,17 @@ pub enum Call {
         searches: Vec<SavedSearch>,
         base_version: String,
     },
+    /// Saves the private link of a calendar, or removes it when empty. It is
+    /// kept on this PC only and never answered back.
+    CalendarLink {
+        link: String,
+    },
+    /// The events from `from` to `to`, days as `YYYY-MM-DD`.
+    CalendarEvents {
+        from: String,
+        to: String,
+        refresh: bool,
+    },
     IndexState {},
     RebuildIndex {},
 }
@@ -1070,6 +1103,8 @@ pub struct Results {
     pub search: SearchResults,
     pub searches: SearchList,
     pub save_searches: SearchList,
+    pub calendar_link: Calendar,
+    pub calendar_events: Calendar,
     pub index_state: IndexState,
     pub rebuild_index: (),
 }
