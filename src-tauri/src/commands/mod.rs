@@ -7,6 +7,7 @@ mod calendar;
 mod clipper;
 mod fetch;
 mod media;
+mod remind;
 mod words;
 
 pub use media::serve as serve_media;
@@ -90,6 +91,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         save_searches,
         calendar_link,
         calendar_events,
+        reminders,
+        set_reminders,
         automations,
         save_automations,
         create_record,
@@ -149,6 +152,10 @@ fn report(app: &AppHandle, engine: &Shared, changed: &Receiver<()>) {
             let engine = lock(engine);
             (engine.indexing(), engine.waiting())
         };
+        // With nothing left to read, the reminders are brought up to date.
+        if !indexing && !waiting {
+            remind::sync(app, engine);
+        }
         let signal = match (indexing, waiting) {
             // The pause lets a command that is waiting take the lock.
             (true, _) => changed.recv_timeout(Duration::from_millis(5)),
@@ -478,6 +485,24 @@ async fn set_task(
     today: String,
 ) -> Result<Note, EngineError> {
     lock(&engine(&app)?).set_task(&path, line, &raw, &change, &today)
+}
+
+#[tauri::command]
+async fn reminders(app: AppHandle) -> Result<Reminders, EngineError> {
+    Ok(remind::sync(&app, &engine(&app)?))
+}
+
+#[tauri::command]
+async fn set_reminders(app: AppHandle, on: bool, time: String) -> Result<Reminders, EngineError> {
+    remind::choose(&app, on, &time)?;
+    Ok(remind::sync(&app, &engine(&app)?))
+}
+
+/// A note saved while the window closes can change the reminders.
+pub fn at_exit(app: &AppHandle) {
+    if let Some(engine) = app.try_state::<Shared>() {
+        remind::sync(app, engine.inner());
+    }
 }
 
 #[tauri::command]

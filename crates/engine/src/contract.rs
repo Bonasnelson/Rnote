@@ -436,6 +436,17 @@ pub struct Task {
     pub waiting: Vec<String>,
 }
 
+/// Reminders of dated tasks, shown by Windows with RNotes closed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Reminders {
+    pub on: bool,
+    /// `HH:MM`, when on the day a reminder shows.
+    pub time: String,
+    /// How many are waiting to be shown.
+    pub scheduled: u32,
+    pub problem: Option<String>,
+}
+
 /// Highest first.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS,
@@ -1020,6 +1031,12 @@ pub enum Call {
         to: String,
         refresh: bool,
     },
+    Reminders {},
+    /// `time` is `HH:MM`. Turning them off clears what Windows holds.
+    SetReminders {
+        on: bool,
+        time: String,
+    },
     IndexState {},
     RebuildIndex {},
 }
@@ -1105,6 +1122,8 @@ pub struct Results {
     pub save_searches: SearchList,
     pub calendar_link: Calendar,
     pub calendar_events: Calendar,
+    pub reminders: Reminders,
+    pub set_reminders: Reminders,
     pub index_state: IndexState,
     pub rebuild_index: (),
 }

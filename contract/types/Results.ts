@@ -23,6 +23,7 @@ import type { PendingRecovery } from "./PendingRecovery";
 import type { QueryResult } from "./QueryResult";
 import type { Record } from "./Record";
 import type { Recovered } from "./Recovered";
+import type { Reminders } from "./Reminders";
 import type { Renamed } from "./Renamed";
 import type { Resolved } from "./Resolved";
 import type { Saved } from "./Saved";
@@ -71,4 +72,4 @@ note_tags: Counted<Array<NoteTags>>, note_types: TypeList, save_note_types: Type
 /**
  * Every note of a defined type, by path.
  */
-records: Counted<Array<Record>>, tasks: Counted<Array<Task>>, set_task: Note, query: Counted<QueryResult>, views: ViewList, save_views: ViewList, automations: AutomationList, save_automations: AutomationList, create_record: NoteVersion, set_property: Note, search: SearchResults, searches: SearchList, save_searches: SearchList, calendar_link: Calendar, calendar_events: Calendar, index_state: IndexState, rebuild_index: null, };
+records: Counted<Array<Record>>, tasks: Counted<Array<Task>>, set_task: Note, query: Counted<QueryResult>, views: ViewList, save_views: ViewList, automations: AutomationList, save_automations: AutomationList, create_record: NoteVersion, set_property: Note, search: SearchResults, searches: SearchList, save_searches: SearchList, calendar_link: Calendar, calendar_events: Calendar, reminders: Reminders, set_reminders: Reminders, index_state: IndexState, rebuild_index: null, };

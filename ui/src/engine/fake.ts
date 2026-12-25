@@ -86,6 +86,7 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
   // The fake calls no model: it answers from the files it holds.
   const ai = { provider: "off" as "off" | "local" | "cloud", localModel: "", cloudModel: "", hasKey: false };
   let hasCalendar = false;
+  let reminding = { on: false, time: "09:00" };
   const aiOn = () => {
     const off = (message: string) => reject({ kind: "other", message });
     if (ai.provider === "off") off("AI is turned off. Turn it on in the AI settings.");
@@ -335,6 +336,14 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
         : [],
       problem: null,
     }),
+    // The fake schedules nothing.
+    reminders: () => ({ ...reminding, scheduled: 0, problem: null }),
+    set_reminders: ({ on, time }) => {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+        return reject({ kind: "other", message: "Give the time as hours and minutes, such as 09:00." });
+      reminding = { on, time };
+      return { ...reminding, scheduled: 0, problem: null };
+    },
     ai_settings: () => ({ ...ai }),
     ai_configure: ({ provider, localModel, cloudModel, key }) => {
       Object.assign(ai, { provider, localModel, cloudModel });

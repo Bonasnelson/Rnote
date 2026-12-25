@@ -23,4 +23,6 @@ webview2-com = "0.39.1"
 # The version webview2-com is built on; needed to reach its settings interface.
 windows-core = "0.62"
 # Already built in through Tauri; used to keep the AI key in Credential Manager.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_System_Time"] }
+# Already built in through the engine; schedules the reminders.
+windows = { version = "0.101.0", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }

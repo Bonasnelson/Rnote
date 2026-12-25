@@ -44,8 +44,13 @@ fn main() {
                 engine_commands(invoke)
             }
         })
-        .run(tauri::generate_context!())
-        .expect("the window could not start");
+        .build(tauri::generate_context!())
+        .expect("the window could not start")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                commands::at_exit(app);
+            }
+        });
 }
 
 /// Print, find, zoom and reload in WebView2 would collide with the app's keys.
