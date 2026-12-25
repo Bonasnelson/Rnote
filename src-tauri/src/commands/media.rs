@@ -130,7 +130,10 @@ fn answer(path: &Path, mime: &str, wanted: Option<&str>) -> io::Result<Response<
     let builder = Response::builder()
         .header(header::CONTENT_TYPE, mime)
         .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        // The page reads PDFs with fetch, from another origin. Only the main
+        // window is answered.
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*");
     let (builder, start, count) = match wanted {
         None if length > WHOLE => return Ok(empty(StatusCode::PAYLOAD_TOO_LARGE)),
         None => (builder, 0, length),
@@ -199,6 +202,7 @@ mod tests {
         assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(part.headers()[header::CONTENT_RANGE], "bytes 2-4/10");
         assert_eq!(part.body(), b"234");
+        assert_eq!(part.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
         let whole = answer(&path, "video/mp4", None).unwrap();
         assert_eq!((whole.status(), whole.body().len()), (StatusCode::OK, 10));
         let past = answer(&path, "video/mp4", Some("bytes=20-")).unwrap();
