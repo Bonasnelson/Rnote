@@ -136,7 +136,8 @@ fn escaped(text: &str) -> String {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
-            c if c.is_control() => out.push(' '),
+            // Not allowed in XML: Windows would refuse the whole notification.
+            c if c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}') => out.push(' '),
             c => out.push(c),
         }
     }
@@ -335,7 +336,7 @@ mod tests {
         let id = "local.rnotes.app.test";
         let due = Due {
             at: local("2099-01-01", 9, 0).unwrap(),
-            text: "RNotes test <&>".into(),
+            text: "RNotes test <&>\u{ffff}".into(),
             detail: "Safe to dismiss".into(),
         };
         let held = || {

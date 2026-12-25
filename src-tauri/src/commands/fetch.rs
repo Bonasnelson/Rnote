@@ -22,6 +22,8 @@ struct Rules {
     allowed: fn(IpAddr) -> bool,
     limit: usize,
     wait: Duration,
+    /// Every step must be `https`: the address is a secret.
+    encrypted: bool,
 }
 
 pub async fn page(address: &str) -> Result<Page, String> {
@@ -29,6 +31,7 @@ pub async fn page(address: &str) -> Result<Page, String> {
         allowed: public,
         limit: PAGE_LIMIT,
         wait: WAIT,
+        encrypted: false,
     };
     read_page(address, &rules).await
 }
@@ -39,6 +42,19 @@ pub async fn file(address: &str, limit: usize) -> Result<Vec<u8>, String> {
         allowed: public,
         limit,
         wait: WAIT,
+        encrypted: false,
+    };
+    Ok(get(address, &rules).await?.body)
+}
+
+/// A file behind a private address, which is never sent unencrypted, also not
+/// after a redirect.
+pub async fn private_file(address: &str, limit: usize) -> Result<Vec<u8>, String> {
+    let rules = Rules {
+        allowed: public,
+        limit,
+        wait: WAIT,
+        encrypted: true,
     };
     Ok(get(address, &rules).await?.body)
 }
@@ -65,6 +81,9 @@ struct Answer {
 async fn get(address: &str, rules: &Rules) -> Result<Answer, String> {
     let mut url = Url::parse(address.trim()).map_err(|_| "This is not a web address.")?;
     for _ in 0..=MOST_REDIRECTS {
+        if rules.encrypted && url.scheme() != "https" {
+            return Err("The site sent the private address on unencrypted.".into());
+        }
         let mut response = client(&url, rules)
             .await?
             .get(url.clone())
@@ -281,6 +300,7 @@ mod tests {
             limit: 2000,
             // Long, so a busy machine cannot fail a test about something else.
             wait: WAIT,
+            encrypted: false,
         }
     }
 
@@ -367,6 +387,17 @@ mod tests {
         for ip in ["93.184.216.34", "2606:4700::1111"] {
             assert!(public(ip.parse().unwrap()), "{ip}");
         }
+    }
+
+    #[test]
+    fn a_private_address_is_never_read_unencrypted() {
+        let site = server(site);
+        let private = Rules {
+            encrypted: true,
+            ..rules()
+        };
+        let message = refusal(&format!("{site}/page"), &private);
+        assert!(message.contains("unencrypted"), "{message}");
     }
 
     #[test]

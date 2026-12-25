@@ -11,6 +11,15 @@ use crate::{
 const MOST: usize = 2000;
 /// A counted rule is followed no further than this from its first day.
 const YEARS: i64 = 40 * 366;
+// shortcut: longer text and longer lists than a real meeting has are cut, so
+// that one repeating event cannot fill the memory.
+const TEXT: usize = 1000;
+const NAME: usize = 200;
+const PEOPLE: usize = 100;
+
+fn cut(value: &str, most: usize) -> String {
+    value.chars().take(most).collect()
+}
 
 struct Line<'a> {
     name: String,
@@ -216,7 +225,7 @@ impl Rule {
                 && match nth {
                     0 => true,
                     n if n > 0 => (d - 1) / 7 + 1 == n,
-                    n => (length - d) / 7 + 1 == -n,
+                    n => (length - d) / 7 + 1 + n == 0,
                 }
         };
         let day_ok = if !self.by_month_day.is_empty() {
@@ -452,9 +461,9 @@ pub fn events(feed: &str, from: &str, to: &str) -> Result<Vec<CalendarEvent>, St
                 change.offset = offset(line.value).unwrap_or(0);
             }
             (Some("VEVENT"), name) => match name {
-                "UID" => event.uid = line.value.to_owned(),
-                "SUMMARY" => event.title = text(line.value),
-                "LOCATION" => event.location = text(line.value),
+                "UID" => event.uid = cut(line.value, TEXT),
+                "SUMMARY" => event.title = cut(&text(line.value), TEXT),
+                "LOCATION" => event.location = cut(&text(line.value), TEXT),
                 "DTSTART" => {
                     event.start = moment(line.value);
                     event.zone = param(line.params, "TZID").map(str::to_owned);
@@ -466,17 +475,16 @@ pub fn events(feed: &str, from: &str, to: &str) -> Result<Vec<CalendarEvent>, St
                 }
                 "RECURRENCE-ID" => event.replaces = moment(line.value).map(|m| m.day),
                 "STATUS" => event.cancelled = line.value.eq_ignore_ascii_case("CANCELLED"),
-                "ATTENDEE" => event.attendees.push(match param(line.params, "CN") {
-                    Some(name) => name.to_owned(),
-                    None => {
+                "ATTENDEE" if event.attendees.len() < PEOPLE => {
+                    let name = param(line.params, "CN").unwrap_or_else(|| {
                         let address = line.value;
                         match address.get(..7) {
                             Some(start) if start.eq_ignore_ascii_case("mailto:") => &address[7..],
                             _ => address,
                         }
-                        .to_owned()
-                    }
-                }),
+                    });
+                    event.attendees.push(cut(name, NAME));
+                }
                 _ => {}
             },
             _ => {}
@@ -570,6 +578,23 @@ mod tests {
             starts(&feed(&(series + &moved)), "2026-12-01", "2026-12-31"),
             ["2026-12-01T10:00", "2026-12-06T12:00", "2026-12-07T10:00"]
         );
+    }
+
+    #[test]
+    fn a_feed_cannot_fill_the_memory_or_overflow() {
+        let long = "x".repeat(5000);
+        let people = format!("ATTENDEE;CN={long}:mailto:a@example.com\r\n").repeat(150);
+        let huge = event(&format!(
+            "UID:{long}\r\nSUMMARY:{long}\r\nLOCATION:{long}\r\nDTSTART:20261224T100000Z\r\n\
+             RRULE:FREQ=MONTHLY;BYDAY=-9223372036854775808MO\r\n{people}"
+        ));
+        let found = events(&feed(&huge), "2026-12-24", "2027-01-31").unwrap();
+        let first = &found[0];
+        assert_eq!(first.uid.len(), 1000);
+        assert_eq!(first.title.len(), 1000);
+        assert_eq!(first.location.len(), 1000);
+        assert_eq!(first.attendees.len(), 100);
+        assert_eq!(first.attendees[0].len(), 200);
     }
 
     #[test]

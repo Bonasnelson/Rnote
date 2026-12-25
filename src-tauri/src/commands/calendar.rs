@@ -56,7 +56,7 @@ fn address(link: &str) -> Option<String> {
 
 /// The feed at `address`, only if it is a calendar.
 async fn download(address: &str) -> Result<String, String> {
-    let bytes = fetch::file(address, LIMIT).await?;
+    let bytes = fetch::private_file(address, LIMIT).await?;
     let feed = String::from_utf8_lossy(&bytes);
     let feed = feed.trim_start_matches('\u{feff}').to_owned();
     ical::events(&feed, "2000-01-01", "2000-01-01")?;
