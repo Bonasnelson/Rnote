@@ -1,123 +1,162 @@
 # RNotes
 
-A local-first Markdown notebook for Windows, written in Rust with Tauri and Svelte.
-Your notes are plain `.md` files in a folder you own. Link them with `[[names]]`,
-group them with coloured tags, and keep using them in any other editor.
+A local-first Markdown notebook for Windows, built with Rust, Tauri and Svelte.
 
-This is a portfolio project in active development. It is not related to the
-[Rnote](https://github.com/flxzt/rnote) handwriting app.
+RNotes keeps every note as a plain `.md` file in a folder you choose. On top of those files it adds
+links, search, tasks, database views and capture tools, and the notes stay readable in any other
+editor.
 
-![The notes list, the editor, the graph and the backlinks panel](images/notes-dark.png)
+> RNotes is a portfolio project in active development. It is not affiliated with the
+> [Rnote](https://github.com/flxzt/rnote) handwriting application.
 
-## Highlights
+![The main window: note list, editor, local graph and backlinks](images/notes-dark.png)
 
-- **Notes that work as a database.** Note types with properties, links between records, rollups and
-  formulas, shown as a table, board, calendar, timeline, gallery or dashboard, with rules that run
-  when records are written.
-- **Linked knowledge.** `[[names]]` that follow a rename, backlinks, and a graph of one note's
-  neighbours or of the whole folder.
-- **Tasks from every note in one place.** Due dates, priorities, repeats, dependencies and Windows
-  reminders, still written as ordinary checklist lines.
-- **Search that reads pictures.** Words found in scans and images are searchable, and handwriting
-  from the drawing pad becomes text.
-- **One place to capture.** Web pages in reader view with their source, email, PDF highlights and
-  ink, audio, photos and scans.
-- **Built for technical writing.** Maths, Mermaid and PlantUML diagrams, citations, footnotes,
-  table formulas and coloured code.
-- **Hard to lose work.** Autosave, recovery after a crash, earlier versions you can restore, and no
-  silent overwrite of a file another program changed.
-- **Private.** No account. RNotes goes online only when you clip a page, link a calendar or turn on
-  an online AI service; with Ollama the AI stays on your PC. Web pages and email are treated as
-  untrusted: their scripts never run and the preview loads no remote pictures.
+## Contents
 
-## What works
+- [Features](#features)
+- [Privacy and data safety](#privacy-and-data-safety)
+- [Current limitations](#current-limitations)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [Keyboard shortcuts](#keyboard-shortcuts)
 
-- **Plain files.** Open a folder, or start writing at once and choose a folder when you save.
-- **Editing.** Markdown marks stay hidden until you edit their line, tasks are checkboxes, with a
-  formatting toolbar and tabs.
-- **Safety.** Notes save themselves, unsaved text comes back after a crash, and changes made by
-  other programs are not overwritten without asking.
-- **Links.** `[[name]]`, `[[name|alias]]` and `[[name#heading]]`, with completion and a panel of
-  links to and from the note. Ctrl+click follows a link and creates the note if it is missing.
-- **A graph beside the note**, showing the notes one or two links away.
-- **Search.** All notes at once: every word must appear, quotes make a phrase, and case and accents
-  are ignored.
-- **Find and replace** inside a note, and a quick switcher to jump to a note by name.
-- **Rename and delete.** Renaming a note updates the links to it, after showing how many change.
-  Deleted notes go to the Recycle Bin.
-- **Tags.** Six colours, a tag list with counts, and chips on the note cards. Tags are saved as
-  `tags:` in the note's front matter, so they stay with the file.
-- **Dark and light**, dark by default, or following Windows.
-- **Motion** that follows what you do, and stops when Windows animation effects are off.
+## Features
 
 ### Writing and reading
 
-- A rendered preview (Ctrl+E) with footnotes, citations, maths, tables with formulas, highlighted
-  code, sections of other notes, and diagrams (Mermaid, or PlantUML with a jar file you choose).
-- A slash menu, a table of contents, folding, moving blocks by their handle, a split editor, comparing
-  two notes, note templates and spellcheck.
-- A graph of the whole folder, version history with restore, printing and HTML export.
-- Single files can be opened from anywhere, outside the notes folder too.
+The editor hides Markdown marks until you edit their line, shows tasks as checkboxes and provides a
+formatting toolbar, a slash menu and tabs. The preview (Ctrl+E) renders maths, Mermaid and PlantUML
+diagrams, footnotes, citations, tables with formulas, highlighted code and sections embedded from
+other notes. PlantUML needs a jar file that you choose in Settings.
+
+![Preview of a note with equations, a diagram and a table](images/preview.png)
+
+Also included: table of contents, folding, moving blocks by their handle, split editor, comparison
+of two notes, note templates, spellcheck, find and replace, printing and HTML export. Single files
+can be opened from outside the notes folder.
+
+### Links and graph
+
+- `[[name]]`, `[[name|alias]]` and `[[name#heading]]` links, with completion.
+- A panel of links to and from the open note. Ctrl+click follows a link and creates the note if it
+  does not exist.
+- Renaming a note shows how many links will change, then updates them.
+- A graph of the notes one or two links away, and a graph of the whole folder.
+
+![Graph of every note in a folder and the links between them](images/graph.png)
 
 ### Tasks and planning
 
-- **Tasks** are checklist lines inside your notes, with due and planned dates, priorities, repeats and
-  dependencies, all listed in one task inbox.
-- **Reminders** as Windows notifications, also when RNotes is closed. They are off until you turn them
-  on, and need the installed app and Windows notifications.
-- **Calendar.** Link a private calendar address to see its events, read only, and start a meeting note
-  from one. The address is kept in Windows Credential Manager.
-- Daily notes, a weekly review, projects, a reading list, habit and time tracking, saved searches and
+Tasks are ordinary checklist lines inside notes. A single inbox lists them across the folder, with
+due and planned dates, priorities, repeats and dependencies.
+
+![Upcoming tasks collected from several notes](images/tasks.png)
+
+- **Reminders** appear as Windows notifications, also while RNotes is closed. They are off by
+  default and require the installed application with Windows notifications enabled.
+- **Calendar:** link a private calendar address to see its events (read only) and start a meeting
+  note from one. The address is stored in Windows Credential Manager.
+- Daily notes, weekly review, projects, reading list, habit and time tracking, saved searches and
   focus mode.
 
 ### Databases
 
-- Note types with their own properties, links between records, rollups and formulas.
-- Saved views with filters, as a table, board, calendar, timeline or gallery, and dashboards.
-- Rules that run when records are written.
-- A canvas for cards, notes and lines.
+Give notes a type with its own properties, links between records, rollups and formulas. Saved views
+show the matching notes as a table, board, calendar, timeline or gallery, and can be combined into
+dashboards. Rules can run when records are written. A separate canvas holds cards, notes and lines.
 
-### Bringing things in
+![A board view of experiment records grouped by status](images/board.png)
 
-- Clip a web page, start a note from the clipboard, capture a screen area, attach files and pictures.
-- PDF, video and audio in the preview. Mark up a PDF and save it as a new copy.
-- Record audio, take a photo, scan a page, find the words in pictures, draw, read handwriting and
-  import `.eml` email.
+### Capture and documents
 
-### Optional AI
+- Clip a web page in reader view with its source, or as the whole page.
+- Start a note from the clipboard, capture a screen area, and attach files and pictures.
+- View PDF, video and audio in the preview.
+- Highlight, draw and add text on a PDF, and save the result as a new copy. The original file is not
+  changed.
+- Record audio, take a photo, scan a page, draw, convert handwriting to text and import `.eml`
+  email.
 
-It is off until you choose one, and nothing is sent anywhere before that. Use your own API key, or a
-model on your PC through Ollama, to summarise or rewrite a selection, get suggestions for links and
-tags, and ask questions of your notes.
+![Highlights, a drawing and a typed comment on a PDF](images/pdf-markup.png)
+
+### Search and organisation
+
+Search covers all notes at once: every word must appear, quotes match a phrase, and case and accents
+are ignored. Words recognised in pictures and scans are searchable too. A quick switcher opens a
+note by name.
 
 ![Search results across all notes](images/search.png)
 
+Notes can carry tags in six colours. Tags are saved as `tags:` in the note's front matter, so they
+stay with the file.
+
 ![Adding a tag and choosing its colour](images/add-tag.png)
 
-![The same window in the light theme](images/notes-light.png)
+### Appearance
 
-## Not included
+RNotes uses a dark theme by default and can follow the Windows setting. Animations stop when Windows
+animation effects are turned off.
 
-Moving notes between folders, and renaming or deleting folders, are not possible in the app yet.
-There is no installer to download yet. Collaboration, sync, plugins and mobile are not planned.
+![The main window in the light theme](images/notes-light.png)
 
-## Run it
+### Optional AI assistance
 
-You need Windows with [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and the
-[Tauri prerequisites](https://tauri.app/start/prerequisites/).
+AI features are disabled until you choose a provider. You can use your own API key, or a local model
+through Ollama, to summarise or rewrite a selection, suggest links and tags, and ask questions about
+your notes.
+
+## Privacy and data safety
+
+- No account is required.
+- RNotes connects to the internet only when you clip a web page, link a calendar or enable an online
+  AI service. With Ollama, AI requests stay on your computer.
+- Web pages and email are treated as untrusted: their scripts never run, and the preview does not
+  load remote pictures.
+- Notes are saved automatically, unsaved text is recovered after a crash, and earlier versions can
+  be restored.
+- A file changed by another program is not overwritten without asking.
+- Deleted notes go to the Recycle Bin.
+
+## Current limitations
+
+- Notes cannot be moved between folders, and folders cannot be renamed or deleted, from within the
+  application.
+- No installer is published yet.
+- Collaboration, sync, plugins and mobile versions are not planned.
+
+## Getting started
+
+### Prerequisites
+
+- Windows
+- [Rust](https://rustup.rs)
+- [Node.js](https://nodejs.org)
+- [Tauri prerequisites](https://tauri.app/start/prerequisites/)
+
+### Run
 
 ```sh
 npm install
 npm run tauri dev
 ```
 
-## Test it
+### Test
 
 ```sh
 npm test
+npm run check
 npm run build
 cargo test
 ```
+
+## Project structure
+
+| Folder | Contents |
+|---|---|
+| `crates/engine/` | Files, index, links and search, independent of Tauri |
+| `src-tauri/` | Desktop shell, commands and sessions |
+| `ui/` | Svelte interface |
+| `contract/` | Generated TypeScript types and JSON scenarios shared by both sides |
 
 ## Keyboard shortcuts
 
