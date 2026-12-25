@@ -4,12 +4,13 @@
   import { reason } from "../files/problems";
   import Floating from "../theme/Floating.svelte";
   import { icons } from "../theme/icons";
-  import { mediaProblem } from "./logic";
+  import { hasPicture, mediaProblem } from "./logic";
 
   let { onshot, onclose }: { onshot: (picture: Blob) => Promise<void>; onclose: () => void } = $props();
 
   let video: HTMLVideoElement;
   let ready = $state(false);
+  let stuck = $state(false);
   let busy = $state(false);
   let problem = $state("");
 
@@ -17,6 +18,8 @@
     let stream: MediaStream | undefined;
     let gone = false;
     const stop = () => stream?.getTracks().forEach((track) => track.stop());
+    // A stream can stay at the 2 by 2 placeholder for good; opening the camera again gets out of it.
+    const late = setTimeout(() => (stuck = true), 4000);
     void (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -30,9 +33,12 @@
     })();
     return () => {
       gone = true;
+      clearTimeout(late);
       stop();
     };
   });
+
+  const look = () => (ready = hasPicture(video.videoWidth));
 
   async function shoot(close: () => void) {
     const canvas = document.createElement("canvas");
@@ -56,9 +62,9 @@
 <Floating heading="Take a photo" large {onclose}>
   {#snippet children(close)}
     <!-- svelte-ignore a11y_media_has_caption (a live view of the camera, with no sound) -->
-    <video bind:this={video} autoplay playsinline muted aria-label="Camera" onloadeddata={() => (ready = true)}></video>
+    <video bind:this={video} autoplay playsinline muted aria-label="Camera" onloadeddata={look} onresize={look}></video>
     {#if problem}<p class="problem" role="alert">{@html icons.warning}<span>{problem}</span></p>
-    {:else if !ready}<p class="note" role="status">Starting the camera…</p>{/if}
+    {:else if !ready}<p class="note" role="status">{stuck ? "The camera gives no picture. Close this and try again." : "Starting the camera…"}</p>{/if}
     <div class="actions">
       <button class="action" onclick={close}>Cancel</button>
       <button class="action primary" disabled={!ready || busy} onclick={() => void shoot(close)}>Take photo</button>

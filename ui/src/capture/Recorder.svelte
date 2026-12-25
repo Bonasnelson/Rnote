@@ -4,7 +4,7 @@
   import { reason } from "../files/problems";
   import Floating from "../theme/Floating.svelte";
   import { icons } from "../theme/icons";
-  import { clock, mediaProblem } from "./logic";
+  import { clock, mediaProblem, recordAs } from "./logic";
 
   let { onsave, onclose }: { onsave: (sound: Blob) => Promise<void>; onclose: () => void } = $props();
 
@@ -37,14 +37,14 @@
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (gone) return stream.getTracks().forEach((track) => track.stop());
-      recorder = new MediaRecorder(stream);
+      recorder = new MediaRecorder(stream, recordAs((type) => MediaRecorder.isTypeSupported(type)));
       const parts: Blob[] = [];
       recorder.ondataavailable = (event) => parts.push(event.data);
       recorder.onstop = () => {
         release();
         void save(new Blob(parts, { type: recorder!.mimeType }), close);
       };
-      recorder.start(1000);
+      recorder.start();
       const from = Date.now();
       elapsed = 0;
       timer = setInterval(() => (elapsed = Date.now() - from), 200);

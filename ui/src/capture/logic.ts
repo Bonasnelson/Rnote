@@ -24,3 +24,10 @@ export const inPad = (value: number) => Math.min(20_000, Math.max(0, Math.round(
 /** Whether one more point, in a new stroke if `starting`, is still within what the engine takes. */
 export const fits = (strokes: Stroke[], starting: boolean) =>
   strokes.length + (starting ? 1 : 0) <= 2000 && strokes.reduce((points, stroke) => points + stroke.length, 0) < 100_000;
+
+const mp4 = "audio/mp4;codecs=mp4a.40.2";
+/** MP4 where the browser can record it: its WebM has no length, so it cannot be sought. */
+export const recordAs = (supported: (type: string) => boolean): MediaRecorderOptions => (supported(mp4) ? { mimeType: mp4 } : {});
+
+/** A camera can report a 2 by 2 placeholder, which would be saved as a blank photo. */
+export const hasPicture = (width: number) => width > 2;

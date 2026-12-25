@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byKind, clock, embeds, fits, inPad, mediaProblem, type Stroke } from "./logic";
+import { byKind, clock, embeds, fits, inPad, mediaProblem, type Stroke, hasPicture, recordAs } from "./logic";
 
 describe("capture", () => {
   it("embeds each file on its own line", () => {
@@ -36,5 +36,18 @@ describe("drawing", () => {
     expect(fits(Array<Stroke>(2000).fill(short), true)).toBe(false);
     expect(fits(Array<Stroke>(2000).fill(short), false)).toBe(true);
     expect(fits([Array(100_000).fill([1, 1]) as Stroke], false)).toBe(false);
+  });
+});
+
+describe("recording and photo", () => {
+  it("records MP4 where the browser can, because its WebM has no length", () => {
+    expect(recordAs(() => true)).toEqual({ mimeType: "audio/mp4;codecs=mp4a.40.2" });
+    expect(recordAs(() => false)).toEqual({});
+  });
+
+  it("waits for a camera picture larger than the 2 by 2 placeholder", () => {
+    expect(hasPicture(0)).toBe(false);
+    expect(hasPicture(2)).toBe(false);
+    expect(hasPicture(640)).toBe(true);
   });
 });
