@@ -13,7 +13,7 @@ use crate::{
     media, note, ocr, query, recovery,
     recovery::Recovery,
     recycle::recycle,
-    relate, rename, render, scan, single, store, types, views,
+    relate, rename, render, scan, single, store, task, types, views,
     watch::{Watch, notifier},
     write,
 };
@@ -820,6 +820,98 @@ impl Engine {
         })
     }
 
+    /// Every task of every note.
+    pub fn tasks(&mut self) -> Answer<Counted<Vec<Task>>> {
+        let open = self.open()?;
+        Ok(open.index.counted(|index| Ok(task::all(index.tasks()?))))
+    }
+
+    /// Changes the task on line `line`, which must still read `raw`.
+    pub fn set_task(
+        &mut self,
+        path: &str,
+        line: u32,
+        raw: &str,
+        change: &TaskChange,
+        today: &str,
+    ) -> Answer<Note> {
+        let mut note = self.task_note(path, line, raw)?;
+        let new = match change {
+            TaskChange::After { other } => {
+                let id = match other {
+                    Some(other) => {
+                        if other.path == path && other.line == line {
+                            return Err(store::other("A task cannot wait for itself.".into()));
+                        }
+                        let id = self.identify(other, raw)?;
+                        // The other task may be in this note, which has then changed.
+                        note = self.task_note(path, line, raw)?;
+                        Some(id)
+                    }
+                    None => None,
+                };
+                vec![task::after(raw, id.as_deref())]
+            }
+            change => task::changed(raw, change, today).map_err(store::other)?,
+        };
+        self.write_task(note, line, &new)
+    }
+
+    /// The note of a task line, if the line is still a task that reads `raw`.
+    fn task_note(&mut self, path: &str, line: u32, raw: &str) -> Answer<Note> {
+        let note = self.within(|open| note::read(&open.folder, path))?;
+        if note.read_only.is_some() {
+            return Err(EngineError::ReadOnly);
+        }
+        if !task::lines(&note.text).contains(&(line, raw)) {
+            return Err(EngineError::Conflict {
+                version: note.version,
+                their_copy: None,
+            });
+        }
+        Ok(note)
+    }
+
+    /// The id of `other`, given to it first if it has none, for `waiter` to name.
+    fn identify(&mut self, other: &TaskRef, waiter: &str) -> Answer<String> {
+        let note = self.task_note(&other.path, other.line, &other.raw)?;
+        let waited = task::parse(&other.raw).unwrap_or_default();
+        let own = task::parse(waiter).and_then(|task| task.id);
+        if own.is_some_and(|own| waited.depends.contains(&own)) {
+            return Err(store::other("That task already waits for this one.".into()));
+        }
+        if let Some(id) = waited.id {
+            return Ok(id);
+        }
+        let key = format!("{}\n{}\n{}", other.path, other.line, other.raw);
+        let id = note::version(key.as_bytes())[..6].to_owned();
+        self.write_task(note, other.line, &[task::with_id(&other.raw, &id)])?;
+        Ok(id)
+    }
+
+    /// `note` with `new` in place of line `line`.
+    fn write_task(&mut self, note: Note, line: u32, new: &[String]) -> Answer<Note> {
+        let mut lines: Vec<&str> = note.text.split('\n').collect();
+        let at = line as usize - 1;
+        let mut new: Vec<&str> = new.iter().map(String::as_str).collect();
+        // Unticked and ticked again: the next one is already there.
+        if new.len() == 2 && at > 0 && lines[at - 1] == new[0] {
+            new.remove(0);
+        }
+        lines.splice(at..=at, new);
+        let text = lines.join("\n");
+        if text == note.text {
+            return Ok(note);
+        }
+        // Edit number 0: no edit of the interface is saved by this.
+        let saved = self.save_note(&note.path, &text, &note.version, 0)?;
+        Ok(Note {
+            text,
+            version: saved.version,
+            ..note
+        })
+    }
+
     /// The notes that hold every word of `query`, with the lines that do.
     pub fn search(&mut self, query: &str, limit: u32) -> Answer<SearchResults> {
         let limit = limit.min(MOST_FOUND) as usize;
@@ -927,6 +1019,14 @@ mod tests {
                 base_version.as_deref(),
                 &today,
             )),
+            Call::Tasks {} => value(engine.tasks()),
+            Call::SetTask {
+                path,
+                line,
+                raw,
+                change,
+                today,
+            } => value(engine.set_task(&path, line, &raw, &change, &today)),
             Call::IndexState {} => value(engine.index_state()),
             Call::RebuildIndex {} => value(engine.rebuild_index()),
             Call::Search { query, limit } => value(engine.search(&query, limit)),

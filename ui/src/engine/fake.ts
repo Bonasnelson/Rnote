@@ -10,6 +10,7 @@ import type { Args, Command, Engine } from "./engine";
 import { databaseCalls } from "./fakeData";
 import { findLinks, nameKey, resolveLink } from "./links";
 import { searchLines } from "./search";
+import { taskCalls } from "./fakeTasks";
 import { readTags } from "./tags";
 
 type Recovery = { path: string; text: string; baseVersion: string; edit: number };
@@ -252,6 +253,13 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
   let previewed: { from: string; to: string; versions: Map<string, string> } | null = null;
 
   const handlers: Handlers = {
+    ...taskCalls({
+      paths: () => notes().sort(byName),
+      read: (path) => handlers.read_note!({ path }),
+      save: (path, text, baseVersion) => void handlers.save_note!({ path, text, baseVersion, edit: 0 }),
+      counted,
+      reject,
+    }),
     ...databaseCalls({
       paths: notes,
       text: (path) => files.get(path)!,

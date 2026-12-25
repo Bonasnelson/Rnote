@@ -14,14 +14,14 @@ use rusqlite::{Connection, ErrorCode};
 use crate::{
     contract::{Counted, IndexState, MatchLine, NoteTags, SearchHit, SearchResults},
     folder::{Folder, is_online_only},
-    links, note, ocr, properties, search, tags,
+    links, note, ocr, properties, search, tags, task,
 };
 
 /// Each key of a note's front matter with its value, as `properties::read` gives them.
 pub(crate) type Properties = Vec<(String, Option<String>)>;
 
 /// Raise it when the tables or what is read from a note change.
-const VERSION: i32 = 5;
+const VERSION: i32 = 6;
 /// How long one turn holds the engine, so that a save waits no longer.
 const TURN: Duration = Duration::from_millis(15);
 
@@ -49,7 +49,9 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
     // Not the whole file: checking the search table reads every note's text,
     // half a second at 5,000 notes. Damage there is met by `search`.
     if version == VERSION {
-        for table in ["note", "link", "tag", "property", "picture", "words"] {
+        for table in [
+            "note", "link", "tag", "property", "picture", "words", "task",
+        ] {
             let check = format!("PRAGMA quick_check({table})");
             let sound: String = db.query_row(&check, [], |row| row.get(0))?;
             if sound != "ok" {
@@ -76,6 +78,8 @@ fn connect(file: &Path) -> rusqlite::Result<Connection> {
              CREATE INDEX property_path ON property (path);
              CREATE TABLE picture (note TEXT, path TEXT, line INTEGER);
              CREATE INDEX picture_note ON picture (note);
+             CREATE TABLE task (path TEXT, line INTEGER, raw TEXT);
+             CREATE INDEX task_path ON task (path);
              CREATE TABLE words (path TEXT PRIMARY KEY, size INTEGER,
                                  written INTEGER, text TEXT);
              PRAGMA user_version = {VERSION};
@@ -273,6 +277,8 @@ impl Index {
             .execute([path])?;
         db.prepare_cached("DELETE FROM picture WHERE note = ?1")?
             .execute([path])?;
+        db.prepare_cached("DELETE FROM task WHERE path = ?1")?
+            .execute([path])?;
         db.prepare_cached("DELETE FROM body WHERE rowid = (SELECT id FROM note WHERE path = ?1)")?
             .execute([path])?;
         db.prepare_cached("DELETE FROM note WHERE path = ?1")?
@@ -328,6 +334,10 @@ impl Index {
         let mut insert = db.prepare_cached("INSERT INTO property VALUES (?1, ?2, ?3)")?;
         for (name, value) in properties::read(&text) {
             insert.execute((path, name, value))?;
+        }
+        let mut insert = db.prepare_cached("INSERT INTO task VALUES (?1, ?2, ?3)")?;
+        for (line, raw) in task::lines(&text) {
+            insert.execute((path, line, raw))?;
         }
         for picture in ocr::embedded(folder, path, &text) {
             db.prepare_cached("INSERT INTO picture VALUES (?1, ?2, ?3)")?
@@ -424,6 +434,19 @@ impl Index {
             }
         }
         Ok(notes)
+    }
+
+    /// Every task line, by path and line.
+    pub fn tasks(&self) -> rusqlite::Result<Vec<(String, u32, String)>> {
+        let Some(db) = &self.db else {
+            return Ok(Vec::new());
+        };
+        let mut query = db.prepare_cached(
+            "SELECT path, line, raw FROM task ORDER BY path COLLATE NOCASE, path, line",
+        )?;
+        query
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect()
     }
 
     /// Every note that has a tag, by path.

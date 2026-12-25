@@ -1,0 +1,78 @@
+{
+  "name": "tasks",
+  "phase": 4,
+  "folder": {
+    "files": {
+      "a.md": "- [ ] rent 🔁 every month 📅 2027-01-31\n- [ ] sign 🆔 s1\n- [ ] send ⛔ s1\n",
+      "b.md": "- [ ] file\n\n```\n- [ ] in code\n```\n"
+    }
+  },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    { "event": { "name": "index_progress", "payload": { "state": "ready", "skipped": 0 } } },
+    {
+      "call": {
+        "request": { "command": "tasks", "args": {} },
+        "ok": {
+          "state": "ready",
+          "value": [
+            { "path": "a.md", "line": 1, "text": "rent", "due": "2027-01-31", "repeat": "every month" },
+            { "path": "a.md", "line": 2, "text": "sign", "waiting": [] },
+            { "path": "a.md", "line": 3, "text": "send", "waiting": ["sign"] },
+            { "path": "b.md", "line": 1, "text": "file", "done": false, "priority": "normal" }
+          ]
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_task",
+          "args": {
+            "path": "a.md",
+            "line": 1,
+            "raw": "- [ ] rent 🔁 every month 📅 2027-01-31",
+            "change": { "kind": "done", "done": true },
+            "today": "2026-12-24"
+          }
+        },
+        "ok": {
+          "text": "- [ ] rent 🔁 every month 📅 2027-02-28\n- [x] rent 🔁 every month 📅 2027-01-31 ✅ 2026-12-24\n- [ ] sign 🆔 s1\n- [ ] send ⛔ s1\n"
+        }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_task",
+          "args": {
+            "path": "a.md",
+            "line": 1,
+            "raw": "- [ ] rent 🔁 every month 📅 2027-01-31",
+            "change": { "kind": "done", "done": true },
+            "today": "2026-12-24"
+          }
+        },
+        "error": { "kind": "conflict" }
+      }
+    },
+    {
+      "call": {
+        "request": {
+          "command": "set_task",
+          "args": {
+            "path": "b.md",
+            "line": 1,
+            "raw": "- [ ] file",
+            "change": {
+              "kind": "after",
+              "other": { "path": "a.md", "line": 3, "raw": "- [ ] sign 🆔 s1" }
+            },
+            "today": "2026-12-24"
+          }
+        },
+        "ok": { "text": "- [ ] file ⛔ s1\n\n```\n- [ ] in code\n```\n" }
+      }
+    }
+  ]
+}

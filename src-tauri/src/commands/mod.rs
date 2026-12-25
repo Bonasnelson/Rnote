@@ -88,6 +88,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         save_automations,
         create_record,
         set_property,
+        tasks,
+        set_task,
         search,
         index_state,
         rebuild_index,
@@ -424,6 +426,23 @@ async fn set_property(
         base_version.as_deref(),
         &today,
     )
+}
+
+#[tauri::command]
+async fn tasks(app: AppHandle) -> Result<Counted<Vec<Task>>, EngineError> {
+    lock(&engine(&app)?).tasks()
+}
+
+#[tauri::command]
+async fn set_task(
+    app: AppHandle,
+    path: String,
+    line: u32,
+    raw: String,
+    change: TaskChange,
+    today: String,
+) -> Result<Note, EngineError> {
+    lock(&engine(&app)?).set_task(&path, line, &raw, &change, &today)
 }
 
 #[tauri::command]

@@ -415,6 +415,74 @@ pub struct Group {
     pub paths: Vec<String>,
 }
 
+/// A checklist line of a note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Task {
+    pub path: String,
+    /// From 1.
+    pub line: u32,
+    /// The line as written.
+    pub raw: String,
+    pub done: bool,
+    /// Without the markers.
+    pub text: String,
+    pub due: Option<String>,
+    pub scheduled: Option<String>,
+    pub done_on: Option<String>,
+    pub priority: Priority,
+    /// Such as `every week`.
+    pub repeat: Option<String>,
+    /// The open tasks this one waits for, by their text.
+    pub waiting: Vec<String>,
+}
+
+/// Highest first.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Priority {
+    Highest,
+    High,
+    Medium,
+    #[default]
+    Normal,
+    Low,
+    Lowest,
+}
+
+/// Names one task line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct TaskRef {
+    pub path: String,
+    pub line: u32,
+    pub raw: String,
+}
+
+/// What `set_task` changes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TaskChange {
+    /// Done on a repeating task also writes the next one above it.
+    Done {
+        done: bool,
+    },
+    Due {
+        date: Option<String>,
+    },
+    Priority {
+        priority: Priority,
+    },
+    Repeat {
+        rule: Option<String>,
+    },
+    /// Waits for `other`, which is given an id. None: waits for nothing.
+    After {
+        other: Option<TaskRef>,
+    },
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct QueryResult {
     pub note_type: NoteType,
@@ -839,6 +907,17 @@ pub enum Call {
         base_version: String,
     },
     Records {},
+    /// Every checklist line of every note, by path and line.
+    Tasks {},
+    /// `line` and `raw` are the task as `tasks` answered it; a line that no
+    /// longer reads so is a conflict. `today` is `YYYY-MM-DD`.
+    SetTask {
+        path: String,
+        line: u32,
+        raw: String,
+        change: TaskChange,
+        today: String,
+    },
     /// `today` is `YYYY-MM-DD`, as the person's clock has it.
     Query {
         query: Query,
@@ -951,6 +1030,8 @@ pub struct Results {
     pub save_note_types: TypeList,
     /// Every note of a defined type, by path.
     pub records: Counted<Vec<Record>>,
+    pub tasks: Counted<Vec<Task>>,
+    pub set_task: Note,
     pub query: Counted<QueryResult>,
     pub views: ViewList,
     pub save_views: ViewList,

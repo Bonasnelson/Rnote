@@ -35,6 +35,7 @@ mod search;
 mod single;
 mod store;
 mod tags;
+mod task;
 mod types;
 mod views;
 pub mod watch;
