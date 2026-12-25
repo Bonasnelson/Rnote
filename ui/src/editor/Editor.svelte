@@ -17,6 +17,7 @@ import { finder, setFind, type Query } from "./find";
   import { readTags } from "../engine/tags";
   import { base, out, time } from "../theme/motion";
   import { pictureIn } from "./picture";
+  import { writing } from "../write";
   import { addTag, removeTag } from "./tags";
   import { zoomed } from "./zoom";
 
@@ -73,6 +74,7 @@ import { finder, setFind, type Query } from "./find";
     }),
     linking({ ask: (links) => resolve(shelf.current!, links), follow: (link) => onfollow(link) }),
     linkCompletion(() => targets(shelf.current!)),
+    writing,
   ]);
   let host: HTMLElement;
   /** How far the text is scrolled: it fades out at the top only once it is. */

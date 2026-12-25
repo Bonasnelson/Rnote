@@ -1,0 +1,10 @@
+/* The colours of code, in the editor and in the preview. */
+.tok-keyword { color: var(--tag-purple); }
+.tok-string, .tok-string2 { color: var(--tag-green); }
+.tok-number, .tok-bool, .tok-atom, .tok-literal { color: var(--tag-orange); }
+.tok-comment { color: var(--muted); font-style: italic; }
+.tok-typeName, .tok-className, .tok-namespace { color: var(--tag-blue); }
+.tok-propertyName, .tok-macroName, .tok-labelName { color: var(--tag-pink); }
+.cm-editor .cm-foldGutter { color: var(--muted); }
+.cm-editor .cm-gutters { background: none; border: 0; }
+.cm-editor .cm-foldPlaceholder { background: var(--panel); border-color: var(--border); color: var(--muted); }
