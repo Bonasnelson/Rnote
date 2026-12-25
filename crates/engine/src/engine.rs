@@ -4,8 +4,9 @@
 use crate::{
     automation, canvas,
     contract::*,
+    date,
     folder::{Folder, io_error, is_note, is_online_only, unavailable},
-    graph,
+    graph, habits,
     image::{self, Pictures},
     index::Index,
     ink,
@@ -901,6 +902,56 @@ impl Engine {
         self.write_task(note, line, &new)
     }
 
+    /// Habit ticks and time entries of the daily notes of these days.
+    pub fn logs(&mut self, from: &str, to: &str) -> Answer<Logs> {
+        let (first, last) = date::days(from)
+            .zip(date::days(to))
+            .filter(|(first, last)| (0..=400).contains(&(last - first)))
+            .ok_or_else(|| {
+                store::other("Ask for at most 400 days, from the earlier date to the later.".into())
+            })?;
+        self.within(|open| {
+            // A day without a note, or with one that cannot be read, holds nothing.
+            let days = (first..=last)
+                .filter_map(date::written)
+                .filter_map(|day| {
+                    let note = note::read(&open.folder, &habits::path(&day)).ok()?;
+                    habits::day(&day, &note.text)
+                })
+                .collect();
+            Ok(habits::logs(days))
+        })
+    }
+
+    /// Writes a habit tick or a time entry into the daily note of `date`.
+    pub fn log(&mut self, date: &str, change: &LogChange) -> Answer<Note> {
+        if date::days(date).is_none() {
+            return Err(store::other(format!("\"{date}\" is not a date.")));
+        }
+        let path = habits::path(date);
+        let old = match self.within(|open| note::read(&open.folder, &path)) {
+            Ok(note) => Some(note),
+            Err(EngineError::NotFound) => None,
+            Err(error) => return Err(error),
+        };
+        // The same start as the interface gives a new daily note.
+        let before = old
+            .as_ref()
+            .map_or_else(|| format!("# {date}\n\n"), |note| note.text.clone());
+        let after = habits::changed(&before, change).map_err(store::other)?;
+        if after != before {
+            match &old {
+                Some(note) => {
+                    self.save_note(&path, &after, &note.version, 0)?;
+                }
+                None => {
+                    self.create_note(&path, &after)?;
+                }
+            }
+        }
+        self.within(|open| note::read(&open.folder, &path))
+    }
+
     /// The note of a task line, if the line is still a task that reads `raw`.
     fn task_note(&mut self, path: &str, line: u32, raw: &str) -> Answer<Note> {
         let note = self.within(|open| note::read(&open.folder, path))?;
@@ -1063,6 +1114,8 @@ mod tests {
                 base_version.as_deref(),
                 &today,
             )),
+            Call::Logs { from, to } => value(engine.logs(&from, &to)),
+            Call::Log { date, change } => value(engine.log(&date, &change)),
             Call::Tasks {} => value(engine.tasks()),
             Call::SetTask {
                 path,

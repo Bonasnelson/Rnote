@@ -99,6 +99,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         set_property,
         tasks,
         set_task,
+        logs,
+        log,
         search,
         index_state,
         rebuild_index,
@@ -496,6 +498,16 @@ async fn reminders(app: AppHandle) -> Result<Reminders, EngineError> {
 async fn set_reminders(app: AppHandle, on: bool, time: String) -> Result<Reminders, EngineError> {
     remind::choose(&app, on, &time)?;
     Ok(remind::sync(&app, &engine(&app)?))
+}
+
+#[tauri::command]
+async fn logs(app: AppHandle, from: String, to: String) -> Result<Logs, EngineError> {
+    lock(&engine(&app)?).logs(&from, &to)
+}
+
+#[tauri::command]
+async fn log(app: AppHandle, date: String, change: LogChange) -> Result<Note, EngineError> {
+    lock(&engine(&app)?).log(&date, &change)
 }
 
 /// A note saved while the window closes can change the reminders.

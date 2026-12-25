@@ -1,0 +1,56 @@
+{
+  "name": "habits",
+  "phase": 4,
+  "folder": { "files": { "Daily/2026-03-01.md": "# 2026-03-01\n\n- habit: Read\n- time: 09:00-10:30 Writing\n" } },
+  "steps": [
+    { "call": { "request": { "command": "open_folder", "args": { "path": "$FOLDER" } } } },
+    {
+      "call": {
+        "request": { "command": "log", "args": { "date": "2026-03-02", "change": { "kind": "habit", "name": "Read", "done": true } } },
+        "ok": { "path": "Daily/2026-03-02.md", "text": "# 2026-03-02\n\n- habit: Read\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "log", "args": { "date": "2026-03-02", "change": { "kind": "start", "label": "Writing", "at": "23:30" } } },
+        "ok": { "text": "# 2026-03-02\n\n- habit: Read\n- time: 23:30- Writing\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "log", "args": { "date": "2026-03-02", "change": { "kind": "stop", "at": "00:15" } } },
+        "ok": { "text": "# 2026-03-02\n\n- habit: Read\n- time: 23:30-00:15 Writing\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "log", "args": { "date": "2026-03-02", "change": { "kind": "stop", "at": "01:00" } } },
+        "error": { "kind": "other" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "logs", "args": { "from": "2026-03-01", "to": "2026-03-07" } },
+        "ok": {
+          "days": [
+            { "date": "2026-03-01", "habits": ["Read"], "times": [{ "start": "09:00", "end": "10:30", "label": "Writing", "minutes": 90 }] },
+            { "date": "2026-03-02", "habits": ["Read"], "times": [{ "start": "23:30", "end": "00:15", "label": "Writing", "minutes": 45 }] }
+          ],
+          "totals": [{ "label": "Writing", "minutes": 135 }]
+        }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "log", "args": { "date": "2026-03-02", "change": { "kind": "habit", "name": "read", "done": false } } },
+        "ok": { "text": "# 2026-03-02\n\n- time: 23:30-00:15 Writing\n" }
+      }
+    },
+    {
+      "call": {
+        "request": { "command": "logs", "args": { "from": "2026-03-07", "to": "2026-03-01" } },
+        "error": { "kind": "other" }
+      }
+    }
+  ]
+}

@@ -447,6 +447,57 @@ pub struct Reminders {
     pub problem: Option<String>,
 }
 
+/// Time written in a daily note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TimeEntry {
+    /// `HH:MM`.
+    pub start: String,
+    /// Missing while the time runs.
+    pub end: Option<String>,
+    pub label: String,
+    pub minutes: Option<u32>,
+}
+
+/// The habits ticked and the time written on one day.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DayLog {
+    pub date: String,
+    pub habits: Vec<String>,
+    pub times: Vec<TimeEntry>,
+}
+
+/// The finished time of one label.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TimeTotal {
+    pub label: String,
+    pub minutes: u32,
+}
+
+/// The days that have an entry, and the time per label over them, most first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Logs {
+    pub days: Vec<DayLog>,
+    pub totals: Vec<TimeTotal>,
+}
+
+/// What `log` writes in a daily note. Times are `HH:MM`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum LogChange {
+    Habit {
+        name: String,
+        done: bool,
+    },
+    /// Ends the time that runs in that note, then starts this one.
+    Start {
+        label: String,
+        at: String,
+    },
+    Stop {
+        at: String,
+    },
+}
+
 /// Highest first.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS,
@@ -1031,6 +1082,16 @@ pub enum Call {
         to: String,
         refresh: bool,
     },
+    /// The daily notes from `from` to `to`, days as `YYYY-MM-DD`.
+    Logs {
+        from: String,
+        to: String,
+    },
+    /// Writes in the daily note of `date`, made if missing; answers that note.
+    Log {
+        date: String,
+        change: LogChange,
+    },
     Reminders {},
     /// `time` is `HH:MM`. Turning them off clears what Windows holds.
     SetReminders {
@@ -1122,6 +1183,8 @@ pub struct Results {
     pub save_searches: SearchList,
     pub calendar_link: Calendar,
     pub calendar_events: Calendar,
+    pub logs: Logs,
+    pub log: Note,
     pub reminders: Reminders,
     pub set_reminders: Reminders,
     pub index_state: IndexState,

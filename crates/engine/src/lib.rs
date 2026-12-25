@@ -12,6 +12,7 @@ mod excerpt;
 pub mod folder;
 mod formula;
 mod graph;
+mod habits;
 mod history;
 pub mod ical;
 mod image;

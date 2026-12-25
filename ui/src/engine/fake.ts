@@ -10,6 +10,7 @@ import type { Args, Command, Engine } from "./engine";
 import { databaseCalls } from "./fakeData";
 import { findLinks, nameKey, resolveLink } from "./links";
 import { searchLines } from "./search";
+import { logCalls } from "./fakeLogs";
 import { taskCalls } from "./fakeTasks";
 import { readTags } from "./tags";
 
@@ -260,6 +261,13 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
       read: (path) => handlers.read_note!({ path }),
       save: (path, text, baseVersion) => void handlers.save_note!({ path, text, baseVersion, edit: 0 }),
       counted,
+      reject,
+    }),
+    ...logCalls({
+      paths: notes,
+      read: (path) => handlers.read_note!({ path }),
+      create: (path, text) => void add(path, text),
+      save: (path, text, baseVersion) => void handlers.save_note!({ path, text, baseVersion, edit: 0 }),
       reject,
     }),
     ...databaseCalls({
