@@ -1,19 +1,25 @@
-<!-- The folder's canvases, under the folders. Not there while there are none. -->
+<!-- The folder's canvases or saved views, under the folders. Not there while there are none. -->
 <script lang="ts">
   import { title } from "../files/tree";
   import { icons } from "../theme/icons";
 
-  let { paths, current, onpick }: { paths: string[]; current: string | null; onpick: (path: string) => void } = $props();
+  let { paths, current, onpick, heading = "Canvases", icon = icons.graph }: {
+    paths: string[];
+    current: string | null;
+    onpick: (path: string) => void;
+    heading?: string;
+    icon?: string;
+  } = $props();
 </script>
 
 {#if paths.length > 0}
   <div class="canvases">
-    <h2>Canvases</h2>
+    <h2>{heading}</h2>
     <ul>
       {#each paths as path (path)}
         <li>
-          <button type="button" class={{ current: path === current }} aria-current={path === current} title={path} onclick={() => onpick(path)}>
-            {@html icons.graph}<span>{title(path)}</span>
+          <button type="button" class={{ current: path === current }} aria-current={path === current} title={path.replace(/^view:/, "")} onclick={() => onpick(path)}>
+            {@html icon}<span>{title(path)}</span>
           </button>
         </li>
       {/each}

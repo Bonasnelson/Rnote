@@ -51,6 +51,7 @@ The one memorable thing: the threads. Keep everything else quiet.
 ## Components
 - Buttons: `panel`, `radius-sm`; main actions use class `action` (36px pill). Round icon buttons 32px. Hit targets at least 24px; disabled text is `muted`.
 - Rows: transparent, `panel` on hover, `wash` and `accent` when current.
+- Tables: 36px rows, `border` hairlines, small muted column names, `panel` on hover.
 - Fields: 36px, `edge` outline. Search fields are pills.
 - Tabs: 34px pills, 200px wide, shrinking to 112px; inactive on glass, current on the sliding `pill`. A tab needing attention shows a warning icon.
 - Note cards: 96px, `radius-md`, on `panel`; the open note's card is solid `fill`. Name and time, one line of text, tag chips. Grouped under Today, Yesterday, Previous 7 days, Older.

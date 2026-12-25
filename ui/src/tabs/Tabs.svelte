@@ -3,6 +3,7 @@
   import { expoOut } from "svelte/easing";
   import Menu from "../menu/Menu.svelte";
   import { isCanvas } from "../canvas/board";
+  import { isView } from "../views/logic";
   import { isDraft } from "../drafts/drafts";
   import { isFile } from "../save/outside";
   import { icons } from "../theme/icons";
@@ -242,7 +243,7 @@
       { label: "Move left", run: () => move(path, -1) },
       { label: "Move right", run: () => move(path, 1) },
       // A draft has no file, "theirs" is only a view of one, and a single file is not the folder's to change.
-      ...(isDraft(path) || isTheirs(path) || isFile(path) || isCanvas(path) ? [] : [
+      ...(isDraft(path) || isTheirs(path) || isFile(path) || isCanvas(path) || isView(path) ? [] : [
         { label: "Rename", gap: true, keys: "F2", run: () => onrename(path) },
         { label: "Delete", keys: "Ctrl+Shift+Delete", run: () => ondelete(path) },
       ]),

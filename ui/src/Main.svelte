@@ -49,6 +49,11 @@
   import ClipPage from "./dialogs/ClipPage.svelte";
   import { createClip, type Clip } from "./dialogs/clip";
   import History from "./history/History.svelte";
+  import { setCell } from "./views/cell";
+  import { isView, viewName, viewTab } from "./views/logic";
+  import NewView from "./views/NewView.svelte";
+  import { createViews } from "./views/store";
+  import ViewScreen from "./views/View.svelte";
   import { restore as putVersion } from "./history/restore";
   import { createSaver } from "./save/saver";
   import Search from "./search/Search.svelte";
@@ -242,6 +247,41 @@
     await openNote(made);
   }
 
+  // svelte-ignore state_referenced_locally
+  const viewStore = createViews(engine);
+  const savedViews = viewStore.state;
+  const shownView = $derived(tabs.active && isView(tabs.active) ? viewName(tabs.active) : undefined);
+  let makingView = $state(false);
+  $effect(() => {
+    if (library.status === "ready") untrack(() => void viewStore.load());
+  });
+
+  /** A table cell was changed. The note waits while its file is written. */
+  async function setProperty(path: string, property: string, value: string | null) {
+    if (changing) return "Not changed. A note is being renamed or deleted.";
+    changing = true;
+    held = new Set([path]);
+    try {
+      return await setCell(engine, saver, path, property, value, async (at, shown) => {
+        if (docs.get(at)?.note) await reread(at, shown);
+      });
+    } finally {
+      held = new Set();
+      changing = false;
+    }
+  }
+
+  async function deleteView(name: string) {
+    const answer = await ask({
+      heading: `Delete the view “${name}”?`,
+      body: "Only the view goes. Its notes are not touched.",
+      choices: [{ id: "cancel", label: "Cancel" }, { id: "discard", label: "Delete view" }],
+      focus: "cancel",
+    });
+    if (answer !== "discard") return;
+    if (!(await viewStore.change((all) => all.filter((one) => one.name !== name)))) await shut(viewTab(name));
+  }
+
   const failed = $derived.by(() => {
     void saves;
     return saver.failed();
@@ -336,6 +376,7 @@
   /** Reads the note of a tab, once. A failed read is tried again the next time. */
   function load(at: string) {
     if (isBoard(at)) return void sheetOf(at);
+    if (isView(at)) return;
     if (docs.get(at)?.note) return;
     if (!reading.has(at)) reading.set(at, read(at));
     return reading.get(at);
@@ -345,7 +386,7 @@
     layout.dismiss();
     tabs = open(tabs, at);
     await load(at);
-    if (focus && tabs.active === at && isBoard(at)) return void tick().then(() => layout.focusZone("note"));
+    if (focus && tabs.active === at && (isBoard(at) || isView(at))) return void tick().then(() => layout.focusZone("note"));
     if (!focus || tabs.active !== at || !docs.get(at)?.note) return;
     await tick();
     (previewing ? preview : editor)?.focus();
@@ -436,6 +477,7 @@
   /** The tab's path once nothing of its note can be lost, or null to keep it. */
   /** The path a tab closes under, or null to keep it open. */
   async function release(at: string) {
+    if (isView(at)) return at;
     if (!isBoard(at)) return letGo(saver, at, { ask, moved, copy: copyText });
     if ((await sheets.get(at)?.flush()) ?? true) return at;
     const answer = await ask({
@@ -551,7 +593,7 @@
   });
 
   async function change(flow: typeof deleteNote | typeof renameNote, at: string | undefined) {
-    if (!at || changing || isDraft(at) || isFile(at) || isBoard(at) || library.status !== "ready") return;
+    if (!at || changing || isDraft(at) || isFile(at) || isBoard(at) || isView(at) || library.status !== "ready") return;
     changing = true;
     try {
       await flow(realPath(at), acting());
@@ -643,7 +685,7 @@
   /** The note whose earlier versions are on screen. */
   let history = $state.raw<string>();
   /** Only notes of the folder have them kept. */
-  const hasHistory = (at: string) => library.status === "ready" && !isDraft(at) && !isFile(at) && !isTheirs(at) && !isBoard(at);
+  const hasHistory = (at: string) => library.status === "ready" && !isDraft(at) && !isFile(at) && !isTheirs(at) && !isBoard(at) && !isView(at);
   async function showHistory(at: string | undefined) {
     if (!at || !hasHistory(at)) return;
     await openNote(at, false);
@@ -810,6 +852,7 @@
     ripple();
     if (isDraft(at)) void saveAs(at);
     else if (isBoard(at)) void sheets.get(at)?.flush();
+    else if (isView(at)) return;
     else void saver.save(at);
   }
 
@@ -1083,6 +1126,7 @@
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
     { label: "New canvas", icon: icons.graph, run: () => void newCanvas() },
+    { label: "New view", icon: icons.table, run: () => void (makingView = library.status === "ready") },
     { label: "Clip web page", icon: icons.clip, run: () => library.status === "ready" && clipper.show() },
     { label: "Save now", icon: icons.save, keys: "Ctrl+S", run: saveNow },
     { label: "Open file", icon: icons.openFile, keys: "Ctrl+O", run: () => void openFile() },
@@ -1141,6 +1185,7 @@
   onfocus={() => {
     void engine.call("rescan", {}).catch(() => {});
     listCanvases();
+    if (library.status === "ready") void viewStore.load();
     for (const sheet of sheets.values()) void sheet.reread();
   }}
 />
@@ -1265,6 +1310,17 @@
             onaddnote={() => (picking = true)}
           />
         {/key}
+      {:else if shownView !== undefined}
+        {#key shownView}
+          <ViewScreen
+            {engine}
+            store={viewStore}
+            name={shownView}
+            onopen={(at) => void openNote(at)}
+            onset={setProperty}
+            ondelete={() => void deleteView(shownView)}
+          />
+        {/key}
       {/if}
       <!-- First: F6 takes the first thing that shows the note. -->
       {#if previewed}
@@ -1332,6 +1388,13 @@
           }}
         />
         <CanvasList paths={canvases} current={tabs.active} onpick={(at) => void openNote(at)} />
+        <CanvasList
+          heading="Views"
+          icon={icons.table}
+          paths={$savedViews.views.map((view) => viewTab(view.name))}
+          current={tabs.active}
+          onpick={(at) => void openNote(at)}
+        />
         <List
           {tags}
           colors={tagColors}
@@ -1404,6 +1467,10 @@
     {/if}
   {/snippet}
 </Layout>
+
+{#if makingView}
+  <NewView {engine} store={viewStore} onmade={(name) => void openNote(viewTab(name))} onclose={() => (makingView = false)} />
+{/if}
 
 {#if naming}
   <Rename
