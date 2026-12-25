@@ -9,6 +9,27 @@ This is a portfolio project in active development. It is not related to the
 
 ![The notes list, the editor, the graph and the backlinks panel](images/notes-dark.png)
 
+## Highlights
+
+- **Notes that work as a database.** Note types with properties, links between records, rollups and
+  formulas, shown as a table, board, calendar, timeline, gallery or dashboard, with rules that run
+  when records are written.
+- **Linked knowledge.** `[[names]]` that follow a rename, backlinks, and a graph of one note's
+  neighbours or of the whole folder.
+- **Tasks from every note in one place.** Due dates, priorities, repeats, dependencies and Windows
+  reminders, still written as ordinary checklist lines.
+- **Search that reads pictures.** Words found in scans and images are searchable, and handwriting
+  from the drawing pad becomes text.
+- **One place to capture.** Web pages in reader view with their source, email, PDF highlights and
+  ink, audio, photos and scans.
+- **Built for technical writing.** Maths, Mermaid and PlantUML diagrams, citations, footnotes,
+  table formulas and coloured code.
+- **Hard to lose work.** Autosave, recovery after a crash, earlier versions you can restore, and no
+  silent overwrite of a file another program changed.
+- **Private.** No account. RNotes goes online only when you clip a page, link a calendar or turn on
+  an online AI service; with Ollama the AI stays on your PC. Web pages and email are treated as
+  untrusted: their scripts never run and the preview loads no remote pictures.
+
 ## What works
 
 - **Plain files.** Open a folder, or start writing at once and choose a folder when you save.
