@@ -50,7 +50,7 @@ export function createLibrary(engine: Engine, changed: (state: Library) => void)
     on: (event, handler) => engine.on(event, handler),
     async call(command, args) {
       const made = await engine.call(command, args);
-      if (command === "create_note" || command === "create_record") await list().catch(failed);
+      if (command === "create_note" || command === "create_record" || command === "log") await list().catch(failed);
       return made;
     },
   };

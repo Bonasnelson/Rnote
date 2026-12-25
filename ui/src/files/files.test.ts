@@ -154,8 +154,9 @@ describe("library", () => {
     await library.open(fake.folder);
     await library.engine.call("create_note", { path: "Daily/2026-12-24.md", text: "" });
     await library.engine.call("create_record", { noteType: "book", path: "Emma.md", values: [], today: "2026-12-24" });
+    await library.engine.call("log", { date: "2026-12-23", change: { kind: "habit", name: "Walk", done: true } });
     const listed = now.entries.filter((e) => e.kind === "note").map((e) => e.path);
-    expect(listed.sort()).toEqual(["Daily/2026-12-24.md", "Emma.md", "a.md"]);
+    expect(listed.sort()).toEqual(["Daily/2026-12-23.md", "Daily/2026-12-24.md", "Emma.md", "a.md"]);
   });
 
   it("unreachable_folder_keeps_the_list", async () => {

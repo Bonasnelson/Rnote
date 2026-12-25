@@ -61,6 +61,9 @@
   import Tasks from "./tasks/Tasks.svelte";
   import { addDays, dailyPath, dailyText, makeNote } from "./plan/logic";
   import Projects from "./plan/Projects.svelte";
+  import Habits from "./plan/Habits.svelte";
+  import { changeLog } from "./plan/habits";
+  import type { LogChange } from "../../contract/types/LogChange";
   import Events from "./calendar/Events.svelte";
   import Reading from "./plan/Reading.svelte";
   import Review from "./plan/Review.svelte";
@@ -333,6 +336,21 @@
     }
   }
 
+  /** A habit was ticked or a time started or stopped. Its daily note waits while it is written. */
+  async function setLog(date: string, change: LogChange) {
+    if (changing) return "Not changed. A note is being renamed or deleted.";
+    changing = true;
+    held = new Set([dailyPath(date)]);
+    try {
+      return await changeLog(lib.engine, saver, date, change, async (at, shown) => {
+        if (docs.get(at)?.note) await reread(at, shown);
+      });
+    } finally {
+      held = new Set();
+      changing = false;
+    }
+  }
+
   /** A tick box was pressed in the preview of the note on screen. */
   async function tickBox(index: number, boxes: boolean[]) {
     const at = tabs.active!;
@@ -350,7 +368,7 @@
     }
   }
 
-  let planning = $state<"review" | "reading" | "projects">();
+  let planning = $state<"review" | "reading" | "projects" | "habits">();
   let focusing = $state(false);
   $effect(() => void document.documentElement.classList.toggle("focusing", focusing));
   /** The day of the open note, when it is a daily one. */
@@ -1366,6 +1384,7 @@
     { label: "Weekly review", icon: icons.history, run: () => void (library.status === "ready" && (planning = "review")) },
     { label: "Reading list", icon: icons.list, run: () => void (library.status === "ready" && (planning = "reading")) },
     { label: "Projects", icon: icons.table, run: () => void (library.status === "ready" && (planning = "projects")) },
+    { label: "Habits and time", icon: icons.checkmark, run: () => void (library.status === "ready" && (planning = "habits")) },
     { label: "Focus mode", icon: icons.eye, keys: "Ctrl+.", get current() { return focusing; }, run: () => void (focusing = !focusing) },
     { label: "Tasks", icon: icons.checkmark, run: () => void (tasking = library.status === "ready") },
     { label: "Note types", icon: icons.list, run: editTypes },
@@ -1779,7 +1798,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (!["Today", "Weekly review", "Reading list", "Projects"].includes(c.label) && c.label !== "Tasks" && c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")) && (!aiLabels.includes(c.label) || (!!$aiState.settings && $aiState.settings.provider !== "off" && (c.label === "Ask my notes" ? library.status === "ready" : c.label === "Suggest links and tags" ? !!linksOf && !locked : !!active?.note && !previewed && !locked))))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (!["Today", "Weekly review", "Reading list", "Projects", "Habits and time"].includes(c.label) && c.label !== "Tasks" && c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")) && (!aiLabels.includes(c.label) || (!!$aiState.settings && $aiState.settings.provider !== "off" && (c.label === "Ask my notes" ? library.status === "ready" : c.label === "Suggest links and tags" ? !!linksOf && !locked : !!active?.note && !previewed && !locked))))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if clip.open}
   <ClipPage {clip} onclip={(address, wholePage) => void clipper.start(address, wholePage)} onclose={clipper.hide} />
@@ -1826,6 +1845,8 @@
   <Review engine={lib.engine} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
 {:else if planning === "reading"}
   <Reading engine={lib.engine} onset={setProperty} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
+{:else if planning === "habits"}
+  <Habits engine={lib.engine} onlog={setLog} onclose={() => (planning = undefined)} />
 {:else if planning === "projects"}
   <Projects {engine} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
 {/if}
