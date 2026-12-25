@@ -279,7 +279,8 @@ mod tests {
         Rules {
             allowed: |ip| ip == IpAddr::V4(Ipv4Addr::LOCALHOST),
             limit: 2000,
-            wait: Duration::from_millis(1000),
+            // Long, so a busy machine cannot fail a test about something else.
+            wait: WAIT,
         }
     }
 
@@ -309,13 +310,18 @@ mod tests {
             ("/big", "larger than"),
             ("/endless", "larger than"),
             ("/loop", "too many times"),
-            ("/slow", "too long"),
             ("/text", "not a web page"),
             ("/missing", "404"),
         ] {
             let message = refusal(&format!("{site}{path}"), &rules());
             assert!(message.contains(part), "{path}: {message}");
         }
+        let hurried = Rules {
+            wait: Duration::from_millis(1000),
+            ..rules()
+        };
+        let message = refusal(&format!("{site}/slow"), &hurried);
+        assert!(message.contains("too long"), "{message}");
     }
 
     #[test]
