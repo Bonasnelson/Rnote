@@ -14,6 +14,7 @@ mod graph;
 mod history;
 mod image;
 mod index;
+pub mod ink;
 mod links;
 pub mod media;
 pub mod names;

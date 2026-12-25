@@ -50,7 +50,13 @@ impl<'a> Pictures<'a> {
             return None;
         }
         let bytes = fs::read(&file).ok()?;
-        let (mime, _) = kind(&bytes)?;
+        // A drawing is shown as a picture, where its scripts could not run.
+        let svg = file
+            .extension()
+            .is_some_and(|end| end.eq_ignore_ascii_case("svg"));
+        let mime = kind(&bytes)
+            .map(|(mime, _)| mime)
+            .or(svg.then_some("image/svg+xml"))?;
         self.left = self.left.checked_sub(bytes.len() as u64)?;
         Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
     }
@@ -225,6 +231,14 @@ mod tests {
         ] {
             assert_eq!(pictures.data(address).as_deref(), Some(data), "{address}");
         }
+    }
+
+    #[test]
+    fn a_saved_drawing_is_shown() {
+        let (_dir, folder) = folder("drawing");
+        let path = keep(&folder, b"<svg/>", "drawing", "svg").unwrap();
+        let shown = Pictures::new(&folder, "a.md").data(&path);
+        assert_eq!(shown.as_deref(), Some("data:image/svg+xml;base64,PHN2Zy8+"));
     }
 
     #[test]

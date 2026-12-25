@@ -792,6 +792,15 @@ pub enum Call {
     },
     /// Scans pages with the first scanner into "attachments".
     Scan {},
+    /// Keeps pen strokes, each a list of x and y, as an SVG picture in
+    /// "attachments".
+    SaveDrawing {
+        strokes: Vec<Vec<[f32; 2]>>,
+    },
+    /// Reads pen strokes as handwriting.
+    ReadHandwriting {
+        strokes: Vec<Vec<[f32; 2]>>,
+    },
     SaveImage {
         data: String,
     },
@@ -910,6 +919,8 @@ pub struct Results {
     pub export_html: Option<String>,
     /// The picture's path in the folder.
     pub save_image: String,
+    pub save_drawing: String,
+    pub read_handwriting: String,
     pub attach: Vec<String>,
     pub save_recording: String,
     pub scan: Vec<String>,

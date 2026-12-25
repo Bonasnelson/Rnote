@@ -8,6 +8,7 @@ use crate::{
     graph,
     image::{self, Pictures},
     index::Index,
+    ink,
     links::{Names, name_key},
     media, note, ocr, query, recovery,
     recovery::Recovery,
@@ -497,6 +498,11 @@ impl Engine {
 
     pub fn save_image(&mut self, data: &str) -> Answer<String> {
         image::save(&self.open()?.folder, data)
+    }
+
+    pub fn save_drawing(&mut self, strokes: &[ink::Stroke]) -> Answer<String> {
+        let drawn = ink::svg(strokes)?;
+        image::keep(&self.open()?.folder, drawn.as_bytes(), "drawing", "svg")
     }
 
     /// Keeps a scanned page among the attachments.

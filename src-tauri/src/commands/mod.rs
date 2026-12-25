@@ -62,6 +62,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         attach,
         save_recording,
         scan,
+        save_drawing,
+        read_handwriting,
         clip_page,
         ai_settings,
         ai_configure,
@@ -517,6 +519,16 @@ async fn attach(
 #[tauri::command]
 async fn save_recording(app: AppHandle, data: String) -> Result<String, EngineError> {
     lock(&engine(&app)?).save_recording(&data)
+}
+
+#[tauri::command]
+async fn save_drawing(app: AppHandle, strokes: Vec<Vec<[f32; 2]>>) -> Result<String, EngineError> {
+    lock(&engine(&app)?).save_drawing(&strokes)
+}
+
+#[tauri::command]
+async fn read_handwriting(strokes: Vec<Vec<[f32; 2]>>) -> Result<String, EngineError> {
+    rnotes_engine::ink::read(&strokes)
 }
 
 #[tauri::command]

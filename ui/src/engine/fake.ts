@@ -350,6 +350,9 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     },
     // The fake has no scanner: one page each time.
     scan: () => [`attachments/scan-${Date.now()}.jpg`],
+    save_drawing: () => `attachments/drawing-${Date.now()}.svg`,
+    // The fake cannot read writing: always the same words.
+    read_handwriting: () => "handwritten words",
     save_copy: ({ path, text }) => {
       const stem = inside(path).replace(/\.md$/i, "");
       let n = 1;
