@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-use rnotes_engine::{contract::EngineError, media};
+use rnotes_engine::{clip, contract::EngineError, email, engine::Engine, media};
 use tauri::{
     AppHandle, UriSchemeContext, UriSchemeResponder, WebviewWindow, Wry,
     http::{Request, Response, StatusCode, header},
@@ -40,6 +40,53 @@ pub(super) fn attach(
         .iter()
         .map(|source| media::attach(&root, source))
         .collect()
+}
+
+pub(super) fn import_email(
+    app: AppHandle,
+    window: WebviewWindow,
+    paths: Vec<String>,
+) -> Result<Vec<String>, EngineError> {
+    let shared = super::engine(&app)?;
+    let root = super::lock(&shared).folder_root()?;
+    let sources = if paths.is_empty() {
+        let chosen = app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("Email", &["eml"])
+            .blocking_pick_files();
+        let chosen = chosen.unwrap_or_default().into_iter();
+        chosen.map(super::on_disk).collect::<Result<_, _>>()?
+    } else {
+        paths.into_iter().map(Into::into).collect::<Vec<_>>()
+    };
+    let today = clip::today();
+    let mut notes = Vec::new();
+    for source in &sources {
+        // Read and copied without the engine lock, so saving goes on.
+        let mail = email::import(&root, source, &today)?;
+        let mut engine = super::lock(&shared);
+        if engine.folder_root()? != root {
+            return Err(EngineError::Other {
+                message: "Another folder was opened during the import.".into(),
+            });
+        }
+        notes.push(new_note(&mut engine, &mail)?);
+    }
+    Ok(notes)
+}
+
+/// Writes the note under a name no other note has.
+fn new_note(engine: &mut Engine, mail: &email::Mail) -> Result<String, EngineError> {
+    for number in 1..1000 {
+        let path = clip::file_name(&mail.title, number);
+        match engine.create_note(&path, &mail.text) {
+            Err(EngineError::AlreadyExists) => continue,
+            result => return result.map(|_| path),
+        }
+    }
+    Err(EngineError::AlreadyExists)
 }
 
 pub fn serve(

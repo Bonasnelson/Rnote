@@ -64,6 +64,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         scan,
         save_drawing,
         read_handwriting,
+        import_email,
         clip_page,
         ai_settings,
         ai_configure,
@@ -514,6 +515,15 @@ async fn attach(
     paths: Vec<String>,
 ) -> Result<Vec<String>, EngineError> {
     media::attach(app, window, paths)
+}
+
+#[tauri::command]
+async fn import_email(
+    app: AppHandle,
+    window: WebviewWindow,
+    paths: Vec<String>,
+) -> Result<Vec<String>, EngineError> {
+    media::import_email(app, window, paths)
 }
 
 #[tauri::command]

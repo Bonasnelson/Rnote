@@ -6,6 +6,7 @@ mod canvas;
 pub mod clip;
 pub mod contract;
 mod date;
+pub mod email;
 pub mod engine;
 mod excerpt;
 pub mod folder;

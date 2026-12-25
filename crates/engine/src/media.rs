@@ -121,6 +121,16 @@ pub fn attach(root: &Path, source: &Path) -> Result<String, EngineError> {
             message: "Only files can be attached.".into(),
         });
     }
+    keep_new(&folder, source, &mut from)
+}
+
+/// Writes all of `from` among the attachments, under a free name made from the
+/// name of `source`.
+pub(crate) fn keep_new(
+    folder: &Folder,
+    source: &Path,
+    from: &mut dyn io::Read,
+) -> Result<String, EngineError> {
     let (stem, extension) = safe_name(source);
     for number in 1..1000 {
         let name = match number {
@@ -134,7 +144,7 @@ pub fn attach(root: &Path, source: &Path) -> Result<String, EngineError> {
         }
         match OpenOptions::new().write(true).create_new(true).open(&file) {
             Ok(mut to) => {
-                if let Err(error) = io::copy(&mut from, &mut to) {
+                if let Err(error) = io::copy(from, &mut to) {
                     drop(to);
                     // Half a file is worse than none.
                     let _ = fs::remove_file(&file);

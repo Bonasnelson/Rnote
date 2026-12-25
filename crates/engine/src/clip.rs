@@ -46,6 +46,35 @@ pub fn note(
     })
 }
 
+/// The HTML of an email as Markdown. `local` holds the pictures sent with it,
+/// by their `cid:` address. None if it cannot be read.
+pub(crate) fn from_mail(html: &str, local: &HashMap<String, String>) -> Option<String> {
+    if too_deep(html) {
+        return None;
+    }
+    // Relative addresses lead nowhere in an email, so they are dropped.
+    let base = Url::parse("about:blank").ok()?;
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(STACK)
+            .spawn_scoped(scope, || markdown(html, &base, local, &mut Vec::new()))
+            .ok()?
+            .join()
+            .ok()?
+            .ok()
+    })
+}
+
+/// A front matter line, or nothing if there is no value.
+pub(crate) fn property(key: &str, value: &str) -> String {
+    let value = one_line(value);
+    if value.is_empty() {
+        return value;
+    }
+    // Single quotes: YAML and `properties` both read any one line back.
+    format!("{key}: '{}'\n", value.replace('\'', "''"))
+}
+
 fn convert(
     html: &str,
     address: &str,
@@ -80,11 +109,7 @@ fn convert(
         ("published", about.published_time.as_deref()),
         ("captured", Some(captured)),
     ] {
-        let value = one_line(value.unwrap_or_default());
-        if !value.is_empty() {
-            // Single quotes: YAML and `properties` both read any one line back.
-            text += &format!("{key}: '{}'\n", value.replace('\'', "''"));
-        }
+        text += &property(key, value.unwrap_or_default());
     }
     text += &format!("---\n\n{body}\n");
 
@@ -154,11 +179,13 @@ fn markdown(
         // A page that loads pictures late keeps the address in `data-src`.
         let address = ["src", "data-src"].iter().find_map(|name| {
             let url = base.join(&picture.attr(name)?).ok()?;
-            matches!(url.scheme(), "http" | "https").then_some(url)
+            matches!(url.scheme(), "http" | "https" | "cid").then_some(url)
         });
         match address {
             Some(url) => match local.get(url.as_str()) {
                 Some(kept) => picture.set_attr("src", kept),
+                // A picture that was not sent along cannot be shown.
+                None if url.scheme() == "cid" => picture.remove_from_parent(),
                 None => {
                     picture.set_attr("src", url.as_str());
                     if !pictures.iter().any(|other| other == url.as_str()) {

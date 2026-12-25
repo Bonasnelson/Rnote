@@ -350,6 +350,8 @@ export function createFake(initial: Record<string, string>, folder = "C:\\Notes"
     },
     // The fake has no scanner: one page each time.
     scan: () => [`attachments/scan-${Date.now()}.jpg`],
+    // The fake reads no files: one note with a made-up name each time.
+    import_email: () => [`Email ${Date.now()}.md`],
     save_drawing: () => `attachments/drawing-${Date.now()}.svg`,
     // The fake cannot read writing: always the same words.
     read_handwriting: () => "handwritten words",

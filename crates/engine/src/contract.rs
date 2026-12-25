@@ -792,6 +792,12 @@ pub enum Call {
     },
     /// Scans pages with the first scanner into "attachments".
     Scan {},
+    /// Makes a note from each ".eml" email file and keeps what was sent with
+    /// it in "attachments". Asks for the files if none are given. Returns the
+    /// paths of the new notes.
+    ImportEmail {
+        paths: Vec<String>,
+    },
     /// Keeps pen strokes, each a list of x and y, as an SVG picture in
     /// "attachments".
     SaveDrawing {
@@ -920,6 +926,7 @@ pub struct Results {
     /// The picture's path in the folder.
     pub save_image: String,
     pub save_drawing: String,
+    pub import_email: Vec<String>,
     pub read_handwriting: String,
     pub attach: Vec<String>,
     pub save_recording: String,
