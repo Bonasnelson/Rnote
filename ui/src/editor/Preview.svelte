@@ -3,6 +3,8 @@
   import type { Engine } from "../engine/engine";
   import { reason } from "../files/problems";
   import { linkTarget } from "./preview";
+  import { enhance } from "../write/enhance";
+  import "../write/write.css";
 
   let { engine, note, zoom = 1, onfollow, onurl, onannotate }: {
     engine: Engine;
@@ -29,6 +31,7 @@
         problem = "";
         await tick();
         offer();
+        enhance(host);
         seek();
       },
       (error) => {
