@@ -6,6 +6,7 @@
   import type { Theme } from "../start/shell";
   import Floating from "../theme/Floating.svelte";
   import { icons } from "../theme/icons";
+  import PlantUml from "./PlantUml.svelte";
   import Reminders from "./Reminders.svelte";
 
   let { engine, theme, folder, ai, ontheme, onchoose, onclose }: {
@@ -52,6 +53,7 @@
     </div>
     <CalendarLink {engine} />
     <Reminders {engine} />
+    <PlantUml />
     <AiSettings store={ai} />
     <div class="actions">
       <button class="action primary" onclick={close}>Done</button>
