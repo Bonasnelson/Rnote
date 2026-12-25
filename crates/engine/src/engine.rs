@@ -4,7 +4,7 @@
 use crate::{
     automation, canvas,
     contract::*,
-    folder::{Folder, io_error, is_note, unavailable},
+    folder::{Folder, io_error, is_note, is_online_only, unavailable},
     graph,
     image::{self, Pictures},
     index::Index,
@@ -67,6 +67,29 @@ fn notifications(changed: &Changed, folder: &Folder) -> Option<RecommendedWatche
 }
 
 /// For what may fail without undoing a write that already happened.
+/// What a page asks for from outside its own text: another note's, or the
+/// folder's reference list. Nothing large, and nothing only kept in the cloud.
+fn lend(folder: &Folder, names: &Names, from: &str, wanted: render::Wanted) -> Option<String> {
+    let small = |path: &str, most: u64| {
+        let file = folder.file_path(path).ok()?;
+        let found = fs::metadata(&file).ok()?;
+        (found.is_file() && found.len() <= most && !is_online_only(&found)).then_some(file)
+    };
+    match wanted {
+        render::Wanted::Note(name) => {
+            let to = names.resolve(from, name);
+            if to.status != LinkStatus::Found {
+                return None;
+            }
+            small(&to.path, 200_000)?;
+            Some(note::read(folder, &to.path).ok()?.text)
+        }
+        render::Wanted::References => ["references.bib", "References.md"]
+            .iter()
+            .find_map(|name| fs::read_to_string(small(name, 1_000_000)?).ok()),
+    }
+}
+
 fn note_failure(result: Answer<()>) {
     if let Err(error) = result {
         eprintln!("an old recovery copy was not removed: {error:?}");
@@ -458,15 +481,23 @@ impl Engine {
             |target| Some(names.resolve(path, target)),
             |address| pictures.data(address),
             |address| media::address(&open.folder, path, address),
+            |wanted| lend(&open.folder, &names, path, wanted),
         ))
     }
 
     /// The note as one HTML page that needs no other file.
     pub fn export_page(&mut self, path: &str, text: &str) -> Answer<String> {
         let open = self.open()?;
+        let names = Names::new(open.watch.notes().map(|note| note.0));
         let mut pictures = Pictures::new(&open.folder, path);
         // A file on its own has nowhere for a wiki link to lead.
-        let body = render::render(text, |_| None, |address| pictures.data(address), |_| None);
+        let body = render::render(
+            text,
+            |_| None,
+            |address| pictures.data(address),
+            |_| None,
+            |wanted| lend(&open.folder, &names, path, wanted),
+        );
         let name = Path::new(path).file_stem().unwrap_or_default();
         Ok(render::document(&name.to_string_lossy(), &body))
     }

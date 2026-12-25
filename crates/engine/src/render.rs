@@ -1,5 +1,8 @@
 //! A note as HTML that is safe to show: nothing written in it runs or loads.
 
+mod reuse;
+pub(crate) use reuse::Wanted;
+
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TagEnd, html};
 use pulldown_latex::{
     Parser as Latex, RenderConfig, Storage,
@@ -25,14 +28,40 @@ pub(crate) fn render(
     resolve: impl Fn(&str) -> Option<Resolved>,
     mut picture: impl FnMut(&str) -> Option<String>,
     media: impl Fn(&str) -> Option<(Kind, String)>,
+    read: impl Fn(Wanted) -> Option<String>,
 ) -> String {
+    let body = &text[links::body_start(text)..];
+    let events = footnotes_last(events(body, &resolve, &mut picture, &media, &read));
+    // The list is only looked for when something may cite it.
+    let library = body
+        .contains("[@")
+        .then(|| read(Wanted::References))
+        .flatten();
+    let events = match &library {
+        Some(library) => reuse::cite(events, library),
+        None => events,
+    };
+    let mut page = String::new();
+    html::push_html(&mut page, events.into_iter());
+    page
+}
+
+/// The most other notes one page draws inside itself.
+const MOST_BORROWED: usize = 20;
+
+fn events<'a>(
+    body: &'a str,
+    resolve: &dyn Fn(&str) -> Option<Resolved>,
+    picture: &mut dyn FnMut(&str) -> Option<String>,
+    media: &dyn Fn(&str) -> Option<(Kind, String)>,
+    read: &dyn Fn(Wanted) -> Option<String>,
+) -> Vec<Event<'a>> {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_WIKILINKS
         | Options::ENABLE_MATH
         | Options::ENABLE_FOOTNOTES;
-    let body = &text[links::body_start(text)..];
     let mut events = Vec::new();
     // The open table: its rows of cells, the heading first. A cell is what is
     // written in it and where its drawn events are.
@@ -41,7 +70,14 @@ pub(crate) fn render(
     // parser's own end of a link), where its label starts, and the address to
     // show if the label is empty.
     let mut open: Vec<(Option<&str>, usize, Option<CowStr>)> = Vec::new();
+    let mut borrowed = 0;
+    // True inside the link that a borrowed section replaced.
+    let mut replaced = false;
     for (event, range) in Parser::new_ext(body, options).into_offset_iter() {
+        if replaced {
+            replaced = !matches!(event, Event::End(TagEnd::Image));
+            continue;
+        }
         let event = match event {
             Event::Start(Tag::TableHead | Tag::TableRow) => {
                 table.push(Vec::new());
@@ -105,6 +141,29 @@ pub(crate) fn render(
                 open.push((Some(""), events.len(), None));
                 continue;
             }
+            // `![[Note#Heading]]`: that part of the note, drawn here. What it
+            // borrows itself is not followed, so nothing can go round.
+            Event::Start(Tag::Image {
+                link_type: LinkType::WikiLink { .. },
+                ref dest_url,
+                ..
+            }) if borrowed < MOST_BORROWED
+                && let Some(part) = borrow(unescaped(dest_url), read) =>
+            {
+                borrowed += 1;
+                replaced = true;
+                events.push(Event::Html("<div class=\"embed\">\n".into()));
+                let inner = self::events(&part, resolve, picture, media, &|_| None);
+                events.extend(inner.into_iter().map(|event| match event {
+                    // Its boxes are not this note's to tick.
+                    Event::TaskListMarker(done) => {
+                        Event::Text(if done { "\u{2611} " } else { "\u{2610} " }.into())
+                    }
+                    event => event.into_static(),
+                }));
+                events.push(Event::Html("</div>\n".into()));
+                continue;
+            }
             Event::Start(
                 Tag::Link {
                     link_type,
@@ -159,9 +218,17 @@ pub(crate) fn render(
         };
         events.push(event);
     }
-    let mut page = String::new();
-    html::push_html(&mut page, footnotes_last(events).into_iter());
-    page
+    events
+}
+
+/// The text `target`, a note or `Note#Heading`, asks to have drawn.
+fn borrow(target: &str, read: &dyn Fn(Wanted) -> Option<String>) -> Option<String> {
+    let (name, heading) = match target.split_once('#') {
+        Some((name, heading)) => (name, Some(heading)),
+        None => (target, None),
+    };
+    let note = read(Wanted::Note(name))?;
+    reuse::section(&note, heading).map(str::to_owned)
 }
 
 /// Puts values where a finished table's formulas were.
@@ -304,7 +371,10 @@ pre { overflow-x: auto; padding: 0.75em; border: 1px solid #8886; }
 table { border-collapse: collapse; }
 th, td { border: 1px solid #8886; padding: 0.25em 0.6em; text-align: left; }
 blockquote { margin-left: 0; padding-left: 1.5em; opacity: 0.8; }
+.embed { border-inline-start: 1px solid #8886; padding-inline-start: 1em; }
 .footnotes { font-size: 0.9em; }
+.embed { border: 1px solid #8884; border-radius: 6px; padding: 0 1em; }
+.references { font-size: 0.9em; }
 .footnote-definition { display: flex; gap: 0.6em; }
 .footnote-definition p { margin: 0.2em 0; }
 ";
@@ -358,7 +428,85 @@ mod tests {
                 let kind = crate::media::kind(address)?.0;
                 (!address.starts_with("gone")).then(|| (kind, format!("http://files/{address}&")))
             },
+            |_| None,
         )
+    }
+
+    /// A page that may take from one other note and one reference list.
+    fn borrowing(text: &str, note: &str, references: &str) -> String {
+        render(
+            text,
+            |_| None,
+            |_| None,
+            |_| None,
+            |wanted| match wanted {
+                Wanted::Note("Other") => Some(note.to_owned()),
+                Wanted::Note(_) => None,
+                Wanted::References => Some(references.to_owned()),
+            },
+        )
+    }
+
+    const OTHER: &str = "---\nt: 1\n---\n# Intro\n\nfirst\n\n## Part ##\n\n- [x] done\n\n```\n# not a heading\n```\n\n# After\n\nlast\n";
+
+    #[test]
+    fn a_section_of_another_note_is_drawn_in_place() {
+        let part = borrowing("top\n\n![[Other#part]]\n\nend", OTHER, "");
+        holds(
+            &part,
+            &[
+                "<div class=\"embed\">",
+                "<h2>Part</h2>",
+                "\u{2611} done",
+                "# not a heading",
+                "end",
+            ],
+        );
+        assert!(
+            !part.contains("first") && !part.contains("After") && !part.contains("checkbox"),
+            "{part}"
+        );
+        let whole = borrowing("![[Other]]", OTHER, "");
+        holds(&whole, &["<h1>Intro</h1>", "last"]);
+        assert!(!whole.contains("t: 1"), "{whole}");
+    }
+
+    #[test]
+    fn a_section_that_is_missing_or_embeds_again_stays_small() {
+        for text in ["![[Other#Nothing]]", "![[Gone]]", "`![[Other]]`"] {
+            assert!(!borrowing(text, OTHER, "").contains("embed\""), "{text}");
+        }
+        let again = borrowing("![[Other]]", "![[Other]] ![[Other]]", "");
+        assert_eq!(again.matches("class=\"embed\"").count(), 1, "{again}");
+        let many = borrowing(&"![[Other]]\n\n".repeat(60), "x", "");
+        assert_eq!(many.matches("class=\"embed\"").count(), 20);
+    }
+
+    const LIBRARY: &str = "@book{knuth, author = {Knuth, D. and Plass, M.}, title = {Breaking {Lines} <b>}, year = 1981, publisher = \"Wiley\"}\n\n@article{doe:2020,\n  title = {Second},\n  journal = {J. of Tests},\n  year = {2020}\n}\n";
+
+    #[test]
+    fn citations_are_numbered_and_listed_in_the_order_met() {
+        let cited = borrowing(
+            "B [@doe:2020] then A [@knuth; @doe:2020], not [@nobody] or `[@knuth]`.",
+            "",
+            LIBRARY,
+        );
+        holds(
+            &cited,
+            &[
+                "B <a class=\"cite\" href=\"#ref-doe:2020\">[1]</a>",
+                "<a class=\"cite\" href=\"#ref-knuth\">[2]</a><a class=\"cite\" href=\"#ref-doe:2020\">[1]</a>",
+                "[@nobody]",
+                "<code>[@knuth]</code>",
+                "<li id=\"ref-doe:2020\">(2020). Second. J. of Tests.</li>",
+                "<li id=\"ref-knuth\">Knuth, D. and Plass, M. (1981). Breaking Lines &lt;b&gt;. Wiley.</li>",
+            ],
+        );
+        assert!(
+            cited.find("ref-doe:2020\">(") < cited.find("ref-knuth\">Knuth"),
+            "{cited}"
+        );
+        assert_eq!(borrowing("[@knuth]", "", ""), "<p>[@knuth]</p>\n");
     }
 
     #[test]
