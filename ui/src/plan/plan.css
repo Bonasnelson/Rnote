@@ -1,0 +1,10 @@
+.plan { display: flex; flex: 1; flex-direction: column; gap: var(--sm); min-height: 0; }
+.plan .rows { flex: 1; min-height: 0; overflow: auto; }
+.plan ul { margin: 0 0 var(--md); padding: 0; list-style: none; }
+.plan h3 { margin: var(--sm) 0; font-size: 1em; }
+.plan li { display: flex; align-items: center; gap: var(--sm); border-bottom: 1px solid var(--border); }
+.plan .open { flex: 1; min-width: 0; min-height: 36px; background: none; text-align: left; overflow-wrap: anywhere; }
+.plan :is(small, .none) { color: var(--muted); }
+.plan select { width: auto; }
+.plan .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sm); }
+@media (pointer: coarse) { .plan :is(button, select) { min-height: 44px; } }

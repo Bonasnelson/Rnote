@@ -33,13 +33,15 @@
   let tasks = $state.raw<Task[]>();
   let list = $state<(typeof lists)[number][0]>("today");
   let edited = $state("");
+  /** One task alone on screen. */
+  let alone = $state("");
   let busy = $state(false);
   let problem = $state("");
   let gone = false;
 
   const found = $derived(tasks && groups(tasks, today()));
-  const shown = $derived(found?.[list] ?? []);
   const key = (task: Task) => `${task.path}:${task.line}`;
+  const shown = $derived((alone ? tasks?.filter((task) => key(task) === alone) : found?.[list]) ?? []);
   const noteName = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
 
   async function read() {
@@ -84,7 +86,8 @@
   {#snippet children(close)}
     <div class="body">
       <div class="lists" role="group" aria-label="Which tasks">
-        {#each lists as [id, label] (id)}
+        {#if alone}<button class="action" onclick={() => (alone = "")}>Show all tasks</button>{/if}
+        {#each alone ? [] : lists as [id, label] (id)}
           <button class="action" aria-pressed={list === id} onclick={() => (list = id)}>{label}{found ? ` ${found[id].length}` : ""}</button>
         {/each}
       </div>
@@ -119,6 +122,7 @@
                       ].filter(Boolean).join(" · ")}
                     </small>
                   </button>
+                  {#if !alone}<button class="action" aria-label={`Focus on ${task.text}`} onclick={() => ((alone = key(task)), (edited = ""))}>Focus</button>{/if}
                   <button class="action" aria-expanded={edited === key(task)} aria-label={`Edit ${task.text}`} onclick={() => (edited = edited === key(task) ? "" : key(task))}>Edit</button>
                 </div>
                 {#if edited === key(task)}

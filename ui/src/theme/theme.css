@@ -61,3 +61,6 @@ h2 { margin: 0 0 var(--sm); font-size: 14px; font-weight: 650; }
 @media (forced-colors: active) {
   button, .glass { border: 1px solid ButtonText; }
 }
+
+/* Focus mode leaves the open note alone on screen. */
+.focusing :is([data-zone="list"], [data-zone="cards"], [data-zone="margin"]) { display: none; }

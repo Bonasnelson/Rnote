@@ -59,13 +59,17 @@
   import { setCell } from "./views/cell";
   import { boxTask, changeTask } from "./tasks/logic";
   import Tasks from "./tasks/Tasks.svelte";
+  import { dailyPath, dailyText, makeNote } from "./plan/logic";
+  import Projects from "./plan/Projects.svelte";
+  import Reading from "./plan/Reading.svelte";
+  import Review from "./plan/Review.svelte";
   import { createTypes } from "./types/store";
   import TypeEditor from "./types/TypeEditor.svelte";
   import RuleEditor from "./automations/RuleEditor.svelte";
   import { createRules } from "./automations/store";
   import AiPanel, { type Job } from "./ai/AiPanel.svelte";
   import { createAi } from "./ai/store";
-  import { dashboardName, dashboardTab, isDashboard, isView, viewName, viewTab } from "./views/logic";
+  import { dashboardName, dashboardTab, isDashboard, isView, today, viewName, viewTab } from "./views/logic";
   import Dashboard from "./views/Dashboard.svelte";
   import NewDashboard from "./views/NewDashboard.svelte";
   import NewView from "./views/NewView.svelte";
@@ -342,6 +346,22 @@
       if (failed) refuse(at, failed);
     } catch (error) {
       refuse(at, `Not changed. ${reason(error)}`);
+    }
+  }
+
+  let planning = $state<"review" | "reading" | "projects">();
+  let focusing = $state(false);
+  $effect(() => void document.documentElement.classList.toggle("focusing", focusing));
+  /** Opens today's note, making it the first time. */
+  async function openToday() {
+    if (library.status !== "ready") return;
+    const path = dailyPath(today());
+    try {
+      await makeNote(engine, path, dailyText(today()));
+      previewing = false;
+      await openNote(path);
+    } catch (error) {
+      refuse(tabs.active!, `Today's note could not be made. ${reason(error)}`);
     }
   }
 
@@ -1338,6 +1358,11 @@
     { label: "New canvas", icon: icons.graph, run: () => void newCanvas() },
     { label: "New view", icon: icons.table, run: () => void (makingView = library.status === "ready") },
     { label: "New dashboard", icon: icons.table, run: () => void (makingDashboard = library.status === "ready") },
+    { label: "Today", icon: icons.compose, keys: "Ctrl+Shift+D", run: () => void openToday() },
+    { label: "Weekly review", icon: icons.history, run: () => void (library.status === "ready" && (planning = "review")) },
+    { label: "Reading list", icon: icons.list, run: () => void (library.status === "ready" && (planning = "reading")) },
+    { label: "Projects", icon: icons.table, run: () => void (library.status === "ready" && (planning = "projects")) },
+    { label: "Focus mode", icon: icons.eye, keys: "Ctrl+.", get current() { return focusing; }, run: () => void (focusing = !focusing) },
     { label: "Tasks", icon: icons.checkmark, run: () => void (tasking = library.status === "ready") },
     { label: "Note types", icon: icons.list, run: editTypes },
     { label: "Automation", icon: icons.list, run: editRules },
@@ -1390,6 +1415,7 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || (event.target as Element).closest?.("dialog")) return;
     const pressed = chord(event);
+    if (focusing && pressed === "Escape") return void (focusing = false);
     const found = commands.find((command) => command.keys === pressed && !editorKeys.includes(pressed));
     if (!found) return;
     event.preventDefault();
@@ -1599,7 +1625,7 @@
   margin={hasMargin ? margin : undefined}
 >
   {#snippet list()}
-    <Sidebar focus={library.status === "ready" && !library.entries.some((e) => e.kind === "note")} oncreate={newDraft} onsearch={library.status === "none" || library.status === "unreadable" ? undefined : () => void search()}>
+    <Sidebar focus={library.status === "ready" && !library.entries.some((e) => e.kind === "note")} oncreate={newDraft} ontoday={library.status === "ready" ? () => void openToday() : undefined} onsearch={library.status === "none" || library.status === "unreadable" ? undefined : () => void search()}>
       {#if library.status === "none" || library.status === "unreadable"}
         <NoFolder
           problem={folderProblem(library)}
@@ -1742,7 +1768,7 @@
   <Ask question={one.asked} onanswer={answered} />
 {/each}
 {#if menu}
-  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (c.label !== "Tasks" && c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")) && (!aiLabels.includes(c.label) || (!!$aiState.settings && $aiState.settings.provider !== "off" && (c.label === "Ask my notes" ? library.status === "ready" : c.label === "Suggest links and tags" ? !!linksOf && !locked : !!active?.note && !previewed && !locked))))} anchor={menu} onclose={() => (menu = undefined)} />
+  <Menu commands={commands.filter((c) => (hasMargin || c.label !== "Links and graph") && (counted || c.label !== "Whole graph") && (canPreview || (c.label !== "Preview" && c.label !== "Export as HTML")) && (c.label !== "History" || (!!active?.note && hasHistory(tabs.active!))) && (library.status === "ready" || (!["Today", "Weekly review", "Reading list", "Projects"].includes(c.label) && c.label !== "Tasks" && c.label !== "Clip web page" && c.label !== "Note types" && c.label !== "Automation")) && (!aiLabels.includes(c.label) || (!!$aiState.settings && $aiState.settings.provider !== "off" && (c.label === "Ask my notes" ? library.status === "ready" : c.label === "Suggest links and tags" ? !!linksOf && !locked : !!active?.note && !previewed && !locked))))} anchor={menu} onclose={() => (menu = undefined)} />
 {/if}
 {#if clip.open}
   <ClipPage {clip} onclip={(address, wholePage) => void clipper.start(address, wholePage)} onclose={clipper.hide} />
@@ -1784,6 +1810,13 @@
 {/if}
 {#if tasking}
   <Tasks {engine} onchange={setTask} onopen={(at, line) => void openAt(at, line)} onclose={() => (tasking = false)} />
+{/if}
+{#if planning === "review"}
+  <Review {engine} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
+{:else if planning === "reading"}
+  <Reading {engine} onset={setProperty} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
+{:else if planning === "projects"}
+  <Projects {engine} onopen={(path) => void openNote(path)} onclose={() => (planning = undefined)} />
 {/if}
 {#if annotating}
   {#key annotating}

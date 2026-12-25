@@ -1,5 +1,6 @@
 <!-- Search over every note's text, in the place of the note cards. -->
 <script lang="ts">
+  import type { SearchList } from "../../../contract/types/SearchList";
   import type { SearchResults } from "../../../contract/types/SearchResults";
   import type { Engine } from "../engine/engine";
   import { arrive, glide } from "../files/glide";
@@ -7,6 +8,7 @@
   import { title } from "../files/tree";
   import { icons } from "../theme/icons";
   import { marked } from "./marked";
+  import { nameProblem } from "./saved";
 
   let { engine, changed, query = $bindable(), onopen, onclose }: {
     engine: Engine;
@@ -26,6 +28,45 @@
   let tries = $state(0);
   /** Only the answer to the last question is shown. */
   let asked = 0;
+
+  let saved = $state.raw<SearchList>();
+  /** The name being typed for the search on screen; undefined while not saving. */
+  let naming = $state<string>();
+  let refused = $state("");
+  let writing = false;
+
+  async function readSaved() {
+    try {
+      saved = await engine.call("searches", {});
+    } catch (error) {
+      refused = `Can't read the saved searches. ${reason(error)}`;
+    }
+  }
+  $effect(() => void readSaved());
+
+  /** True when written. The list is read again either way. */
+  async function write(searches: SearchList["searches"]) {
+    if (writing || !saved) return false;
+    writing = true;
+    refused = "";
+    let done = false;
+    try {
+      await engine.call("save_searches", { searches, baseVersion: saved.version });
+      done = true;
+    } catch (error) {
+      refused = (error as { kind?: string }).kind === "conflict" ? "The saved searches had changed. Try again." : reason(error);
+    }
+    await readSaved();
+    writing = false;
+    return done;
+  }
+
+  async function keepSearch() {
+    if (naming === undefined || !saved) return;
+    const wrong = nameProblem(saved.searches, naming);
+    if (wrong) return void (refused = wrong);
+    if (await write([...saved.searches, { name: naming.trim(), query }])) naming = undefined;
+  }
 
   export function focus() {
     field?.focus();
@@ -107,6 +148,32 @@
     />
   </div>
   <div class="found">
+    {#if refused || saved?.problem}<p class="problem" role="alert">{refused || saved?.problem}</p>{/if}
+    {#if query.trim() && saved}
+      {#if naming === undefined}
+        <button class="action keep" onclick={() => ((naming = query.trim()), (refused = ""))}>Save this search</button>
+      {:else}
+        <form onsubmit={(event) => (event.preventDefault(), void keepSearch())}>
+          <input
+            aria-label="Name of the saved search"
+            bind:value={naming}
+            onkeydown={(event) => event.key === "Escape" && (event.preventDefault(), (naming = undefined), (refused = ""))}
+            {@attach (element) => (element.focus(), element.select())}
+          />
+          <button class="action">Save</button>
+          <button class="action" type="button" onclick={() => ((naming = undefined), (refused = ""))}>Cancel</button>
+        </form>
+      {/if}
+    {:else if saved?.searches.length}
+      <ul aria-label="Saved searches">
+        {#each saved.searches as one (one.name)}
+          <li>
+            <button class="run" title={one.query} onclick={() => ((query = one.query), (at = 0), focus())}>{one.name}</button>
+            <button class="drop" aria-label={`Remove saved search ${one.name}`} title="Remove" onclick={() => void write(saved!.searches.filter((other) => other.name !== one.name))}>{@html icons.dismiss}</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     {#if failed}
       <p class="problem" role="alert">Search failed. {failed}</p>
       <button class="action" onclick={() => tries++}>Try again</button>
@@ -158,6 +225,16 @@
   .found { flex: 1; min-height: 0; padding: var(--sm); overflow: auto; }
   p { margin: 0 0 var(--sm); color: var(--muted); overflow-wrap: anywhere; }
   .none { padding: var(--md) var(--sm); text-align: center; }
+  .keep { margin-bottom: var(--sm); }
+  form { display: flex; flex-wrap: wrap; gap: var(--sm); margin-bottom: var(--sm); }
+  form input { flex: 1 1 100%; padding-left: 12px; }
+  ul { margin: 0 0 var(--sm); padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: var(--xs); }
+  .run { flex: 1; min-width: 0; min-height: 32px; overflow: hidden; background: none; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+  .run:hover { background: var(--panel); }
+  .drop { display: grid; flex: none; place-items: center; width: 32px; min-height: 32px; background: none; }
+  .drop :global(svg) { width: 14px; height: 14px; fill: var(--muted); }
+  @media (pointer: coarse) { .keep, form button, form input, .run, .drop { min-height: 44px; } .drop { width: 44px; } }
   p.problem { color: var(--error); }
   .note { display: flex; align-items: baseline; gap: var(--sm); margin-top: var(--sm); padding: 0 var(--sm); }
   .name { flex: none; max-width: 70%; font-weight: 700; }
