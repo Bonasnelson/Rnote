@@ -13,7 +13,8 @@ async function state() {
   const made: EditorState = createState(note, codeSupport);
   // Parsed to the end, however busy the machine is.
   ensureSyntaxTree(made, made.doc.length, 5000);
-  return made;
+  // The state sees what was parsed only after another transaction.
+  return made.update({}).state;
 }
 const folded = (from: EditorState, line: number) => {
   const { from: start, to } = from.doc.line(line);
