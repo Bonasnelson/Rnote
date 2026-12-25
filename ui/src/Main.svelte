@@ -48,7 +48,8 @@
   import { isFile, withFiles } from "./save/outside";
   import Camera from "./capture/Camera.svelte";
   import Draw from "./capture/Draw.svelte";
-  import { byKind, embeds, type Stroke } from "./capture/logic";
+  import Annotate from "./capture/Annotate.svelte";
+  import { byKind, embeds, pdfAddress, pdfPath, type Stroke } from "./capture/logic";
   import Recorder from "./capture/Recorder.svelte";
   import ClipPage from "./dialogs/ClipPage.svelte";
   import { createClip, type Clip } from "./dialogs/clip";
@@ -740,6 +741,8 @@
   const sheet: Stroke[] = [];
   /** The note the pad was opened from. */
   let drawing = $state.raw<string>();
+  /** The address of the PDF being marked. */
+  let annotating = $state.raw<string>();
   async function keepDrawing(how: "picture" | "text") {
     const at = drawing!;
     if (how === "picture") return addFiles(at, [await engine.call("save_drawing", { strokes: sheet })]);
@@ -1522,6 +1525,7 @@
             zoom={look.zoom}
             onfollow={(target) => void follow({ target, embed: false })}
             onurl={(url) => void openUrl(url).catch((error) => refuse(tabs.active!, reason(error)))}
+            onannotate={(address) => (annotating = address)}
           />
         {/key}
       {/if}
@@ -1738,6 +1742,16 @@
 
 {#if drawing}
   <Draw strokes={sheet} oninsert={keepDrawing} onclose={() => (drawing = undefined)} />
+{/if}
+{#if annotating}
+  {#key annotating}
+    <Annotate
+      address={annotating}
+      onsave={(data) => engine.call("save_annotated", { path: pdfPath(annotating!), data })}
+      onopen={(path) => (annotating = pdfAddress(annotating!, path))}
+      onclose={() => (annotating = undefined)}
+    />
+  {/key}
 {/if}
 {#if capturing?.what === "photo"}
   <Camera onshot={keepCapture} onclose={() => (capturing = undefined)} />

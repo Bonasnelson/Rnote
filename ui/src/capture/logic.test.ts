@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byKind, clock, embeds, fits, inPad, mediaProblem, type Stroke, hasPicture, recordAs } from "./logic";
+import { byKind, clock, embeds, fits, inPad, mediaProblem, type Stroke, hasPicture, recordAs, pdfAddress, pdfPath } from "./logic";
 
 describe("capture", () => {
   it("embeds each file on its own line", () => {
@@ -49,5 +49,17 @@ describe("recording and photo", () => {
     expect(hasPicture(0)).toBe(false);
     expect(hasPicture(2)).toBe(false);
     expect(hasPicture(640)).toBe(true);
+  });
+});
+
+describe("pdf marks", () => {
+  const address = "http://rnotes-file.localhost/work/a%20talk%20%231.pdf";
+
+  it("reads the path in the folder from the file's address", () => {
+    expect(pdfPath(address)).toBe("work/a talk #1.pdf");
+  });
+
+  it("builds the address of a copy beside it", () => {
+    expect(pdfAddress(address, "work/a talk #1-annotated.pdf")).toBe("http://rnotes-file.localhost/work/a%20talk%20%231-annotated.pdf");
   });
 });

@@ -31,3 +31,9 @@ export const recordAs = (supported: (type: string) => boolean): MediaRecorderOpt
 
 /** A camera can report a 2 by 2 placeholder, which would be saved as a blank photo. */
 export const hasPicture = (width: number) => width > 2;
+
+/** The path in the folder of a file shown from `address`. */
+export const pdfPath = (address: string) => decodeURIComponent(new URL(address).pathname.slice(1));
+
+/** Where the file at `path` in the folder is shown from, by the address of another one. */
+export const pdfAddress = (address: string, path: string) => new URL(`/${path.split("/").map(encodeURIComponent).join("/")}`, address).href;

@@ -4,12 +4,14 @@
   import { reason } from "../files/problems";
   import { linkTarget } from "./preview";
 
-  let { engine, note, zoom = 1, onfollow, onurl }: {
+  let { engine, note, zoom = 1, onfollow, onurl, onannotate }: {
     engine: Engine;
     note: { path: string; text: string };
     zoom?: number;
     onfollow: (target: string) => void;
     onurl: (url: string) => void;
+    /** Given the address of a PDF shown here. */
+    onannotate?: (address: string) => void;
   } = $props();
 
   /** Built by the engine, which shows written HTML as text. */
@@ -26,6 +28,7 @@
         html = found;
         problem = "";
         await tick();
+        offer();
         seek();
       },
       (error) => {
@@ -51,8 +54,21 @@
     wanted = "";
   }
 
+  /** Each PDF gets a button to mark it. */
+  function offer() {
+    if (!onannotate) return;
+    for (const frame of host.querySelectorAll<HTMLIFrameElement>("iframe.pdf")) {
+      if (frame.previousElementSibling?.matches("[data-pdf]")) continue;
+      const button = Object.assign(document.createElement("button"), { type: "button", className: "action", textContent: "Annotate PDF" });
+      button.dataset.pdf = frame.src;
+      frame.before(button);
+    }
+  }
+
   // The window never navigates: every link is handled here.
   function press(event: MouseEvent) {
+    const pdf = (event.target as Element).closest<HTMLElement>("button[data-pdf]");
+    if (pdf && event.type === "click") onannotate?.(pdf.dataset.pdf!);
     const link = (event.target as Element).closest("a");
     if (!link) return;
     event.preventDefault();
@@ -96,6 +112,7 @@
   .preview :global(img) { max-width: 100%; height: auto; border-radius: var(--radius-sm); }
   .preview :global(video) { max-width: 100%; max-height: 70vh; border-radius: var(--radius-sm); }
   .preview :global(audio) { display: block; width: 100%; }
+  .preview :global(button[data-pdf]) { margin-bottom: var(--sm); font: 600 14px var(--font-ui); }
   .preview :global(iframe.pdf) { display: block; width: 100%; height: 70vh; border: 1px solid var(--border); border-radius: var(--radius-sm); }
   .preview :global(math[display="block"]) { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
   .preview :global(:is(code, pre)) { border-radius: var(--xs); background: var(--panel); font-family: var(--font-code); font-size: 0.833em; }
