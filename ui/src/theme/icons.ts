@@ -42,10 +42,21 @@ import previous from "@fluentui/svg-icons/icons/arrow_left_16_regular.svg?raw";
 import zoomIn from "@fluentui/svg-icons/icons/zoom_in_16_regular.svg?raw";
 import zoomOut from "@fluentui/svg-icons/icons/zoom_out_16_regular.svg?raw";
 
+import attach from "@fluentui/svg-icons/icons/attach_16_regular.svg?raw";
+import mic from "@fluentui/svg-icons/icons/mic_16_regular.svg?raw";
+import scan from "@fluentui/svg-icons/icons/scan_16_regular.svg?raw";
+import camera from "@fluentui/svg-icons/icons/camera_16_regular.svg?raw";
+import mail from "@fluentui/svg-icons/icons/mail_16_regular.svg?raw";
+
 import eye from "@fluentui/svg-icons/icons/eye_16_regular.svg?raw";
 
 export const icons = {
   eye,
+  attach,
+  mic,
+  scan,
+  camera,
+  mail,
   chevronDown,
   chevronUp,
   chevronRight,

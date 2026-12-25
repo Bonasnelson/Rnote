@@ -46,6 +46,9 @@
   import Bar from "./problems/Bar.svelte";
   import { bar, theirsBar, withoutCopies, type Answer, type Bar as Notice } from "./problems/bars";
   import { isFile, withFiles } from "./save/outside";
+  import Camera from "./capture/Camera.svelte";
+  import { byKind, embeds } from "./capture/logic";
+  import Recorder from "./capture/Recorder.svelte";
   import ClipPage from "./dialogs/ClipPage.svelte";
   import { createClip, type Clip } from "./dialogs/clip";
   import History from "./history/History.svelte";
@@ -668,6 +671,93 @@
     }
   }
 
+  /** The note on screen, if files can go into it; otherwise undefined, with the reason shown. */
+  function holder() {
+    const at = tabs.active;
+    if (!at || !active?.note || locked || isBoard(at) || isView(at)) return;
+    if (isFile(at)) return refuse(at, "Files can only be added to a note in the folder.", false);
+    if (library.status !== "ready") return refuse(at, "To add a file, first save the note into a folder (Ctrl+S).", false);
+    return at;
+  }
+
+  /** A hint about work in progress has done its work. */
+  function unhint(at: string) {
+    if (refused?.at === at && !refused.failure) refused = undefined;
+  }
+
+  /** Puts what was made into the note it was asked from. */
+  function addFiles(at: string, paths: string[]) {
+    if (!paths.length) return;
+    const text = embeds(paths);
+    const missed = () => void refuse(at, `Saved, but not added to the note. To show it, write ${text}`, false);
+    if (tabs.active !== at || !editor) return missed();
+    edit((to) => to.insertAt(at, text, true) || missed());
+  }
+
+  async function attach(paths: string[]) {
+    const at = holder();
+    if (!at) return;
+    try {
+      // With no paths the app asks for the files itself.
+      addFiles(at, await engine.call("attach", { paths }));
+    } catch (error) {
+      refuse(at, `File not attached. ${reason(error)}`);
+    }
+  }
+
+  let scanning = false;
+  async function scanPage() {
+    const at = holder();
+    if (!at) return;
+    refuse(at, "Scanning… this can take a minute. You can keep writing.", false);
+    if (scanning) return;
+    scanning = true;
+    try {
+      const paths = await engine.call("scan", {});
+      unhint(at);
+      addFiles(at, paths);
+    } catch (error) {
+      refuse(at, reason(error));
+    } finally {
+      scanning = false;
+    }
+  }
+
+  /** The note a photo or a recording was asked from. */
+  let capturing = $state.raw<{ what: "photo" | "sound"; at: string }>();
+  function startCapture(what: "photo" | "sound") {
+    const at = holder();
+    if (at) capturing = { what, at };
+  }
+  async function keepCapture(made: Blob) {
+    const { what, at } = capturing!;
+    const data = await base64(made);
+    addFiles(at, [await engine.call(what === "photo" ? "save_image" : "save_recording", { data }) as string]);
+  }
+
+  /** Each email becomes a note of its own; the first one opens. */
+  async function importEmail(paths: string[]) {
+    const at = tabs.active;
+    if (!at) return;
+    if (library.status !== "ready") return refuse(at, "To import email, first open a folder.", false);
+    try {
+      const made = await engine.call("import_email", { paths });
+      if (!made.length) return;
+      await lib.refresh();
+      await openNote(made[0]!);
+    } catch (error) {
+      refuse(at, `Email not imported. ${reason(error)}`);
+    }
+  }
+
+  export async function drop(paths: string[]) {
+    // A box that is open owns the window.
+    if (document.querySelector("dialog[open]")) return;
+    const { emails, files } = byKind(paths);
+    if (files.length) await attach(files);
+    if (emails.length) await importEmail(emails);
+  }
+
   /** A pasted picture goes into the folder's attachments; the note gets its path. */
   async function savePicture(picture: Blob) {
     const at = tabs.active!;
@@ -681,8 +771,7 @@
     }
     try {
       const saved = (await engine.call("save_image", { data: await base64(picture) })) as string;
-      // A hint about pasting has done its work.
-      if (refused?.at === at && !refused.failure) refused = undefined;
+      unhint(at);
       return saved;
     } catch (error) {
       refuse(at, `Picture not pasted. ${reason(error)}`);
@@ -810,7 +899,7 @@
       if (reply.state === "counting") return refuse(at, "Still counting links. Try again in a moment.", false);
       if (reply.state === "failed") return refuse(at, `Can't count links. ${reply.reason}`);
       const to = reply.value[0]!;
-      if (to.status === "attachment") return refuse(at, "RNotes opens notes only.", false);
+      if (to.status === "attachment") return refuse(at, "An attached file shows in the preview, where a note embeds it with ![](…).", false);
       if (to.status === "missing") {
         // A block link or an embed asks for part of a note, not for a new one.
         if (embed || target.includes("#^")) return refuse(at, `There is no note for “${target}”.`, false);
@@ -1188,6 +1277,11 @@
     { label: "New note", icon: icons.compose, keys: "Ctrl+N", run: newDraft },
     { label: "New note from clipboard", icon: icons.paste, run: () => void newFromClipboard() },
     { label: "Capture screen area", icon: icons.snip, run: () => void capture() },
+    { label: "Attach file", icon: icons.attach, run: () => void attach([]) },
+    { label: "Record audio", icon: icons.mic, run: () => startCapture("sound") },
+    { label: "Take a photo", icon: icons.camera, run: () => startCapture("photo") },
+    { label: "Scan a page", icon: icons.scan, run: () => void scanPage() },
+    { label: "Import email", icon: icons.mail, run: () => void importEmail([]) },
     { label: "New canvas", icon: icons.graph, run: () => void newCanvas() },
     { label: "New view", icon: icons.table, run: () => void (makingView = library.status === "ready") },
     { label: "New dashboard", icon: icons.table, run: () => void (makingDashboard = library.status === "ready") },
@@ -1629,6 +1723,11 @@
   <AiPanel {engine} job={asking} onclose={() => (asking = undefined)} />
 {/if}
 
+{#if capturing?.what === "photo"}
+  <Camera onshot={keepCapture} onclose={() => (capturing = undefined)} />
+{:else if capturing}
+  <Recorder onsave={keepCapture} onclose={() => (capturing = undefined)} />
+{/if}
 {#if settings}
   <Settings
     ai={aiStore}

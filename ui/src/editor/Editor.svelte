@@ -112,8 +112,16 @@ import { finder, setFind, type Query } from "./find";
   async function insert(at: string, picture: File) {
     const saved = await onpicture(picture);
     // shortcut: a tab switch during the save leaves the file without a link; carry it over if saves get slow.
-    if (saved === null || !view || shelf.current !== at) return;
-    view.dispatch(view.state.replaceSelection(`![](${saved})`), { userEvent: "input.paste", scrollIntoView: true });
+    if (saved !== null) insertAt(at, `![](${saved})`);
+  }
+
+  /** Puts `text` at the caret of the note at `at`, on lines of its own if `apart`; false if it cannot be written there now. */
+  export function insertAt(at: string, text: string, apart = false) {
+    if (!view || readOnly || shelf.current !== at) return false;
+    const { from } = view.state.selection.main;
+    if (apart) text = `${from > view.state.doc.lineAt(from).from ? "\n" : ""}${text}\n`;
+    view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
+    return true;
   }
 
   export const focus = () => view?.focus();

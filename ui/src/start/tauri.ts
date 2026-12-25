@@ -1,6 +1,7 @@
 // The real engine and shell, behind the same two interfaces as the fakes.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -41,6 +42,12 @@ export const shell: Shell = {
   pickFolder: () => open({ directory: true }),
   loadDrafts: () => invoke("session_load_drafts"),
   saveDrafts: (drafts) => invoke("session_save_drafts", { drafts }),
+  onDrop(handler) {
+    const stop = getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type === "drop") handler(event.payload.paths);
+    });
+    return () => void stop.then((unlisten) => unlisten());
+  },
   pickSave: (folder) =>
     save({
       defaultPath: folder ? `${folder}\\Untitled.md` : "Untitled.md",

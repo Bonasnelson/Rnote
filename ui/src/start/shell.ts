@@ -46,6 +46,8 @@ export type Shell = {
   openUrl(url: string): Promise<void>;
   /** Asks `ready` before the window closes; false keeps it open. Returns how to stop. */
   onClose(ready: () => Promise<boolean>): () => void;
+  /** Hands over the files dropped on the window. Returns how to stop. */
+  onDrop(handler: (paths: string[]) => void): () => void;
 };
 
 /** The folder's own name. */
@@ -65,6 +67,7 @@ export function fakeShell(picked: string) {
   let drafts: Draft[] = [];
   let tagColors: Record<string, TagColor> = {};
   let saveAs: string | null = null;
+  let dropped: ((paths: string[]) => void) | undefined;
   let maximized = false;
   let onmaximized: ((maximized: boolean) => void) | undefined;
   /** The person closes the window: true if it would close. */
@@ -76,6 +79,12 @@ export function fakeShell(picked: string) {
       return () => void (closing = undefined);
     },
     close,
+    onDrop(handler) {
+      dropped = handler;
+      return () => void (dropped = undefined);
+    },
+    /** The person drops files on the window. */
+    drop: (paths: string[]) => dropped?.(paths),
     openUrl: async (url) => console.info(url),
     frame: {
       minimize: async () => {},
@@ -108,5 +117,5 @@ export function fakeShell(picked: string) {
     pickSave: async (_folder) => saveAs,
     /** What the person picks in the next "Save as" box. */
     savesAs: (path: string | null) => void (saveAs = path),
-  } satisfies Shell & { close(): Promise<boolean>; title(): string; savesAs(path: string | null): void };
+  } satisfies Shell & { close(): Promise<boolean>; title(): string; savesAs(path: string | null): void; drop(paths: string[]): void };
 }

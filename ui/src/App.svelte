@@ -68,6 +68,7 @@
   let main = $state<Main>();
   // With no folder open there is no text to lose.
   $effect(() => shell.onClose(async () => (await main?.quit()) ?? true));
+  $effect(() => shell.onDrop((paths) => void main?.drop(paths)));
 
   async function choose(ready = async () => true, picked?: string) {
     const path = picked ?? (await shell.pickFolder());

@@ -94,6 +94,10 @@
   .preview :global(a) { color: var(--accent); }
   .preview :global(a[data-status="missing"]) { text-decoration-style: dashed; }
   .preview :global(img) { max-width: 100%; height: auto; border-radius: var(--radius-sm); }
+  .preview :global(video) { max-width: 100%; max-height: 70vh; border-radius: var(--radius-sm); }
+  .preview :global(audio) { display: block; width: 100%; }
+  .preview :global(iframe.pdf) { display: block; width: 100%; height: 70vh; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .preview :global(math[display="block"]) { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
   .preview :global(:is(code, pre)) { border-radius: var(--xs); background: var(--panel); font-family: var(--font-code); font-size: 0.833em; }
   .preview :global(code) { padding: 0.1em 0.3em; }
   .preview :global(pre) { padding: var(--md); overflow-x: auto; }
