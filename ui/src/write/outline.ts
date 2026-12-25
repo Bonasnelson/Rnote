@@ -1,0 +1,93 @@
+// A table of contents beside the text, made from its headings.
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
+import type { EditorState, Extension } from "@codemirror/state";
+import { EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { frontMatterEnd } from "../editor/decorate";
+
+export type Heading = { rank: number; text: string; from: number };
+
+/** A heading's words as they read, without the marks around them. */
+const plain = (line: string) =>
+  line
+    .replace(/^\s*#{1,6}\s+|\s+#+\s*$/g, "")
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|~~|`|\*)/g, "")
+    .trim();
+
+export function headings(state: EditorState): Heading[] {
+  const found: Heading[] = [];
+  const front = frontMatterEnd(state.doc);
+  const tree = ensureSyntaxTree(state, state.doc.length, 100) ?? syntaxTree(state);
+  tree.iterate({
+    enter(node) {
+      const rank = /^(?:ATX|Setext)Heading(\d)$/.exec(node.name)?.[1];
+      if (!rank || node.from <= front) return;
+      found.push({ rank: Number(rank), text: plain(state.doc.lineAt(node.from).text), from: node.from });
+    },
+  });
+  return found;
+}
+
+class Outline {
+  private button = document.createElement("button");
+  private list = document.createElement("nav");
+
+  constructor(private view: EditorView) {
+    this.button.type = "button";
+    this.button.className = "outline-button";
+    this.button.textContent = "Contents";
+    this.button.title = "Table of contents (Ctrl+Shift+O)";
+    this.button.setAttribute("aria-expanded", "false");
+    this.button.onclick = () => this.toggle();
+    this.list.className = "outline";
+    this.list.setAttribute("aria-label", "Table of contents");
+    this.list.hidden = true;
+    this.list.onkeydown = (event) => {
+      if (event.key !== "Escape") return;
+      this.toggle();
+      this.view.focus();
+    };
+    view.dom.append(this.button, this.list);
+  }
+
+  toggle() {
+    this.list.hidden = !this.list.hidden;
+    this.button.setAttribute("aria-expanded", String(!this.list.hidden));
+    this.draw();
+    if (!this.list.hidden) this.list.querySelector("button")?.focus();
+  }
+
+  private draw() {
+    if (this.list.hidden) return;
+    const found = headings(this.view.state);
+    const items = found.map(({ rank, text, from }) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.textContent = text || "(no title)";
+      item.style.paddingInlineStart = `${(rank - 1) * 12 + 8}px`;
+      item.onclick = () => {
+        this.view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: "start", yMargin: 24 }) });
+        this.view.focus();
+      };
+      return item;
+    });
+    this.list.replaceChildren(...(items.length ? items : ["No headings yet. Start a line with # to add one."]));
+  }
+
+  update(update: ViewUpdate) {
+    if (update.docChanged) this.draw();
+  }
+
+  destroy() {
+    this.button.remove();
+    this.list.remove();
+  }
+}
+
+const plugin = ViewPlugin.fromClass(Outline);
+
+export const outline: Extension = [
+  plugin,
+  keymap.of([{ key: "Mod-Shift-o", run: (view) => (view.plugin(plugin)?.toggle(), true) }]),
+];

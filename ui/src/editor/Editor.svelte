@@ -7,7 +7,7 @@ import { isolateHistory, redo, undo } from "@codemirror/commands";
   import { onMount, tick, untrack } from "svelte";
   import type { Counted } from "../../../contract/types/Counted";
   import type { Resolved } from "../../../contract/types/Resolved";
-  import { linkCompletion, type Targets } from "./complete";
+  import type { Targets } from "./complete";
 import Find from "./Find.svelte";
 import { finder, setFind, type Query } from "./find";
   import { applyFormat, type Format } from "./format";
@@ -18,6 +18,7 @@ import { finder, setFind, type Query } from "./find";
   import { base, out, time } from "../theme/motion";
   import { pictureIn } from "./picture";
   import { writing } from "../write";
+  import { completions } from "../write/completions";
   import { addTag, removeTag } from "./tags";
   import { zoomed } from "./zoom";
 
@@ -73,7 +74,7 @@ import { finder, setFind, type Query } from "./find";
       },
     }),
     linking({ ask: (links) => resolve(shelf.current!, links), follow: (link) => onfollow(link) }),
-    linkCompletion(() => targets(shelf.current!)),
+    completions(() => targets(shelf.current!)),
     writing,
   ]);
   let host: HTMLElement;
